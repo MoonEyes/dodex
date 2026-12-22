@@ -12,6 +12,7 @@ import {
   Pin,
   Plus,
   Shield,
+  ShoppingBag,
   Sparkles,
   Swords,
   Trash2,
@@ -23,6 +24,7 @@ import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
+import { addItemsToShoppingList } from '../services/shoppingList';
 
 const ALL_GUIDES: DofusRoadmap[] = [...PROGRESSION_GUIDES, ...DOFUS_ROADMAPS];
 
@@ -456,12 +458,27 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
 
                     {/* Items to prepare */}
                     {quest.itemsToPrepare && quest.itemsToPrepare.length > 0 && (
-                      <div style={{ marginTop: 8, paddingLeft: 36, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      <div style={{ marginTop: 8, paddingLeft: 36, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                         {quest.itemsToPrepare.map((it, idx) => (
                           <span key={idx} className="dofus-badge dofus-badge-gold">
                             Préparer : {it.qty}x {it.name}
                           </span>
                         ))}
+                        <button
+                          type="button"
+                          className="dofus-btn"
+                          style={{ padding: '2.5px 8px', fontSize: 10 }}
+                          onClick={() => {
+                            addItemsToShoppingList(
+                              profile.id,
+                              (quest.itemsToPrepare || []).map((i) => ({ name: i.name, qty: i.qty, iconUrl: i.iconUrl })),
+                              quest.name
+                            );
+                          }}
+                          title="Envoyer ces ressources au Panier HDV global"
+                        >
+                          <ShoppingBag size={10.5} /> + Panier HDV
+                        </button>
                       </div>
                     )}
 

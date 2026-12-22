@@ -663,6 +663,92 @@ export const HubView: React.FC<HubViewProps> = ({
         </div>
       )}
 
+      {/* VITRINE INTERACTIVE DES 14 DOFUS */}
+      <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={13} style={{ color: 'var(--kg-accent)' }} />
+            Collection des 14 Dofus ({unlockedDofusCount} / {DOFUS_ROADMAPS.length})
+          </span>
+          <button
+            type="button"
+            className="dofus-btn"
+            style={{ padding: '3px 9px', fontSize: 10.5 }}
+            onClick={() => onNavigate('dofus')}
+          >
+            Tous les guides
+          </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+          {DOFUS_ROADMAPS.map((rm) => {
+            const qs = rm.phases.flatMap((ph) => ph.quests);
+            const done = qs.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length;
+            const pct = qs.length > 0 ? Math.round((done / qs.length) * 100) : 0;
+            const unlocked = pct === 100;
+            const isCurrent = activeRoadmap.id === rm.id;
+            return (
+              <button
+                key={rm.id}
+                type="button"
+                onClick={() => {
+                  onSelectRoadmap(rm.id);
+                  onNavigate('dofus');
+                }}
+                title={`${rm.name} — ${done}/${qs.length} quêtes (${pct}%)`}
+                style={{
+                  padding: '7px 5px 6px',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 4,
+                  border: unlocked
+                    ? `1px solid ${rm.bannerAccent}`
+                    : isCurrent
+                      ? `1px solid color-mix(in srgb, ${rm.bannerAccent} 55%, transparent)`
+                      : '1px solid rgba(255,255,255,0.06)',
+                  background: unlocked
+                    ? `${rm.bannerAccent}20`
+                    : isCurrent
+                      ? `${rm.bannerAccent}10`
+                      : 'rgba(255,255,255,0.02)',
+                  transition: 'transform 0.14s ease, border-color 0.14s ease',
+                }}
+              >
+                <img
+                  src={rm.iconUrl}
+                  alt={rm.name}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    objectFit: 'contain',
+                    opacity: unlocked ? 1 : pct > 0 ? 0.9 : 0.45,
+                    filter: unlocked ? `drop-shadow(0 0 6px ${rm.bannerAccent}88)` : 'none',
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: unlocked || isCurrent ? 800 : 600,
+                    color: unlocked ? '#fff' : pct > 0 ? '#e2e8f0' : 'var(--kg-text-muted)',
+                    maxWidth: '100%',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {rm.name.replace(/^Dofus\s+(du\s+|des\s+)?/i, '')}
+                </span>
+                <div style={{ width: '80%', height: 3, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                  <div style={{ width: `${pct}%`, height: '100%', background: rm.bannerAccent }} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* FAVORITE ZAAPS 1-CLICK AUTO-TRAVEL STRIP + MONOCOMPTE TOOLS */}
       <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>

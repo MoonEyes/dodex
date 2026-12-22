@@ -1287,7 +1287,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.2.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.3.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Compass, Loader2, Pin, Search, Layers } from 'lucide-react';
+import { CheckCircle2, Circle, Compass, Pin, Search, Layers } from 'lucide-react';
 import { CharacterProfile, DofusCategory, LiveQuestSummary } from '../types/dofus';
 import { fetchQuestCategories, searchQuests } from '../services/dofusdb';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
@@ -166,9 +166,10 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
       )}
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 40, color: 'var(--kg-text-muted)' }}>
-          <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
-          <span>Chargement des quêtes officielles...</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div key={i} className="dodex-skeleton" style={{ height: 52, width: '100%', borderRadius: 10 }} />
+          ))}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>

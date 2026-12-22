@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
+  ClipboardPaste,
   Compass,
   Crosshair,
   Footprints,
@@ -573,6 +574,30 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
               compact
               onTravel={onTravel}
             />
+            <button
+              type="button"
+              className="dofus-btn"
+              style={{ padding: '3.5px 7px', fontSize: 10 }}
+              title="Coller des coordonnées [x,y] ou /travel depuis le presse-papiers"
+              onClick={async () => {
+                try {
+                  const txt = await navigator.clipboard.readText();
+                  const m = txt.match(/(-?\d{1,3})\s*[,;\s]+\s*(-?\d{1,3})/);
+                  if (m) {
+                    const nx = Math.max(-100, Math.min(100, Number(m[1])));
+                    const ny = Math.max(-100, Math.min(100, Number(m[2])));
+                    setPosX(nx);
+                    setPosY(ny);
+                    setRawX(String(nx));
+                    setRawY(String(ny));
+                  }
+                } catch {
+                  // ignore clipboard permission errors
+                }
+              }}
+            >
+              <ClipboardPaste size={11} /> Coller
+            </button>
           </div>
 
           {/* Nearest Zaap Suggestion */}
@@ -612,7 +637,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
           }}
         >
           <CheckCircle2 size={15} />
-          Chasse validée ! Total aujourd'hui : {completedToday} coffre{completedToday > 1 ? 's' : ''}.
+          Chasse validée ! Total aujourd'hui : {completedToday} coffre{completedToday > 1 ? 's' : ''} (~{(completedToday * 65).toLocaleString('fr-FR')} Roses des Sables est.).
         </div>
       )}
 

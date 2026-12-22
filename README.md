@@ -7,14 +7,14 @@
 **Le compagnon desktop tout-en-un nouvelle génération pour Dofus 3 Unity.**  
 Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 147 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
 
-[![Release](https://img.shields.io/badge/Release-v2.2.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.3.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![Dofus 3 Unity](https://img.shields.io/badge/Dofus%203-Unity%20Ready-10B981?style=for-the-badge)](https://github.com/haylowof-pixel/dodex)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181B?style=for-the-badge&logo=windows)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![License](https://img.shields.io/badge/Licence-MIT-EC4899?style=for-the-badge)](LICENSE)
 
 <br />
 
-### [**Télécharger DODEX v2.2.0 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
+### [**Télécharger DODEX v2.3.0 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
 
 *Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity, les 1 899 cosmétiques hors-ligne et les **mises à jour Express Delta (~400 Ko) automatiques**.*
 
@@ -44,6 +44,7 @@ Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guid
   - [11. Éternelle Moisson — Suivi des 286 Archimonstres](#11-éternelle-moisson--suivi-des-286-archimonstres)
   - [12. Avis de Recherche, Métiers 1→200, Brisage & Panier HDV Global](#12-avis-de-recherche-métiers-1200-brisage--panier-hdv-global)
   - [13. Assistant Songes Infinis (PvM 200)](#13-assistant-songes-infinis-pvm-200)
+  - [14. Assistant Forgemagie & Calculateur de Puits (Reliquat)](#14-assistant-forgemagie--calculateur-de-puits-reliquat)
 - [Raccourcis Clavier & Mode Overlay](#raccourcis-clavier--mode-overlay)
 - [Développement & Build](#développement--build)
 - [Avertissement légal](#avertissement-légal)
@@ -68,7 +69,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 
 ## Installation rapide (Joueurs)
 
-1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.2.0.exe`**.
+1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.3.0.exe`**.
 2. Lance l'installeur Windows (choisis ton dossier d'installation, raccourci Bureau & Menu Démarrer créés automatiquement).
 3. Au premier lancement, configure ton personnage (pseudo, classe Unity, serveur, niveau, couleurs & premier objectif) et profite directement de l'overlay en jeu — **toutes les futures mises à jour se téléchargeront automatiquement depuis l'application !**
 
@@ -232,6 +233,18 @@ Prépare et sécurise tes runs Songes Infinis :
 
 ---
 
+### 14. Assistant Forgemagie & Calculateur de Puits (Reliquat)
+Un véritable compagnon d'atelier FM intégré dans **Atelier Équipements → Forgemagie** :
+- **Jauge de Puits (Reliquat) en temps réel** avec déclencheurs rapides `+100 PA`, `+90 PM`, `+51 PO`, `+30 Invo` et console de 17 runes cliquables (SN/EC `-poids`, `Shift+Clic` pour SC) + historique annulable.
+- **Inspecteur de poids d'items DofusDB** : consulte le poids unitaire et total de chaque ligne d'un équipement avant de commencer ta FM.
+- **Méthode Pro Exo PA / PM / PO / Over Vita** toujours sous les yeux.
+
+<p align="center">
+  <img src="docs/screenshots/16-forgemagie-puits.png" alt="Assistant Forgemagie et Calculateur de Puits Live" width="100%" />
+</p>
+
+---
+
 ## Raccourcis Clavier & Mode Overlay
 
 | Raccourci | Action |
@@ -264,7 +277,7 @@ npm run electron:dev
 npm run build
 npm run dist:win
 ```
-L'installeur autonome est généré dans `release/DODEX-Setup-2.2.0.exe` et le patch delta rapide dans `release/dodex-web-update.zip` (`npm run dist:delta`).
+L'installeur autonome est généré dans `release/DODEX-Setup-2.3.0.exe` et le patch delta rapide dans `release/dodex-web-update.zip` (`npm run dist:delta`).
 
 > **Note sur les assets Dofus 3 Unity (`public/d3-assets/`) :** Pour respecter les limites de taille Git et les droits de redistribution des fichiers bruts du jeu, le dossier local `public/d3-assets/` (~1.9 Go) n'est pas versionné dans le dépôt Git. Il est empaqueté directement dans l'installeur prêt à l'emploi de la Release.
 
@@ -284,5 +297,5 @@ Dofus, Dofus 3 Unity, ses noms, icônes, illustrations et marques déposées son
 ---
 
 <div align="center">
-  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.2.0</a>
+  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.3.0</a>
 </div>

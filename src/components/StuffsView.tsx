@@ -30,6 +30,7 @@ import {
   Trash2,
   Users,
   Wand2,
+  Wrench,
   X,
 } from 'lucide-react';
 import { CharacterProfile } from '../types/dofus';
@@ -64,6 +65,7 @@ import { ComparableBuild, StuffComparator } from './StuffComparator';
 import { CommunityBuild, CommunityCatalog, SEED_COMMUNITY_BUILDS } from './CommunityCatalog';
 import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './CosmeticShowroom';
 import { DamageSimulator } from './DamageSimulator';
+import { ForgemagieView } from './ForgemagieView';
 import { exportCharacterShowcasePng } from '../utils/exportShowcaseCard';
 import { fetchCloudCommunityBuilds, publishCloudCommunityBuild } from '../services/cloudSync';
 
@@ -74,7 +76,7 @@ interface StuffsViewProps {
   onOpenExternal: (url: string) => void;
 }
 
-type StudioTab = 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch';
+type StudioTab = 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch' | 'fm';
 
 interface PersistedPlayerLook {
   classId: number;
@@ -1076,6 +1078,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                   { id: 'catalog', label: `Catalogue (${communityBuilds.length})`, icon: Users },
                   { id: 'compare', label: 'Comparateur', icon: Scale },
                   { id: 'poutch', label: 'Poutch DPS', icon: Crosshair },
+                  { id: 'fm', label: 'Forgemagie', icon: Wrench },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -1564,6 +1567,9 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
           })()}
         />
       )}
+
+      {/* TAB: ASSISTANT FORGEMAGIE & PUITS LIVE */}
+      {studioTab === 'fm' && <ForgemagieView />}
 
       {/* TABS: BUILDS MÉTA & CRÉATEUR DE STUFF */}
       {(studioTab === 'meta' || studioTab === 'creator') && (

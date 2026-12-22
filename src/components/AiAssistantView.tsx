@@ -18,10 +18,10 @@ interface AiAssistantViewProps {
 
 const QUICK_PROMPTS = [
   'Comment optimiser le Dofus Vulbis rapidement ?',
-  'Quel est l\'ordre optimal pour faire tous les Dofus ?',
-  'Quel est le Zaap le plus proche de [-83,-15] ?',
-  'Guide rapide du Dofus Émeraude',
-  'Conseils pour le drop du Parangon de Puissance',
+  "Quel est l'ordre optimal pour faire tous les Dofus en monocompte ?",
+  'Quels métiers monter 1→200 pour faire des Kamas ?',
+  'Comment gérer le puits pour un Over Vita ou Exo PA ?',
+  'Meilleurs boss Free Loot et bonus en Songes Infinis 200',
 ];
 
 function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) => void) {
