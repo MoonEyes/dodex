@@ -153,3 +153,66 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
     return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
   }
 }
+
+export interface CloudCommunityBuildRow {
+  id: string;
+  author: string;
+  class_id: number;
+  level: number;
+  title: string;
+  description: string;
+  visibility: 'public' | 'private';
+  likes: number;
+  payload: any;
+  created_at: string;
+}
+
+export async function fetchCloudCommunityBuilds(): Promise<CloudCommunityBuildRow[]> {
+  const cfg = loadCloudConfig();
+  const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
+  const anonKey = cfg.supabaseAnonKey.trim();
+  if (!baseUrl || !anonKey) return [];
+  try {
+    const res = await fetch(
+      `${baseUrl}/rest/v1/dodex_community_builds?visibility=eq.public&order=created_at.desc&limit=50`,
+      { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` } }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function publishCloudCommunityBuild(row: {
+  id: string;
+  author: string;
+  class_id: number;
+  level: number;
+  title: string;
+  description: string;
+  visibility: 'public' | 'private';
+  payload: any;
+}): Promise<boolean> {
+  const cfg = loadCloudConfig();
+  const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
+  const anonKey = cfg.supabaseAnonKey.trim();
+  if (!baseUrl || !anonKey || row.visibility !== 'public') return false;
+  try {
+    const res = await fetch(`${baseUrl}/rest/v1/dodex_community_builds`, {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(row),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+

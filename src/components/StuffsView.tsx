@@ -65,6 +65,7 @@ import { CommunityBuild, CommunityCatalog, SEED_COMMUNITY_BUILDS } from './Commu
 import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './CosmeticShowroom';
 import { DamageSimulator } from './DamageSimulator';
 import { exportCharacterShowcasePng } from '../utils/exportShowcaseCard';
+import { fetchCloudCommunityBuilds, publishCloudCommunityBuild } from '../services/cloudSync';
 
 interface StuffsViewProps {
   profile: CharacterProfile;
@@ -194,6 +195,24 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
   useEffect(() => {
     localStorage.setItem(STORAGE_COMMUNITY, JSON.stringify(communityBuilds));
   }, [communityBuilds]);
+
+  // Pull live public builds from Supabase Cloud when configured & Catalog is opened
+  useEffect(() => {
+    if (studioTab !== 'catalog') return;
+    fetchCloudCommunityBuilds().then((rows) => {
+      if (!rows.length) return;
+      setCommunityBuilds((prev) => {
+        const existingIds = new Set(prev.map((b) => b.id));
+        const merged = [...prev];
+        for (const r of rows) {
+          if (r.payload && !existingIds.has(r.id)) {
+            merged.unshift({ ...r.payload, id: r.id, likes: r.likes ?? 0, isMine: false });
+          }
+        }
+        return merged;
+      });
+    });
+  }, [studioTab]);
 
   // Comparator Jump Target
   const [compareTargetBId, setCompareTargetBId] = useState<string | null>(null);
@@ -639,6 +658,18 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
       investElement,
     };
     setCommunityBuilds((prev) => [entry, ...prev]);
+    if (entry.visibility === 'public') {
+      publishCloudCommunityBuild({
+        id: entry.id,
+        author: entry.author,
+        class_id: entry.classId,
+        level: entry.level,
+        title: entry.name,
+        description: entry.description,
+        visibility: entry.visibility,
+        payload: entry,
+      }).catch(() => {});
+    }
     setShowPublishBar(false);
     setPublishToast(true);
     setTimeout(() => setPublishToast(false), 2200);

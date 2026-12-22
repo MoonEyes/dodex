@@ -6,10 +6,12 @@ import {
   Circle,
   Compass,
   Flame,
+  Moon,
   PanelRight,
   Pin,
   Shield,
   Sparkles,
+  Target,
 } from 'lucide-react';
 import { CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
 import { getClassById } from '../data/classes';
@@ -27,7 +29,7 @@ interface HubViewProps {
   profile: CharacterProfile;
   activeRoadmap: DofusRoadmap;
   dofusWindows: DofusWindowInfo[];
-  onNavigate: (tab: 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'ai' | 'profiles' | 'settings') => void;
+  onNavigate: (tab: 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
   onOpenLiveQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
@@ -660,6 +662,43 @@ export const HubView: React.FC<HubViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* FAVORITE ZAAPS 1-CLICK AUTO-TRAVEL STRIP + MONOCOMPTE TOOLS */}
+      <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
+            Zaaps Favoris · Auto-Travel 1-Clic
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="dofus-btn"
+              style={{ padding: '3.5px 9px', fontSize: 10.5 }}
+              onClick={() => onNavigate('wanted')}
+            >
+              <Target size={11} style={{ color: '#fbbf24' }} /> Avis & Métiers
+            </button>
+            <button
+              type="button"
+              className="dofus-btn"
+              style={{ padding: '3.5px 9px', fontSize: 10.5 }}
+              onClick={() => onNavigate('dreams')}
+            >
+              <Moon size={11} style={{ color: '#c084fc' }} /> Songes 200
+            </button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <CoordChip x={5} y={-18} label="Astrub" onTravel={onTravel} compact />
+          <CoordChip x={-32} y={-56} label="Bonta" onTravel={onTravel} compact />
+          <CoordChip x={-26} y={35} label="Brâkmar" onTravel={onTravel} compact />
+          <CoordChip x={-78} y={-41} label="Frigost" onTravel={onTravel} compact />
+          <CoordChip x={20} y={-29} label="Pandala" onTravel={onTravel} compact />
+          <CoordChip x={-46} y={18} label="Otomaï" onTravel={onTravel} compact />
+          <CoordChip x={-83} y={-15} label="Crocuzko" onTravel={onTravel} compact />
+        </div>
+      </div>
 
       {/* DAILY QUESTS & ROUTINE PLANNER */}
       <DailiesTracker profileId={profile.id} onTravel={onTravel} />

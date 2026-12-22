@@ -14,6 +14,8 @@ import { DUNGEON_BOSSES } from '../data/dungeons';
 import { META_STUFFS } from '../data/metaStuffs';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import { WANTED_MONSTERS } from '../data/wantedAndJobs';
+import { DREAM_MODIFIERS } from '../data/dreamsData';
 import { LiveQuestSummary } from '../types/dofus';
 import { searchQuests } from '../services/dofusdb';
 
@@ -268,6 +270,47 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           iconUrl: s.items[0]?.iconUrl,
           onSelect: () => {
             onSelectStuff(s.id);
+            onClose();
+          },
+        });
+      }
+
+      // 4b. Avis de Recherche (Auto-Travel direct vers zone de spawn!)
+      const matchedWanted = WANTED_MONSTERS.filter(
+        (w) =>
+          w.name.toLowerCase().includes(q) ||
+          w.region.toLowerCase().includes(q) ||
+          w.subarea.toLowerCase().includes(q)
+      ).slice(0, 4);
+      for (const w of matchedWanted) {
+        list.push({
+          id: `wanted-${w.id}`,
+          group: 'Avis de Recherche (Auto-Travel)',
+          title: w.name,
+          subtitle: `${w.region} · ${w.subarea} [${w.spawnCoord.x},${w.spawnCoord.y}] • ${w.doplons} doplons`,
+          badge: `Niv. ${w.level}`,
+          isCoord: true,
+          onSelect: () => {
+            onTravel(w.spawnCoord.x, w.spawnCoord.y, w.name);
+            onClose();
+          },
+        });
+      }
+
+      // 4c. Modificateurs Songes Infinis
+      const matchedDreams = DREAM_MODIFIERS.filter(
+        (m) => m.name.toLowerCase().includes(q) || m.effect.toLowerCase().includes(q)
+      ).slice(0, 3);
+      for (const m of matchedDreams) {
+        list.push({
+          id: `dream-${m.id}`,
+          group: 'Songes Infinis',
+          title: m.name,
+          subtitle: `${m.effect} — Contre : ${m.counter}`,
+          badge: `${m.tier} · ${m.danger}`,
+          iconUrl: DOFUS_UI_ICONS.oracleMagic,
+          onSelect: () => {
+            onOpenDreams?.();
             onClose();
           },
         });

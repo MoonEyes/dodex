@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Circle,
   ExternalLink,
-  Loader2,
   Map as MapIcon,
+  ShoppingBag,
   Sparkles,
   X,
   Coins,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LiveQuestDetail } from '../types/dofus';
 import { buildVerifiedGuideLinks, fetchQuestById } from '../services/dofusdb';
+import { addItemsToShoppingList } from '../services/shoppingList';
 import { CoordChip } from './CoordChip';
 
 interface QuestLiveDrawerProps {
@@ -45,6 +47,22 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [previewMap, setPreviewMap] = useState<{ url: string; title: string } | null>(null);
+  const [sentCart, setSentCart] = useState(false);
+
+  const allQuestItems = useMemo(() => {
+    if (!detail) return [];
+    const agg = new Map<number, { itemId: number; name: string; qty: number; iconUrl?: string }>();
+    for (const st of detail.steps) {
+      for (const obj of st.objectives) {
+        for (const it of obj.items || []) {
+          const prev = agg.get(it.id);
+          if (prev) prev.qty += it.qty;
+          else agg.set(it.id, { itemId: it.id, name: it.name, qty: it.qty, iconUrl: it.iconUrl });
+        }
+      }
+    }
+    return [...agg.values()];
+  }, [detail]);
 
   useEffect(() => {
     let mounted = true;
@@ -136,9 +154,11 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
         {/* Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {loading && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 40, color: 'var(--kg-text-muted)' }}>
-              <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }} />
-              <span>Synchronisation des étapes officielles DofusDB, PNJ, objets & cartes...</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11, padding: '6px 0' }}>
+              <div className="dodex-skeleton" style={{ height: 34, width: '65%', borderRadius: 9 }} />
+              <div className="dodex-skeleton" style={{ height: 96, width: '100%', borderRadius: 11 }} />
+              <div className="dodex-skeleton" style={{ height: 96, width: '100%', borderRadius: 11 }} />
+              <div className="dodex-skeleton" style={{ height: 74, width: '88%', borderRadius: 11 }} />
             </div>
           )}
 
@@ -164,6 +184,21 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
                   <Sparkles size={13} />
                   Demander à l'Esprit IA
                 </button>
+                {allQuestItems.length > 0 && (
+                  <button
+                    type="button"
+                    className={`dofus-btn ${sentCart ? 'dofus-btn-emerald' : ''}`}
+                    onClick={() => {
+                      const pid = localStorage.getItem('krosmoguide_active_profile_v1') || 'profile-main-1';
+                      addItemsToShoppingList(pid, allQuestItems, `Quête : ${detail.name}`);
+                      setSentCart(true);
+                      setTimeout(() => setSentCart(false), 2200);
+                    }}
+                  >
+                    {sentCart ? <Check size={13} /> : <ShoppingBag size={13} />}
+                    {sentCart ? 'Envoyé au Panier HDV' : `+ Panier HDV (${allQuestItems.length} objets)`}
+                  </button>
+                )}
                 {links.map((lk) => (
                   <button
                     key={lk.name}

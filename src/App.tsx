@@ -17,6 +17,7 @@ import {
   PinOff,
   Search,
   Settings,
+  ShoppingBag,
   Square,
   Target,
   Unlock,
@@ -50,6 +51,7 @@ import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizar
 import { UpdateModal } from './components/UpdateModal';
 import { WantedJobsView } from './components/WantedJobsView';
 import { DreamsView } from './components/DreamsView';
+import { useShoppingList } from './services/shoppingList';
 
 type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
 
@@ -124,6 +126,7 @@ export function App() {
   );
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitTool, setSplitTool] = useState<SplitToolTab>('hunt');
+  const { pendingCount: cartPendingCount } = useShoppingList(activeProfile.id);
   const [focusMode, setFocusMode] = useState(false);
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -710,6 +713,47 @@ export function App() {
                 <Expand size={12} />
               </button>
             </DofusTooltip>
+            <DofusTooltip position="bottom" content="Panier Ressources HDV (Split-View)">
+              <button
+                type="button"
+                className={`dofus-btn-icon ${splitOpen && splitTool === 'cart' ? 'active' : ''}`}
+                style={{ position: 'relative' }}
+                onClick={() => {
+                  if (splitOpen && splitTool === 'cart') {
+                    setSplitOpen(false);
+                  } else {
+                    setSplitTool('cart');
+                    setSplitOpen(true);
+                  }
+                }}
+              >
+                <ShoppingBag size={12} />
+                {cartPendingCount > 0 && (
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      position: 'absolute',
+                      top: -3,
+                      right: -3,
+                      minWidth: 13,
+                      height: 13,
+                      padding: '0 3px',
+                      borderRadius: 99,
+                      background: 'var(--kg-accent)',
+                      color: '#fff',
+                      fontSize: 8.5,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {cartPendingCount}
+                  </span>
+                )}
+              </button>
+            </DofusTooltip>
             <DofusTooltip position="bottom" content="Split-View rapide à droite (Alt+S)">
               <button
                 type="button"
@@ -1243,7 +1287,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.0.1'}
+              appVersion={window.krosmoAPI?.appVersion || '2.2.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

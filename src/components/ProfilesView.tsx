@@ -388,8 +388,19 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
                       {cls.name} • Niv. {p.level} • {p.server}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--kg-accent)', marginTop: 2, fontWeight: 600 }}>
-                      {p.completedQuestIds.length} quêtes validées
+                    <div style={{ fontSize: 11, color: 'var(--kg-accent)', marginTop: 3, fontWeight: 600, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <span>{p.completedQuestIds.length} quêtes</span>
+                      <span style={{ color: '#f472b6' }}>{(p.completedAchievements || []).length} succès</span>
+                      <span style={{ color: '#fbbf24' }}>
+                        {(() => {
+                          try {
+                            const arr = JSON.parse(localStorage.getItem(`dodex_wanted_captured_${p.id}`) || '[]');
+                            return `${Array.isArray(arr) ? arr.length : 0} avis`;
+                          } catch {
+                            return '0 avis';
+                          }
+                        })()}
+                      </span>
                     </div>
                   </div>
                 </div>
