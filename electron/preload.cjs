@@ -8,8 +8,17 @@ const unityAssetsBaseUrl = (() => {
   }
 })();
 
+const appVersion = (() => {
+  try {
+    return ipcRenderer.sendSync('app:get-version') || '2.0.1';
+  } catch {
+    return '2.0.1';
+  }
+})();
+
 contextBridge.exposeInMainWorld('krosmoAPI', {
   isElectron: true,
+  appVersion,
   unityAssetsBaseUrl,
   minimize: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
@@ -25,6 +34,15 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   travel: (payload) => ipcRenderer.invoke('travel:execute', payload),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: (payload) => ipcRenderer.invoke('update:download', payload),
+  cancelUpdateDownload: () => ipcRenderer.invoke('update:cancel'),
+  installUpdate: (filePath) => ipcRenderer.invoke('update:install', filePath),
+  onUpdateProgress: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('update:progress', listener);
+    return () => ipcRenderer.removeListener('update:progress', listener);
+  },
   onModeChanged: (cb) => {
     const listener = (_e, mode) => cb(mode);
     ipcRenderer.on('overlay:mode-changed', listener);

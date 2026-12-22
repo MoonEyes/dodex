@@ -3,6 +3,7 @@ import {
   Columns2,
   Compass,
   Copy,
+  Download,
   Expand,
   Lock,
   Minus,
@@ -20,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { DofusWindowInfo, LiveQuestDetail, OverlayMode } from './types/dofus';
+import { DofusWindowInfo, LiveQuestDetail, OverlayMode, UpdateInfo, UpdateProgress } from './types/dofus';
 import { useAppState } from './hooks/useAppState';
 import { getClassById } from './data/classes';
 import { DOFUS_ROADMAPS } from './data/roadmaps';
@@ -44,6 +45,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { DodexEggLogo } from './components/DodexEggLogo';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
 import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizard';
+import { UpdateModal } from './components/UpdateModal';
 
 type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'ai' | 'profiles' | 'settings';
 
@@ -79,6 +81,17 @@ export function App() {
   } = useAppState();
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateCheckMsg, setUpdateCheckMsg] = useState<string | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress>({
+    status: 'idle',
+    percent: 0,
+    transferredBytes: 0,
+    totalBytes: 0,
+    speedBps: 0,
+  });
 
   const [activeTab, setActiveTab] = useState<TabId>('hub');
   const [selectedRoadmapId, setSelectedRoadmapId] = useState<string | null>(
@@ -175,6 +188,72 @@ export function App() {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3000);
   }, []);
+
+  const handleCheckUpdates = useCallback(
+    async (silent = false) => {
+      if (!window.krosmoAPI?.checkForUpdates) {
+        if (!silent) setUpdateCheckMsg('Disponible dans la version desktop Windows.');
+        return;
+      }
+      setCheckingUpdate(true);
+      if (!silent) setUpdateCheckMsg(null);
+      try {
+        const res = await window.krosmoAPI.checkForUpdates();
+        if (res.ok && res.info) {
+          setUpdateInfo(res.info);
+          if (res.info.hasUpdate) {
+            setUpdateModalVisible(true);
+            setUpdateCheckMsg(null);
+          } else if (!silent) {
+            setUpdateCheckMsg(`DODEX v${res.info.currentVersion} est à jour.`);
+          }
+        } else if (!silent) {
+          setUpdateCheckMsg(res.error || 'Vérification impossible.');
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    []
+  );
+
+  const handleStartUpdateDownload = useCallback(async () => {
+    if (!updateInfo?.downloadUrl || !window.krosmoAPI?.downloadUpdate) return;
+    setUpdateModalVisible(true);
+    await window.krosmoAPI.downloadUpdate({
+      downloadUrl: updateInfo.downloadUrl,
+      assetName: updateInfo.assetName,
+    });
+  }, [updateInfo]);
+
+  const handleCancelUpdateDownload = useCallback(async () => {
+    await window.krosmoAPI?.cancelUpdateDownload?.();
+  }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateProgress.filePath || !window.krosmoAPI?.installUpdate) return;
+    const res = await window.krosmoAPI.installUpdate(updateProgress.filePath);
+    if (!res.ok) {
+      showToast('Erreur installation', res.error || "Impossible de lancer l'installeur", 'warn');
+    }
+  }, [updateProgress.filePath, showToast]);
+
+  // Subscribe to native download progress & silently check GitHub Releases 3.5s after startup
+  useEffect(() => {
+    const offProgress = window.krosmoAPI?.onUpdateProgress?.((prog) => {
+      setUpdateProgress(prog);
+      if (prog.status === 'ready') {
+        setUpdateModalVisible(true);
+      }
+    });
+    const startupTimer = setTimeout(() => {
+      handleCheckUpdates(true);
+    }, 3500);
+    return () => {
+      clearTimeout(startupTimer);
+      offProgress?.();
+    };
+  }, [handleCheckUpdates]);
 
   const refreshDofusWindows = useCallback(async () => {
     if (!window.krosmoAPI) return;
@@ -515,6 +594,35 @@ export function App() {
 
         {/* Right Controls — Sleek & Unified */}
         <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: 4, position: 'relative', flexShrink: 0 }}>
+          {updateInfo?.hasUpdate && (
+            <button
+              type="button"
+              onClick={() => setUpdateModalVisible(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '4px 8px',
+                borderRadius: 7,
+                cursor: 'pointer',
+                fontSize: 10.5,
+                fontWeight: 800,
+                border: '1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)',
+                background: 'color-mix(in srgb, var(--kg-accent) 22%, rgba(16,16,24,0.85))',
+                color: '#fff',
+                marginRight: 2,
+                whiteSpace: 'nowrap',
+              }}
+              title={`Mise à jour DODEX v${updateInfo.latestVersion} disponible`}
+            >
+              <Download size={11} />
+              {updateProgress.status === 'downloading'
+                ? `${updateProgress.percent}%`
+                : updateProgress.status === 'ready'
+                ? 'Installer'
+                : `MAJ v${updateInfo.latestVersion}`}
+            </button>
+          )}
           <button
             type="button"
             className={`dofus-badge ${dofusWindows.length > 0 ? 'dofus-badge-green' : ''}`}
@@ -1095,6 +1203,14 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
+              appVersion={window.krosmoAPI?.appVersion || '2.0.1'}
+              updateInfo={updateInfo}
+              updateProgress={updateProgress}
+              checkingUpdate={checkingUpdate}
+              updateCheckMsg={updateCheckMsg}
+              onCheckUpdates={() => handleCheckUpdates(false)}
+              onStartUpdateDownload={handleStartUpdateDownload}
+              onInstallUpdate={handleInstallUpdate}
             />
           )}
         </main>
@@ -1213,6 +1329,19 @@ export function App() {
             if (needsOnboarding) completeOnboarding();
             setCreatorWizardOpen(false);
           }}
+        />
+      )}
+
+      {/* In-App Automatic GitHub Update Card */}
+      {updateInfo?.hasUpdate && updateModalVisible && (
+        <UpdateModal
+          updateInfo={updateInfo}
+          progress={updateProgress}
+          onStartDownload={handleStartUpdateDownload}
+          onCancelDownload={handleCancelUpdateDownload}
+          onInstallNow={handleInstallUpdate}
+          onOpenReleasePage={() => handleOpenExternal(updateInfo.releaseUrl)}
+          onDismiss={() => setUpdateModalVisible(false)}
         />
       )}
 

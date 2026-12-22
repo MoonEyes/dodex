@@ -7,16 +7,16 @@
 **Le compagnon desktop tout-en-un nouvelle génération pour Dofus 3 Unity.**  
 Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 147 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
 
-[![Release](https://img.shields.io/badge/Release-v2.0.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.0.1-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![Dofus 3 Unity](https://img.shields.io/badge/Dofus%203-Unity%20Ready-10B981?style=for-the-badge)](https://github.com/haylowof-pixel/dodex)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181B?style=for-the-badge&logo=windows)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![License](https://img.shields.io/badge/Licence-MIT-EC4899?style=for-the-badge)](LICENSE)
 
 <br />
 
-### [**Télécharger DODEX v2.0.0 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
+### [**Télécharger DODEX v2.0.1 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
 
-*Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity et les 1 899 cosmétiques prêts hors-ligne.*
+*Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity, les 1 899 cosmétiques hors-ligne et les **mises à jour automatiques intégrées**.*
 
 <br />
 
@@ -59,14 +59,15 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 | **Synchronisation DofusDB & Dofusdu Live** | 1 998 quêtes, 147 donjons, jets d'items, sorts officiels, indices de chasse, 286 Archimonstres et Almanax 7 jours à jour en direct. |
 | **Pensé pour le Monocompte & le confort** | Anticipation HDV Almanax sur 7 jours, quêtes liées à chaque donjon avant d'entrer, mode **HUD Overlay** transparent, **Split-View** (`Alt+S`) et recherche globale (`Ctrl+K`). |
 | **Direction Artistique OLED** | 6 thèmes sombres OLED, ambiance lumineuse adaptative par classe/Dofus, 0 surcharge visuelle et progression 100 % séparée par personnage. |
+| **Mises à jour automatiques intégrées** | Plus besoin de revenir sur GitHub : DODEX détecte les nouvelles versions, affiche les nouveautés, télécharge avec barre de progression et lance la mise à jour en 1 clic. |
 
 ---
 
 ## Installation rapide (Joueurs)
 
-1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.0.0.exe`**.
+1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.0.1.exe`**.
 2. Lance l'installeur Windows (choisis ton dossier d'installation, raccourci Bureau & Menu Démarrer créés automatiquement).
-3. Au premier lancement, configure ton personnage (pseudo, classe Unity, serveur, niveau, couleurs & premier objectif) et profite directement de l'overlay en jeu !
+3. Au premier lancement, configure ton personnage (pseudo, classe Unity, serveur, niveau, couleurs & premier objectif) et profite directement de l'overlay en jeu — **toutes les futures mises à jour se téléchargeront automatiquement depuis l'application !**
 
 > **Note Windows SmartScreen :** L'installeur étant un projet communautaire indépendant non signé par certificat payant, Windows SmartScreen peut afficher un écran bleu au premier lancement. Clique sur **« Informations complémentaires » → « Exécuter quand même »**.
 
@@ -232,7 +233,7 @@ npm run electron:dev
 npm run build
 npm run dist:win
 ```
-L'installeur autonome est généré dans `release/DODEX-Setup-2.0.0.exe`.
+L'installeur autonome est généré dans `release/DODEX-Setup-2.0.1.exe`.
 
 > **Note sur les assets Dofus 3 Unity (`public/d3-assets/`) :** Pour respecter les limites de taille Git et les droits de redistribution des fichiers bruts du jeu, le dossier local `public/d3-assets/` (~1.9 Go) n'est pas versionné dans le dépôt Git. Il est empaqueté directement dans l'installeur prêt à l'emploi de la Release.
 
@@ -252,5 +253,5 @@ Dofus, Dofus 3 Unity, ses noms, icônes, illustrations et marques déposées son
 ---
 
 <div align="center">
-  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.0.0</a>
+  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.0.1</a>
 </div>

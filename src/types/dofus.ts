@@ -188,8 +188,33 @@ export interface CustomGuide {
   createdAt: number;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  releaseUrl: string;
+  publishedAt: string;
+  downloadUrl: string;
+  assetName: string;
+  assetSize: number;
+}
+
+export interface UpdateProgress {
+  status: 'idle' | 'downloading' | 'ready' | 'error' | 'cancelled';
+  percent: number;
+  transferredBytes: number;
+  totalBytes: number;
+  speedBps: number;
+  filePath?: string;
+  error?: string;
+}
+
 export interface KrosmoAPI {
   isElectron: boolean;
+  appVersion?: string;
+  unityAssetsBaseUrl?: string;
   minimize: () => Promise<void>;
   toggleMaximize?: () => Promise<boolean>;
   isMaximized?: () => Promise<boolean>;
@@ -211,6 +236,11 @@ export interface KrosmoAPI {
   }) => Promise<TravelResult>;
   copyText: (text: string) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
+  checkForUpdates?: () => Promise<{ ok: boolean; info?: UpdateInfo; error?: string }>;
+  downloadUpdate?: (payload: { downloadUrl: string; assetName: string }) => Promise<{ ok: boolean; filePath?: string; error?: string }>;
+  cancelUpdateDownload?: () => Promise<boolean>;
+  installUpdate?: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateProgress?: (cb: (progress: UpdateProgress) => void) => () => void;
   onModeChanged: (cb: (mode: OverlayMode) => void) => () => void;
   onLockChanged: (cb: (locked: boolean) => void) => () => void;
   onMaximizeChanged?: (cb: (maximized: boolean) => void) => () => void;

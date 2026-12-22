@@ -1,9 +1,224 @@
 const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const http = require('http');
+const https = require('https');
 const { spawn } = require('child_process');
 const readline = require('readline');
+
+const GITHUB_REPO = 'haylowof-pixel/dodex';
+const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+let activeUpdateRequest = null;
+let activeUpdateFileStream = null;
+let activeUpdateFilePath = '';
+
+function parseSemver(v) {
+  const clean = String(v || '0.0.0').trim().replace(/^v/i, '').split('-')[0];
+  const parts = clean.split('.').map((n) => parseInt(n, 10) || 0);
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+}
+
+function isNewerVersion(latest, current) {
+  const a = parseSemver(latest);
+  const b = parseSemver(current);
+  for (let i = 0; i < 3; i++) {
+    if (a[i] > b[i]) return true;
+    if (a[i] < b[i]) return false;
+  }
+  return false;
+}
+
+function fetchJsonHttps(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) return reject(new Error('Trop de redirections'));
+    const req = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': `DODEX/${app.getVersion()}`,
+          Accept: 'application/vnd.github+json',
+        },
+        timeout: 15000,
+      },
+      (res) => {
+        if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+          res.resume();
+          return resolve(fetchJsonHttps(res.headers.location, redirects + 1));
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          res.resume();
+          return reject(new Error(`GitHub API HTTP ${res.statusCode}`));
+        }
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => (body += chunk));
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('Délai de connexion dépassé'));
+    });
+    req.on('error', reject);
+  });
+}
+
+async function checkForGitHubUpdate() {
+  const currentVersion = app.getVersion();
+  const data = await fetchJsonHttps(GITHUB_LATEST_RELEASE_URL);
+  const latestTag = String(data.tag_name || '').trim();
+  const latestVersion = latestTag.replace(/^v/i, '') || currentVersion;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const exeAsset =
+    assets.find((a) => /^DODEX-Setup-.*\.exe$/i.test(a.name || '')) ||
+    assets.find((a) => /\.exe$/i.test(a.name || ''));
+
+  return {
+    currentVersion,
+    latestVersion,
+    hasUpdate: isNewerVersion(latestVersion, currentVersion),
+    releaseName: String(data.name || `DODEX v${latestVersion}`),
+    releaseNotes: String(data.body || ''),
+    releaseUrl: String(data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`),
+    publishedAt: String(data.published_at || ''),
+    downloadUrl: exeAsset ? String(exeAsset.browser_download_url || '') : '',
+    assetName: exeAsset ? String(exeAsset.name || `DODEX-Setup-${latestVersion}.exe`) : '',
+    assetSize: exeAsset ? Number(exeAsset.size || 0) : 0,
+  };
+}
+
+function sendUpdateProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:progress', payload);
+  }
+}
+
+function cancelActiveUpdateDownload() {
+  try {
+    if (activeUpdateRequest) {
+      activeUpdateRequest.destroy();
+      activeUpdateRequest = null;
+    }
+  } catch {}
+  try {
+    if (activeUpdateFileStream) {
+      activeUpdateFileStream.close();
+      activeUpdateFileStream = null;
+    }
+  } catch {}
+  try {
+    if (activeUpdateFilePath && fs.existsSync(activeUpdateFilePath)) {
+      fs.unlinkSync(activeUpdateFilePath);
+    }
+  } catch {}
+  activeUpdateFilePath = '';
+}
+
+function downloadUpdateFile(downloadUrl, assetName) {
+  cancelActiveUpdateDownload();
+  return new Promise((resolve, reject) => {
+    const updateDir = path.join(os.tmpdir(), 'DODEX-Update');
+    fs.mkdirSync(updateDir, { recursive: true });
+    const safeName = path.basename(assetName || 'DODEX-Setup-Update.exe').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const destPath = path.join(updateDir, safeName);
+    activeUpdateFilePath = destPath;
+
+    const startGet = (url, redirects = 0) => {
+      if (redirects > 6) {
+        const err = new Error('Trop de redirections lors du téléchargement');
+        sendUpdateProgress({ status: 'error', percent: 0, transferredBytes: 0, totalBytes: 0, speedBps: 0, error: err.message });
+        return reject(err);
+      }
+
+      const client = url.startsWith('http://') ? http : https;
+      const req = client.get(
+        url,
+        {
+          headers: { 'User-Agent': `DODEX/${app.getVersion()}` },
+        },
+        (res) => {
+          if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+            res.resume();
+            return startGet(res.headers.location, redirects + 1);
+          }
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            res.resume();
+            const err = new Error(`Échec téléchargement HTTP ${res.statusCode}`);
+            sendUpdateProgress({ status: 'error', percent: 0, transferredBytes: 0, totalBytes: 0, speedBps: 0, error: err.message });
+            return reject(err);
+          }
+
+          const totalBytes = Number(res.headers['content-length'] || 0);
+          let transferredBytes = 0;
+          const startedAt = Date.now();
+          let lastEmit = 0;
+
+          const file = fs.createWriteStream(destPath);
+          activeUpdateFileStream = file;
+
+          res.on('data', (chunk) => {
+            transferredBytes += chunk.length;
+            const now = Date.now();
+            if (now - lastEmit >= 160 || (totalBytes > 0 && transferredBytes >= totalBytes)) {
+              lastEmit = now;
+              const elapsedSec = Math.max(0.2, (now - startedAt) / 1000);
+              const speedBps = Math.round(transferredBytes / elapsedSec);
+              const percent = totalBytes > 0 ? Math.min(99, Math.round((transferredBytes / totalBytes) * 100)) : 0;
+              sendUpdateProgress({
+                status: 'downloading',
+                percent,
+                transferredBytes,
+                totalBytes,
+                speedBps,
+              });
+            }
+          });
+
+          res.pipe(file);
+
+          file.on('finish', () => {
+            file.close(() => {
+              activeUpdateRequest = null;
+              activeUpdateFileStream = null;
+              sendUpdateProgress({
+                status: 'ready',
+                percent: 100,
+                transferredBytes,
+                totalBytes: totalBytes || transferredBytes,
+                speedBps: 0,
+                filePath: destPath,
+              });
+              resolve({ ok: true, filePath: destPath });
+            });
+          });
+
+          file.on('error', (err) => {
+            cancelActiveUpdateDownload();
+            sendUpdateProgress({ status: 'error', percent: 0, transferredBytes, totalBytes, speedBps: 0, error: err.message });
+            reject(err);
+          });
+        }
+      );
+
+      activeUpdateRequest = req;
+      req.on('error', (err) => {
+        if (!activeUpdateRequest) return; // cancelled cleanly
+        cancelActiveUpdateDownload();
+        sendUpdateProgress({ status: 'error', percent: 0, transferredBytes: 0, totalBytes: 0, speedBps: 0, error: err.message });
+        reject(err);
+      });
+    };
+
+    sendUpdateProgress({ status: 'downloading', percent: 0, transferredBytes: 0, totalBytes: 0, speedBps: 0 });
+    startGet(downloadUrl, 0);
+  });
+}
 
 let unityAssetServer = null;
 let unityAssetsBaseUrl = '';
@@ -607,6 +822,55 @@ app.whenReady().then(async () => {
   ipcMain.handle('clipboard:copy', (_e, text) => {
     clipboard.writeText(String(text || ''));
     return true;
+  });
+
+  ipcMain.on('app:get-version', (event) => {
+    event.returnValue = app.getVersion();
+  });
+
+  ipcMain.handle('update:check', async () => {
+    try {
+      const info = await checkForGitHubUpdate();
+      return { ok: true, info };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Impossible de contacter GitHub' };
+    }
+  });
+
+  ipcMain.handle('update:download', async (_e, payload) => {
+    try {
+      const { downloadUrl, assetName } = payload || {};
+      if (!downloadUrl || typeof downloadUrl !== 'string' || !downloadUrl.startsWith('https://')) {
+        return { ok: false, error: 'Lien de téléchargement invalide' };
+      }
+      return await downloadUpdateFile(downloadUrl, assetName);
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Erreur lors du téléchargement' };
+    }
+  });
+
+  ipcMain.handle('update:cancel', () => {
+    cancelActiveUpdateDownload();
+    sendUpdateProgress({ status: 'cancelled', percent: 0, transferredBytes: 0, totalBytes: 0, speedBps: 0 });
+    return true;
+  });
+
+  ipcMain.handle('update:install', (_e, filePath) => {
+    const updateDir = path.join(os.tmpdir(), 'DODEX-Update');
+    const resolved = path.resolve(String(filePath || ''));
+    if (!resolved.startsWith(updateDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
+      return { ok: false, error: 'Installeur introuvable' };
+    }
+    try {
+      const child = spawn(resolved, [], { detached: true, stdio: 'ignore' });
+      child.unref();
+      setTimeout(() => {
+        app.quit();
+      }, 450);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Impossible de lancer l'installeur" };
+    }
   });
 
   ipcMain.handle('shell:open-external', (_e, url) => {

@@ -2,16 +2,20 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   Bot,
+  CheckCircle2,
   Compass,
   Download,
+  Loader2,
   Monitor,
   Navigation,
   Palette,
   RefreshCw,
+  Rocket,
   Sliders,
+  Sparkles,
   Upload,
 } from 'lucide-react';
-import { AppSettings, CharacterProfile, DofusWindowInfo } from '../types/dofus';
+import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { THEME_PRESETS } from '../data/themes';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { CoordChip } from './CoordChip';
@@ -24,6 +28,14 @@ interface SettingsViewProps {
   onRefreshWindows: () => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onImportProfiles: (profiles: CharacterProfile[]) => void;
+  appVersion?: string;
+  updateInfo?: UpdateInfo | null;
+  updateProgress?: UpdateProgress;
+  checkingUpdate?: boolean;
+  updateCheckMsg?: string | null;
+  onCheckUpdates?: () => void;
+  onStartUpdateDownload?: () => void;
+  onInstallUpdate?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -34,6 +46,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRefreshWindows,
   onTravel,
   onImportProfiles,
+  appVersion = '2.0.1',
+  updateInfo,
+  updateProgress,
+  checkingUpdate,
+  updateCheckMsg,
+  onCheckUpdates,
+  onStartUpdateDownload,
+  onInstallUpdate,
 }) => {
   const [zaapSearch, setZaapSearch] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
@@ -88,6 +108,89 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
           Thèmes OLED, transparence de l'overlay, auto-travel Win32 et sauvegarde de tes profils.
         </p>
+      </div>
+
+      {/* Automatic GitHub Updates Card */}
+      <div
+        className="dofus-panel"
+        style={{
+          padding: 15,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={15} style={{ color: 'var(--kg-accent)' }} />
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>Mises à jour automatiques</span>
+            <span
+              className="tabular-nums"
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '2px 7px',
+                borderRadius: 99,
+                background: 'rgba(255,255,255,0.06)',
+                color: 'var(--kg-text-muted)',
+              }}
+            >
+              v{appVersion}
+            </span>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
+            {updateInfo?.hasUpdate ? (
+              <span style={{ color: '#c4b5fd', fontWeight: 600 }}>
+                Nouvelle version <strong>v{updateInfo.latestVersion}</strong> prête à télécharger directement dans DODEX.
+              </span>
+            ) : updateCheckMsg ? (
+              <span style={{ color: '#6ee7b7', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <CheckCircle2 size={12} /> {updateCheckMsg}
+              </span>
+            ) : (
+              'DODEX vérifie automatiquement les nouvelles releases GitHub au lancement.'
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {updateProgress?.status === 'ready' && onInstallUpdate ? (
+            <button type="button" className="dofus-btn dofus-btn-emerald" onClick={onInstallUpdate}>
+              <Rocket size={13} /> Installer & Redémarrer
+            </button>
+          ) : updateInfo?.hasUpdate && onStartUpdateDownload ? (
+            <button
+              type="button"
+              className="dofus-btn dofus-btn-primary"
+              onClick={onStartUpdateDownload}
+              disabled={updateProgress?.status === 'downloading'}
+            >
+              {updateProgress?.status === 'downloading' ? (
+                <>
+                  <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> {updateProgress.percent}%
+                </>
+              ) : (
+                <>
+                  <Download size={13} /> Télécharger v{updateInfo.latestVersion}
+                </>
+              )}
+            </button>
+          ) : null}
+
+          {onCheckUpdates && (
+            <button
+              type="button"
+              className="dofus-btn"
+              onClick={onCheckUpdates}
+              disabled={Boolean(checkingUpdate)}
+            >
+              <RefreshCw size={13} style={checkingUpdate ? { animation: 'spin 1s linear infinite' } : undefined} />
+              {checkingUpdate ? 'Vérification…' : 'Vérifier les MAJ'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Theme & UI Customization */}
