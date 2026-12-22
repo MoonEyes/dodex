@@ -21,6 +21,7 @@ import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
+import { addItemsToShoppingList } from '../services/shoppingList';
 
 interface HubViewProps {
   profile: CharacterProfile;
@@ -78,6 +79,7 @@ export const HubView: React.FC<HubViewProps> = ({
   });
   const todayKey = `dodex_almanax_${profile.id}_${new Date().toISOString().slice(0, 10)}`;
   const [almanaxDone, setAlmanaxDone] = useState<boolean>(() => localStorage.getItem(todayKey) === '1');
+  const [almanaxCartSent, setAlmanaxCartSent] = useState(false);
 
   useEffect(() => {
     setAlmanaxDone(localStorage.getItem(todayKey) === '1');
@@ -454,10 +456,30 @@ export const HubView: React.FC<HubViewProps> = ({
           {/* 7-Day Upcoming HDV Anticipation Strip */}
           {showWeekAlmanax && upcomingAlmanax.length > 1 && (
             <div style={{ paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.055)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--kg-text-dim)' }}>
                   Offrandes des 7 prochains jours · Anticipation HDV (clique pour cocher acheté)
                 </span>
+                <button
+                  type="button"
+                  className={`dofus-btn ${almanaxCartSent ? 'dofus-btn-emerald' : ''}`}
+                  style={{ padding: '2.5px 8px', fontSize: 10 }}
+                  onClick={() => {
+                    const pending = upcomingAlmanax
+                      .slice(0, 7)
+                      .filter((d) => !boughtDates.includes(d.date));
+                    if (!pending.length) return;
+                    addItemsToShoppingList(
+                      profile.id,
+                      pending.map((d) => ({ name: d.itemName, qty: d.quantity, iconUrl: d.itemIconUrl })),
+                      'Almanax 7j'
+                    );
+                    setAlmanaxCartSent(true);
+                    setTimeout(() => setAlmanaxCartSent(false), 2200);
+                  }}
+                >
+                  {almanaxCartSent ? '✓ Envoyé au Panier HDV' : '+ Panier HDV (7j)'}
+                </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 7 }}>
                 {upcomingAlmanax.slice(1, 7).map((day) => {

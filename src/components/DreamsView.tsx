@@ -1,0 +1,388 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Coins,
+  Flame,
+  Moon,
+  Search,
+  Shield,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
+import { CharacterProfile } from '../types/dofus';
+import {
+  DREAM_BONUS_PRIORITIES,
+  DREAM_BOSS_TIERS,
+  DREAM_MODIFIERS,
+  DreamModifier,
+} from '../data/dreamsData';
+import { CoordChip } from './CoordChip';
+
+interface DreamsViewProps {
+  profile: CharacterProfile;
+  onTravel: (x: number, y: number, label?: string) => void;
+}
+
+export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => {
+  const stateKey = `dodex_dreams_run_${profile.id}`;
+  const [floor, setFloor] = useState<number>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
+      return Number(saved.floor) || 200;
+    } catch {
+      return 200;
+    }
+  });
+  const [reflets, setReflets] = useState<number>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
+      return Number(saved.reflets) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [modSearch, setModSearch] = useState('');
+  const [tierFilter, setTierFilter] = useState<'Tous' | DreamModifier['tier']>('Tous');
+  const [bossFilter, setBossFilter] = useState<'Tous' | 'Free Loot' | 'Gérable' | 'À éviter 300+'>('Tous');
+  const [archetype, setArchetype] = useState<'distance' | 'melee' | 'tank'>('distance');
+
+  useEffect(() => {
+    localStorage.setItem(stateKey, JSON.stringify({ floor, reflets }));
+  }, [stateKey, floor, reflets]);
+
+  const filteredModifiers = useMemo(() => {
+    const q = modSearch.trim().toLowerCase();
+    return DREAM_MODIFIERS.filter((m) => {
+      if (tierFilter !== 'Tous' && m.tier !== tierFilter) return false;
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.effect.toLowerCase().includes(q) ||
+        m.counter.toLowerCase().includes(q)
+      );
+    });
+  }, [modSearch, tierFilter]);
+
+  const filteredBosses = useMemo(
+    () =>
+      DREAM_BOSS_TIERS.filter((b) =>
+        bossFilter === 'Tous' ? true : b.tier === bossFilter
+      ),
+    [bossFilter]
+  );
+
+  // Approximate monster HP/damage scaling indicator for current floor
+  const floorScalePct = Math.round(100 + Math.max(0, floor - 200) * 1.45);
+  const dangerColor = (d: DreamModifier['danger']) =>
+    d === 'Sûr' ? '#34d399' : d === 'Prudence' ? '#fbbf24' : '#fb7185';
+
+  return (
+    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
+      {/* Editorial Header */}
+      <div
+        className="dodex-page-header"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+          padding: '2px 2px 14px',
+        }}
+      >
+        <div>
+          <h2
+            className="font-dofus"
+            style={{
+              fontSize: 21,
+              fontWeight: 800,
+              color: '#faf9fd',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 9,
+              letterSpacing: '-0.025em',
+            }}
+          >
+            <Moon size={19} style={{ color: 'var(--kg-ambient-1)' }} />
+            Assistant Songes Infinis (PvM 200)
+          </h2>
+          <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
+            Modificateurs de salles (Rêves, Paradoxes, Cauchemars), tier-list Boss et priorités d'achat des bonus.
+          </p>
+        </div>
+
+        <CoordChip x={-2} y={-2} label="Accès Songes (Zaap)" onTravel={onTravel} />
+      </div>
+
+      {/* Live Run Tracker Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+              Étage actuel ({profile.name})
+            </div>
+            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              Étage {floor}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button type="button" className="dofus-btn" style={{ padding: '4px 9px' }} onClick={() => setFloor((f) => Math.max(200, f - 1))}>
+              -1
+            </button>
+            <button type="button" className="dofus-btn dofus-btn-primary" style={{ padding: '4px 9px' }} onClick={() => setFloor((f) => f + 1)}>
+              +1
+            </button>
+          </div>
+        </div>
+
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+            Reflets Oniriques en poche
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <Coins size={15} style={{ color: '#c4b5fd' }} />
+            <input
+              type="number"
+              min={0}
+              step={50}
+              className="dofus-input tabular-nums"
+              style={{ width: 120, padding: '4px 8px', fontSize: 13, fontWeight: 700 }}
+              value={reflets}
+              onChange={(e) => setReflets(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </div>
+        </div>
+
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+            Scaling estimé des monstres
+          </div>
+          <div className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: floor >= 325 ? '#fb7185' : floor >= 270 ? '#fbbf24' : '#34d399', marginTop: 2 }}>
+            ~{floorScalePct}%
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
+            {floor < 270 ? 'Zone farm fluide (focus DPS)' : floor < 330 ? 'Pense aux bonus Vita + Rés' : 'Très haute difficulté — évite les Cauchemars mortels'}
+          </div>
+        </div>
+      </div>
+
+      {/* Modifiers Encyclopedia */}
+      <div className="dodex-surface-quiet" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={15} style={{ color: 'var(--kg-accent)' }} />
+            <span className="font-dofus" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
+              Modificateurs de Salles ({filteredModifiers.length})
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {(['Tous', 'Rêve', 'Paradoxe', 'Cauchemar'] as const).map((t) => {
+              const active = tierFilter === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTierFilter(t)}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: 7,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: active ? '1px solid var(--kg-accent)' : '1px solid rgba(255,255,255,0.07)',
+                    background: active ? 'color-mix(in srgb, var(--kg-accent) 20%, rgba(255,255,255,0.03))' : 'rgba(255,255,255,0.025)',
+                    color: active ? '#fff' : 'var(--kg-text-muted)',
+                  }}
+                >
+                  {t}
+                </button>
+              );
+            })}
+            <div style={{ position: 'relative', width: 200 }}>
+              <Search size={12} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-dim)' }} />
+              <input
+                type="text"
+                className="dofus-input"
+                style={{ paddingLeft: 28, fontSize: 11.5 }}
+                placeholder="Chercher un modificateur…"
+                value={modSearch}
+                onChange={(e) => setModSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(295px, 1fr))', gap: 9 }}>
+          {filteredModifiers.map((m) => {
+            const col = dangerColor(m.danger);
+            return (
+              <div
+                key={m.id}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 11,
+                  background: 'rgba(255,255,255,0.025)',
+                  border: `1px solid ${m.danger === 'Mortel' ? 'rgba(244,63,94,0.28)' : 'rgba(255,255,255,0.065)'}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{m.name}</span>
+                  <span
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      padding: '1.5px 7px',
+                      borderRadius: 99,
+                      background: `${col}1d`,
+                      color: col,
+                      border: `1px solid ${col}44`,
+                    }}
+                  >
+                    {m.tier} · {m.danger}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: '#d7d5e2', lineHeight: 1.4 }}>{m.effect}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', lineHeight: 1.4, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                  <strong style={{ color: '#c4b5fd' }}>Contre :</strong> {m.counter}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom 2-column: Boss Tier List + Bonus Purchase Priorities */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
+        {/* Boss Tier List */}
+        <div className="dodex-surface-quiet" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <span className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Swords size={15} style={{ color: 'var(--kg-accent)' }} />
+              Choix des Boss en Songes
+            </span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {(['Tous', 'Free Loot', 'Gérable', 'À éviter 300+'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setBossFilter(f)}
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: 6,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: bossFilter === f ? '1px solid var(--kg-accent)' : '1px solid rgba(255,255,255,0.07)',
+                    background: bossFilter === f ? 'color-mix(in srgb, var(--kg-accent) 20%, transparent)' : 'transparent',
+                    color: bossFilter === f ? '#fff' : 'var(--kg-text-muted)',
+                  }}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 330, overflowY: 'auto' }}>
+            {filteredBosses.map((b) => {
+              const col = b.tier === 'Free Loot' ? '#34d399' : b.tier === 'Gérable' ? '#fbbf24' : '#fb7185';
+              return (
+                <div
+                  key={b.name}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 9,
+                    background: 'rgba(255,255,255,0.025)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      {b.tier === 'Free Loot' ? (
+                        <CheckCircle2 size={12} style={{ color: col }} />
+                      ) : b.tier === 'À éviter 300+' ? (
+                        <AlertTriangle size={12} style={{ color: col }} />
+                      ) : (
+                        <Flame size={12} style={{ color: col }} />
+                      )}
+                      {b.name}
+                    </span>
+                    <span style={{ fontSize: 9.5, fontWeight: 800, color: col }}>{b.tier}</span>
+                  </div>
+                  <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', marginTop: 3 }}>{b.reason}</div>
+                  {b.dangerWith && b.dangerWith.length > 0 && (
+                    <div style={{ fontSize: 10, color: '#fda4af', marginTop: 3 }}>
+                      Éviter avec : {b.dangerWith.join(' · ')}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bonus Purchase Priority Guide */}
+        <div className="dodex-surface-quiet" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <span className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Shield size={15} style={{ color: 'var(--kg-accent)' }} />
+              Priorités d'achat des Bonus
+            </span>
+            <div className="titlebar-pill" style={{ padding: 2 }}>
+              {(
+                [
+                  { id: 'distance', label: 'Distance' },
+                  { id: 'melee', label: 'Mêlée' },
+                  { id: 'tank', label: 'Tank / Panda' },
+                ] as const
+              ).map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setArchetype(a.id)}
+                  style={{
+                    padding: '3.5px 9px',
+                    borderRadius: 6,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    background: archetype === a.id ? 'var(--kg-accent)' : 'transparent',
+                    color: archetype === a.id ? '#fff' : 'var(--kg-text-muted)',
+                  }}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {DREAM_BONUS_PRIORITIES[archetype].map((p) => (
+              <div
+                key={p.stat}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.025)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{p.stat}</span>
+                  <span className="dofus-badge dofus-badge-gold">{p.priority}</span>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 4 }}>{p.why}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

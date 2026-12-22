@@ -26,6 +26,9 @@ interface CommandPaletteProps {
   onSelectStuff: (stuffId: string) => void;
   onOpenHunt?: () => void;
   onOpenOcre?: () => void;
+  onOpenWanted?: () => void;
+  onOpenDreams?: () => void;
+  onOpenCart?: () => void;
   onOpenLiveQuest: (questId: number) => void;
 }
 
@@ -51,6 +54,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectStuff,
   onOpenHunt,
   onOpenOcre,
+  onOpenWanted,
+  onOpenDreams,
+  onOpenCart,
   onOpenLiveQuest,
 }) => {
   const [query, setQuery] = useState('');
@@ -138,6 +144,60 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         iconUrl: DOFUS_UI_ICONS.dofusOcre,
         onSelect: () => {
           onOpenOcre();
+          onClose();
+        },
+      });
+    }
+
+    if (
+      onOpenWanted &&
+      (!q || ['avis', 'recherche', 'metier', 'métier', 'brisage', 'rune', 'kamas', 'doplon'].some((kw) => kw.includes(q) || q.includes(kw)))
+    ) {
+      list.push({
+        id: 'tool-wanted-jobs',
+        group: 'Outils Rapides',
+        title: 'Avis de Recherche, Métiers 1→200 & Brisage Runes',
+        subtitle: '32 avis officiels, routes de métiers monocompte et calculateur de rentabilité brisage',
+        badge: 'Kamas',
+        iconUrl: DOFUS_UI_ICONS.guidesDofus,
+        onSelect: () => {
+          onOpenWanted();
+          onClose();
+        },
+      });
+    }
+
+    if (
+      onOpenDreams &&
+      (!q || ['songe', 'songes', 'infini', 'cauchemar', 'paradoxe', 'reve', 'rêve', 'reflet'].some((kw) => kw.includes(q) || q.includes(kw)))
+    ) {
+      list.push({
+        id: 'tool-dreams',
+        group: 'Outils Rapides',
+        title: 'Assistant Songes Infinis (PvM 200)',
+        subtitle: 'Modificateurs Rêves/Paradoxes/Cauchemars, tier-list Boss et priorités de bonus',
+        badge: 'Songes',
+        iconUrl: DOFUS_UI_ICONS.oracleMagic,
+        onSelect: () => {
+          onOpenDreams();
+          onClose();
+        },
+      });
+    }
+
+    if (
+      onOpenCart &&
+      (!q || ['panier', 'hdv', 'course', 'shopping', 'ressource', 'craft'].some((kw) => kw.includes(q) || q.includes(kw)))
+    ) {
+      list.push({
+        id: 'tool-shopping-cart',
+        group: 'Outils Rapides',
+        title: 'Panier Ressources HDV Global',
+        subtitle: 'Toutes tes ressources de crafts, clés & Almanax fusionnées avec Auto-Travel HDV',
+        badge: 'HDV',
+        iconUrl: DOFUS_UI_ICONS.equipmentShield,
+        onSelect: () => {
+          onOpenCart();
           onClose();
         },
       });

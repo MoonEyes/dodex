@@ -3,6 +3,9 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Compass,
   Download,
   Loader2,
@@ -16,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
+import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { THEME_PRESETS } from '../data/themes';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { CoordChip } from './CoordChip';
@@ -57,6 +61,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [zaapSearch, setZaapSearch] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
+  const [cloudBusy, setCloudBusy] = useState<'push' | 'pull' | null>(null);
+  const [cloudMsg, setCloudMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const updateCloudField = (patch: Partial<CloudConfig>) => {
+    setCloudCfg((prev) => {
+      const next = { ...prev, ...patch };
+      saveCloudConfig(next);
+      return next;
+    });
+  };
+
+  const handleCloudPush = async () => {
+    setCloudBusy('push');
+    setCloudMsg(null);
+    const res = await pushCloudBackup(cloudCfg, profiles, settings);
+    setCloudBusy(null);
+    if (res.ok) {
+      setCloudCfg(loadCloudConfig());
+      setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} perso + Ocre + Avis + Panier HDV).` });
+    } else {
+      setCloudMsg({ ok: false, text: res.error || 'Échec de synchronisation.' });
+    }
+  };
+
+  const handleCloudPull = async () => {
+    setCloudBusy('pull');
+    setCloudMsg(null);
+    const res = await pullCloudBackup(cloudCfg);
+    setCloudBusy(null);
+    if (res.ok && res.profiles && res.profiles.length > 0) {
+      onImportProfiles(res.profiles);
+      if (res.settings) onUpdateSettings(res.settings);
+      setCloudCfg(loadCloudConfig());
+      setCloudMsg({ ok: true, text: `${res.profiles.length} profil(s) restaurés depuis le Cloud !` });
+    } else {
+      setCloudMsg({ ok: false, text: res.error || 'Restauration impossible.' });
+    }
+  };
 
   const filteredZaaps = DOFUS_ZAAPS.filter(
     (z) =>
@@ -476,6 +519,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {filteredZaaps.map((z) => (
             <CoordChip key={`${z.x},${z.y}`} x={z.x} y={z.y} label={z.name} onTravel={onTravel} />
           ))}
+        </div>
+      </div>
+
+      {/* Cloud Sync (Supabase) */}
+      <div className="dofus-panel" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Cloud size={15} style={{ color: 'var(--kg-accent)' }} />
+              Synchronisation Cloud (Supabase)
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
+              Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>).
+            </div>
+          </div>
+          {cloudCfg.lastSyncedAt && (
+            <span style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 700 }}>
+              Dernière sync : {new Date(cloudCfg.lastSyncedAt).toLocaleString('fr-FR')}
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+          <div>
+            <label style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 3 }}>
+              URL Projet Supabase
+            </label>
+            <input
+              type="text"
+              className="dofus-input"
+              placeholder="https://xxxx.supabase.co"
+              value={cloudCfg.supabaseUrl}
+              onChange={(e) => updateCloudField({ supabaseUrl: e.target.value })}
+            />
+          </div>
+          <div>
+            <label style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 3 }}>
+              Clé Publique (Anon Key)
+            </label>
+            <input
+              type="password"
+              className="dofus-input"
+              placeholder="eyJhbGciOiJI..."
+              value={cloudCfg.supabaseAnonKey}
+              onChange={(e) => updateCloudField({ supabaseAnonKey: e.target.value })}
+            />
+          </div>
+          <div>
+            <label style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 3 }}>
+              Code Sync personnel (haché SHA-256)
+            </label>
+            <input
+              type="password"
+              className="dofus-input"
+              placeholder="MonPseudo-MotDePasse"
+              value={cloudCfg.syncPassphrase}
+              onChange={(e) => updateCloudField({ syncPassphrase: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ fontSize: 11, color: cloudMsg ? (cloudMsg.ok ? '#6ee7b7' : '#fda4af') : 'var(--kg-text-dim)' }}>
+            {cloudMsg ? cloudMsg.text : '100 % privé : ta phrase secrète est hachée localement avant tout envoi.'}
+          </div>
+          <div style={{ display: 'flex', gap: 7 }}>
+            <button type="button" className="dofus-btn" onClick={handleCloudPull} disabled={cloudBusy !== null}>
+              {cloudBusy === 'pull' ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <CloudDownload size={13} />}
+              Restaurer
+            </button>
+            <button type="button" className="dofus-btn dofus-btn-primary" onClick={handleCloudPush} disabled={cloudBusy !== null}>
+              {cloudBusy === 'push' ? <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <CloudUpload size={13} />}
+              Sauvegarder Cloud
+            </button>
+          </div>
         </div>
       </div>
 

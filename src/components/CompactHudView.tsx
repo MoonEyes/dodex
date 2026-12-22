@@ -11,11 +11,17 @@ import {
   Lock,
   Map as MapIcon,
   Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
   Search,
+  ShoppingBag,
   Sparkles,
   Swords,
+  Timer,
   Unlock,
   X,
+  Zap,
 } from 'lucide-react';
 import { CharacterProfile, DofusWindowInfo, LiveQuestDetail, LiveQuestSummary } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
@@ -38,6 +44,8 @@ import { DofusPicker, PickerOption } from './DofusPicker';
 import { DofusTooltip } from './DofusTooltip';
 import { DodexEggLogo } from './DodexEggLogo';
 import { TreasureHuntView } from './TreasureHuntView';
+import { ShoppingListPanel } from './ShoppingListPanel';
+import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -63,7 +71,7 @@ interface CompactHudViewProps {
   onClose: () => void;
 }
 
-type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'stuff' | 'zaaps';
+type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps';
 
 export const CompactHudView: React.FC<CompactHudViewProps> = ({
   profile,
@@ -86,6 +94,38 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 }) => {
   const cls = getClassById(profile.classId);
   const [subTab, setSubTab] = useState<HudSubTab>(initialSubTab || 'guide');
+  const { pendingCount: cartCount } = useShoppingList(profile.id);
+  const [autoChainTravel, setAutoChainTravel] = useState<boolean>(
+    () => localStorage.getItem('dodex_hud_autochain') === '1'
+  );
+
+  // Mini Farm Session Timer (Chrono + Combats/h + Kamas/h)
+  const [farmOpen, setFarmOpen] = useState(false);
+  const [farmRunning, setFarmRunning] = useState(false);
+  const [farmSeconds, setFarmSeconds] = useState(0);
+  const [farmFights, setFarmFights] = useState(0);
+  const [farmKamas, setFarmKamas] = useState(0);
+
+  useEffect(() => {
+    localStorage.setItem('dodex_hud_autochain', autoChainTravel ? '1' : '0');
+  }, [autoChainTravel]);
+
+  useEffect(() => {
+    if (!farmRunning) return;
+    const t = setInterval(() => setFarmSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [farmRunning]);
+
+  const formatTimer = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  };
+  const farmHours = Math.max(1 / 60, farmSeconds / 3600);
+  const kamasPerHour = farmSeconds >= 10 && farmKamas > 0 ? Math.round(farmKamas / farmHours) : 0;
+  const fightsPerHour = farmSeconds >= 10 && farmFights > 0 ? Math.round(farmFights / farmHours) : 0;
 
   useEffect(() => {
     if (initialSubTab) setSubTab(initialSubTab);
@@ -320,27 +360,30 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         </div>
       </div>
 
-      {/* AIRY 6 MICRO TABS WITH CLEAN UNDERLINE ACCENT */}
+      {/* AIRY 7 MICRO TABS WITH CLEAN UNDERLINE ACCENT */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(6, 1fr)',
-          gap: 2,
-          padding: '5px 6px 4px',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: 1,
+          padding: '5px 5px 4px',
           background: 'rgba(255,255,255,0.015)',
           borderBottom: '1px solid rgba(255,255,255,0.05)',
           position: 'relative',
           zIndex: 2,
         }}
       >
-        {[
-          { id: 'guide' as HudSubTab, label: 'Guides', img: DOFUS_UI_ICONS.guidesDofus },
-          { id: 'search' as HudSubTab, label: 'Quêtes', img: DOFUS_UI_ICONS.questsScroll },
-          { id: 'hunt' as HudSubTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
-          { id: 'boss' as HudSubTab, label: 'Boss', img: DOFUS_UI_ICONS.dungeonKey },
-          { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield },
-          { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
-        ].map((t) => {
+        {(
+          [
+            { id: 'guide' as HudSubTab, label: 'Guides', img: DOFUS_UI_ICONS.guidesDofus },
+            { id: 'search' as HudSubTab, label: 'Quêtes', img: DOFUS_UI_ICONS.questsScroll },
+            { id: 'hunt' as HudSubTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
+            { id: 'boss' as HudSubTab, label: 'Boss', img: DOFUS_UI_ICONS.dungeonKey },
+            { id: 'cart' as HudSubTab, label: 'HDV', img: '', badge: cartCount },
+            { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield },
+            { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
+          ] as { id: HudSubTab; label: string; img: string; badge?: number }[]
+        ).map((t) => {
           const active = subTab === t.id;
           return (
             <button
@@ -348,14 +391,15 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               type="button"
               onClick={() => setSubTab(t.id)}
               style={{
+                position: 'relative',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 3,
-                padding: '5px 2px 6px',
+                padding: '5px 1px 6px',
                 borderRadius: 8,
-                fontSize: 9.5,
+                fontSize: 9,
                 fontWeight: 700,
                 cursor: 'pointer',
                 border: 'none',
@@ -365,8 +409,30 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                 transition: 'all 0.14s ease',
               }}
             >
-              <img src={t.img} alt="" style={{ width: 15, height: 15, objectFit: 'contain', opacity: active ? 1 : 0.78 }} />
+              {t.img ? (
+                <img src={t.img} alt="" style={{ width: 14, height: 14, objectFit: 'contain', opacity: active ? 1 : 0.78 }} />
+              ) : (
+                <ShoppingBag size={14} style={{ color: active ? 'var(--kg-accent)' : undefined, opacity: active ? 1 : 0.8 }} />
+              )}
               {t.label}
+              {t.badge && t.badge > 0 ? (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    position: 'absolute',
+                    top: 2,
+                    right: 3,
+                    fontSize: 8,
+                    fontWeight: 800,
+                    padding: '0 3.5px',
+                    borderRadius: 99,
+                    background: 'var(--kg-accent)',
+                    color: '#fff',
+                  }}
+                >
+                  {t.badge}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -376,6 +442,9 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
       <div style={{ flex: 1, overflowY: 'auto', padding: '10px 11px', display: 'flex', flexDirection: 'column', gap: 10, position: 'relative', zIndex: 2 }}>
         {subTab === 'hunt' && (
           <TreasureHuntView compact onTravel={onTravel} />
+        )}
+        {subTab === 'cart' && (
+          <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />
         )}
 
         {/* TAB 1: GUIDES (CUSTOM DOFUSPICKER — ZERO UGLY SELECT!) */}
@@ -416,9 +485,34 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                     <ChevronRight size={12} />
                   </button>
                 </div>
-                <span style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
-                  {completedCount}/{allQuests.length} ({pct}%)
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => setAutoChainTravel((v) => !v)}
+                    title="Enchaînement Auto-Travel : envoie automatiquement le /travel de l'étape suivante quand tu valides une étape"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      padding: '2px 6px',
+                      borderRadius: 6,
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: autoChainTravel
+                        ? '1px solid rgba(16,185,129,0.5)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                      background: autoChainTravel ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.03)',
+                      color: autoChainTravel ? '#6ee7b7' : 'var(--kg-text-dim)',
+                    }}
+                  >
+                    <Zap size={9.5} />
+                    Auto-Next
+                  </button>
+                  <span style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
+                    {completedCount}/{allQuests.length} ({pct}%)
+                  </span>
+                </div>
               </div>
               <div className="dofus-progress-track" style={{ height: 4 }}>
                 <div className="dofus-progress-fill shimmer-bar" style={{ width: `${pct}%` }} />
@@ -461,7 +555,14 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                     style={{ padding: '3px 7px', fontSize: 10, flexShrink: 0 }}
                     onClick={() => {
                       onToggleQuest(currentQuest.dofusdbId);
-                      if (!isCurrentDone && safeIdx < allQuests.length - 1) setFocusedIdx(safeIdx + 1);
+                      if (!isCurrentDone && safeIdx < allQuests.length - 1) {
+                        const nextQ = allQuests[safeIdx + 1];
+                        setFocusedIdx(safeIdx + 1);
+                        if (autoChainTravel) {
+                          const nextCoord = nextQ?.steps?.[0]?.coords?.[0];
+                          if (nextCoord) onTravel(nextCoord.x, nextCoord.y, nextCoord.label || nextQ.name);
+                        }
+                      }
                     }}
                   >
                     {isCurrentDone ? <CheckCircle2 size={11} /> : <Circle size={11} />}
@@ -507,7 +608,14 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: 0 }}>
                             <button
                               type="button"
-                              onClick={() => onToggleStep(step.id)}
+                              onClick={() => {
+                                onToggleStep(step.id);
+                                if (!done && autoChainTravel) {
+                                  const nextStep = currentQuest.steps[sIdx + 1];
+                                  const nextCoord = nextStep?.coords?.[0];
+                                  if (nextCoord) onTravel(nextCoord.x, nextCoord.y, nextCoord.label || nextStep.title);
+                                }
+                              }}
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: done ? 'var(--kg-secondary)' : 'var(--kg-text-muted)', marginTop: 1 }}
                             >
                               {done ? <CheckCircle2 size={12} /> : <Circle size={12} />}
@@ -1050,7 +1158,90 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         )}
       </div>
 
-      {/* ULTRA-SLIM FOOTER DOCK (Oracle IA Direct — no useless manual /travel input!) */}
+      {/* COLLAPSIBLE FARM SESSION TRACKER (CHRONO + KAMAS/H) */}
+      {farmOpen && (
+        <div
+          className="anim-fade-up"
+          style={{
+            padding: '8px 10px',
+            borderTop: '1px solid rgba(255,255,255,0.065)',
+            background: 'rgba(10, 10, 16, 0.96)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 7,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Timer size={12} style={{ color: 'var(--kg-accent)' }} />
+              <span className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+                {formatTimer(farmSeconds)}
+              </span>
+              {kamasPerHour > 0 && (
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24' }}>
+                  {(kamasPerHour / 1000).toFixed(0)}k / h
+                </span>
+              )}
+              {fightsPerHour > 0 && (
+                <span className="tabular-nums" style={{ fontSize: 10, color: '#6ee7b7' }}>
+                  {fightsPerHour} cbt/h
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                className={`dofus-btn ${farmRunning ? '' : 'dofus-btn-primary'}`}
+                style={{ padding: '2.5px 7px', fontSize: 10 }}
+                onClick={() => setFarmRunning((r) => !r)}
+              >
+                {farmRunning ? <Pause size={10} /> : <Play size={10} />}
+                {farmRunning ? 'Pause' : 'Start'}
+              </button>
+              <button
+                type="button"
+                className="dofus-btn"
+                style={{ padding: '2.5px 6px', fontSize: 10 }}
+                onClick={() => {
+                  setFarmRunning(false);
+                  setFarmSeconds(0);
+                  setFarmFights(0);
+                  setFarmKamas(0);
+                }}
+                title="Réinitialiser la session"
+              >
+                <RotateCcw size={10} />
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="dofus-btn"
+              style={{ padding: '3px 8px', fontSize: 10.5, whiteSpace: 'nowrap' }}
+              onClick={() => {
+                if (!farmRunning) setFarmRunning(true);
+                setFarmFights((c) => c + 1);
+              }}
+            >
+              +1 Combat ({farmFights})
+            </button>
+            <input
+              type="number"
+              min={0}
+              step={10000}
+              placeholder="Kamas gagnés"
+              className="dofus-input tabular-nums"
+              style={{ flex: 1, padding: '3px 7px', fontSize: 10.5 }}
+              value={farmKamas || ''}
+              onChange={(e) => setFarmKamas(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ULTRA-SLIM FOOTER DOCK */}
       <div
         style={{
           padding: '4px 8px',
@@ -1062,9 +1253,33 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
           gap: 6,
         }}
       >
-        <span style={{ fontSize: 10, color: 'var(--kg-text-dim)' }}>
-          Alt+H HUD • Alt+L Lock
-        </span>
+        <button
+          type="button"
+          onClick={() => setFarmOpen((v) => !v)}
+          className="tabular-nums"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            padding: '2.5px 7px',
+            borderRadius: 6,
+            border: farmOpen || farmRunning
+              ? '1px solid color-mix(in srgb, var(--kg-accent) 45%, transparent)'
+              : '1px solid rgba(255,255,255,0.07)',
+            background: farmOpen || farmRunning
+              ? 'color-mix(in srgb, var(--kg-accent) 16%, rgba(255,255,255,0.03))'
+              : 'rgba(255,255,255,0.03)',
+            color: farmOpen || farmRunning ? '#fff' : 'var(--kg-text-muted)',
+            fontSize: 10,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+          title="Chrono & Compteur Session Farm (Kamas/h)"
+        >
+          <Timer size={10.5} style={{ color: farmRunning ? '#34d399' : 'var(--kg-accent)' }} />
+          {farmRunning || farmSeconds > 0 ? formatTimer(farmSeconds) : 'Farm'}
+        </button>
+
         <button
           type="button"
           className="dofus-btn"

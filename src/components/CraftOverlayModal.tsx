@@ -9,8 +9,10 @@ import {
   Hammer,
   Loader2,
   Package,
+  ShoppingBag,
   X,
 } from 'lucide-react';
+import { addItemsToShoppingList } from '../services/shoppingList';
 import {
   fetchItemRecipe,
   fetchRecipesBatch,
@@ -40,6 +42,7 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
   const [buildRecipes, setBuildRecipes] = useState<LiveRecipe[]>([]);
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
+  const [addedToCart, setAddedToCart] = useState(false);
   const [unitPrices, setUnitPrices] = useState<Record<number, number>>(() => {
     try {
       return JSON.parse(localStorage.getItem('dodex_hdv_prices_v1') || '{}');
@@ -113,6 +116,23 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
 
   const toggleChecked = (id: number) => {
     setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const sendToGlobalCart = () => {
+    const profileId = localStorage.getItem('krosmoguide_active_profile_v1') || 'profile-main-1';
+    const remaining = ingredients.filter((i) => !checkedIds.includes(i.id));
+    if (!remaining.length) return;
+    const source =
+      mode === 'single'
+        ? singleRecipe?.resultName || itemName || 'Craft'
+        : buildName || 'Build complet';
+    addItemsToShoppingList(
+      profileId,
+      remaining.map((i) => ({ itemId: i.id, name: i.name, qty: i.quantity, iconUrl: i.iconUrl })),
+      source
+    );
+    setAddedToCart(true);
+    setTimeout(() => setAddedToCart(false), 2200);
   };
 
   const copyShoppingList = () => {
@@ -421,12 +441,22 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
             }}
           >
             <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-              Coche tes ressources au fur et à mesure de tes achats HDV.
+              Coche tes ressources ou envoie-les au Panier HDV global (`Alt+S`).
             </span>
-            <button type="button" className="dofus-btn dofus-btn-primary" onClick={copyShoppingList}>
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? 'Copié !' : 'Copier la liste'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <button
+                type="button"
+                className={`dofus-btn ${addedToCart ? 'dofus-btn-emerald' : ''}`}
+                onClick={sendToGlobalCart}
+              >
+                {addedToCart ? <Check size={13} /> : <ShoppingBag size={13} />}
+                {addedToCart ? 'Ajouté au Panier !' : '+ Panier HDV'}
+              </button>
+              <button type="button" className="dofus-btn dofus-btn-primary" onClick={copyShoppingList}>
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                {copied ? 'Copié !' : 'Copier'}
+              </button>
+            </div>
           </div>
         )}
       </div>

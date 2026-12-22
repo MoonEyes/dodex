@@ -69,27 +69,64 @@ function fetchJsonHttps(url, redirects = 0) {
   });
 }
 
+function getHotUpdateDir() {
+  return path.join(app.getPath('userData'), 'hot-updates', 'active');
+}
+
+function getEffectiveVersion() {
+  const baseVersion = app.getVersion();
+  try {
+    const manifestPath = path.join(getHotUpdateDir(), 'manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (m?.version && isNewerVersion(m.version, baseVersion)) {
+        return String(m.version);
+      }
+    }
+  } catch {}
+  return baseVersion;
+}
+
+function getActiveHotUpdateIndex() {
+  try {
+    const hotDir = getHotUpdateDir();
+    const manifestPath = path.join(hotDir, 'manifest.json');
+    const indexPath = path.join(hotDir, 'index.html');
+    if (fs.existsSync(manifestPath) && fs.existsSync(indexPath)) {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (m?.version && isNewerVersion(m.version, app.getVersion())) {
+        return indexPath;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 async function checkForGitHubUpdate() {
-  const currentVersion = app.getVersion();
+  const currentVersion = getEffectiveVersion();
   const data = await fetchJsonHttps(GITHUB_LATEST_RELEASE_URL);
   const latestTag = String(data.tag_name || '').trim();
   const latestVersion = latestTag.replace(/^v/i, '') || currentVersion;
   const assets = Array.isArray(data.assets) ? data.assets : [];
+  const deltaAsset = assets.find((a) => /^dodex-web-update\.zip$/i.test(a.name || ''));
   const exeAsset =
     assets.find((a) => /^DODEX-Setup-.*\.exe$/i.test(a.name || '')) ||
     assets.find((a) => /\.exe$/i.test(a.name || ''));
+  const chosen = deltaAsset || exeAsset;
+  const updateMode = deltaAsset ? 'delta' : 'installer';
 
   return {
     currentVersion,
     latestVersion,
     hasUpdate: isNewerVersion(latestVersion, currentVersion),
+    updateMode,
     releaseName: String(data.name || `DODEX v${latestVersion}`),
     releaseNotes: String(data.body || ''),
     releaseUrl: String(data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`),
     publishedAt: String(data.published_at || ''),
-    downloadUrl: exeAsset ? String(exeAsset.browser_download_url || '') : '',
-    assetName: exeAsset ? String(exeAsset.name || `DODEX-Setup-${latestVersion}.exe`) : '',
-    assetSize: exeAsset ? Number(exeAsset.size || 0) : 0,
+    downloadUrl: chosen ? String(chosen.browser_download_url || '') : '',
+    assetName: chosen ? String(chosen.name || `DODEX-Setup-${latestVersion}.exe`) : '',
+    assetSize: chosen ? Number(chosen.size || 0) : 0,
   };
 }
 
@@ -638,7 +675,8 @@ function createWindow() {
   if (devUrl) {
     mainWindow.loadURL(devUrl);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    const hotIndex = getActiveHotUpdateIndex();
+    mainWindow.loadFile(hotIndex || path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
   mainWindow.on('resize', () => {
@@ -825,7 +863,7 @@ app.whenReady().then(async () => {
   });
 
   ipcMain.on('app:get-version', (event) => {
-    event.returnValue = app.getVersion();
+    event.returnValue = getEffectiveVersion();
   });
 
   ipcMain.handle('update:check', async () => {
@@ -855,11 +893,71 @@ app.whenReady().then(async () => {
     return true;
   });
 
-  ipcMain.handle('update:install', (_e, filePath) => {
+  ipcMain.handle('update:install', async (_e, filePath) => {
     const updateDir = path.join(os.tmpdir(), 'DODEX-Update');
     const resolved = path.resolve(String(filePath || ''));
-    if (!resolved.startsWith(updateDir) || !resolved.toLowerCase().endsWith('.exe') || !fs.existsSync(resolved)) {
-      return { ok: false, error: 'Installeur introuvable' };
+    if (!resolved.startsWith(updateDir) || !fs.existsSync(resolved)) {
+      return { ok: false, error: 'Fichier de mise à jour introuvable' };
+    }
+
+    // Fast Delta Hot-Update (.zip ~400 KB) — extracts locally & relaunches in ~2 seconds!
+    if (resolved.toLowerCase().endsWith('.zip')) {
+      try {
+        const hotBase = path.join(app.getPath('userData'), 'hot-updates');
+        const stageDir = path.join(hotBase, 'staging');
+        const activeDir = path.join(hotBase, 'active');
+        fs.rmSync(stageDir, { recursive: true, force: true });
+        fs.mkdirSync(stageDir, { recursive: true });
+
+        await new Promise((res, rej) => {
+          const ps = spawn(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-ExecutionPolicy',
+              'Bypass',
+              '-Command',
+              `Expand-Archive -Path "${resolved}" -DestinationPath "${stageDir}" -Force`,
+            ],
+            { windowsHide: true }
+          );
+          ps.on('exit', (code) => (code === 0 ? res() : rej(new Error(`Extraction zip échouée (${code})`))));
+          ps.on('error', rej);
+        });
+
+        if (!fs.existsSync(path.join(stageDir, 'index.html'))) {
+          return { ok: false, error: 'Archive delta invalide (index.html absent)' };
+        }
+
+        // Preserve local static avatars & cosmetic thumbnails from installed dist/
+        const installedDist = path.join(__dirname, '..', 'dist');
+        for (const sub of ['unity-avatars', 'unity-cosmetics']) {
+          const srcSub = path.join(installedDist, sub);
+          const dstSub = path.join(stageDir, sub);
+          if (fs.existsSync(srcSub) && !fs.existsSync(dstSub)) {
+            fs.cpSync(srcSub, dstSub, { recursive: true });
+          }
+        }
+
+        fs.rmSync(activeDir, { recursive: true, force: true });
+        fs.renameSync(stageDir, activeDir);
+        try {
+          fs.unlinkSync(resolved);
+        } catch {}
+
+        setTimeout(() => {
+          app.relaunch();
+          app.exit(0);
+        }, 350);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Erreur application MAJ rapide' };
+      }
+    }
+
+    // Full Windows NSIS installer fallback (.exe)
+    if (!resolved.toLowerCase().endsWith('.exe')) {
+      return { ok: false, error: 'Format de mise à jour non supporté' };
     }
     try {
       const child = spawn(resolved, [], { detached: true, stdio: 'ignore' });

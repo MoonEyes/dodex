@@ -22,7 +22,8 @@ interface UpdateModalProps {
 }
 
 function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return '0 Mo';
+  if (!bytes || bytes <= 0) return '0 Ko';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
   const mb = bytes / (1024 * 1024);
   return mb >= 100 ? `${mb.toFixed(0)} Mo` : `${mb.toFixed(1)} Mo`;
 }
@@ -107,6 +108,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 1 }}>
+              {updateInfo.updateMode === 'delta' && (
+                <span style={{ color: '#34d399', fontWeight: 700, marginRight: 6 }}>⚡ MAJ Express</span>
+              )}
               {updateInfo.assetSize > 0
                 ? `${updateInfo.assetName} • ${formatBytes(updateInfo.assetSize)}`
                 : updateInfo.releaseName}

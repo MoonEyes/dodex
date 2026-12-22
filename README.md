@@ -7,16 +7,16 @@
 **Le compagnon desktop tout-en-un nouvelle génération pour Dofus 3 Unity.**  
 Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 147 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
 
-[![Release](https://img.shields.io/badge/Release-v2.0.1-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.1.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![Dofus 3 Unity](https://img.shields.io/badge/Dofus%203-Unity%20Ready-10B981?style=for-the-badge)](https://github.com/haylowof-pixel/dodex)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181B?style=for-the-badge&logo=windows)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![License](https://img.shields.io/badge/Licence-MIT-EC4899?style=for-the-badge)](LICENSE)
 
 <br />
 
-### [**Télécharger DODEX v2.0.1 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
+### [**Télécharger DODEX v2.1.0 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest)
 
-*Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity, les 1 899 cosmétiques hors-ligne et les **mises à jour automatiques intégrées**.*
+*Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity, les 1 899 cosmétiques hors-ligne et les **mises à jour Express Delta (~400 Ko) automatiques**.*
 
 <br />
 
@@ -42,6 +42,8 @@ Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guid
   - [9. Comparateur visuel de builds & Catalogue communautaire](#9-comparateur-visuel-de-builds--catalogue-communautaire)
   - [10. Assistant Chasse au Trésor & Phorreurs](#10-assistant-chasse-au-trésor--phorreurs)
   - [11. Éternelle Moisson — Suivi des 286 Archimonstres](#11-éternelle-moisson--suivi-des-286-archimonstres)
+  - [12. Avis de Recherche, Métiers 1→200, Brisage & Panier HDV Global](#12-avis-de-recherche-métiers-1200-brisage--panier-hdv-global)
+  - [13. Assistant Songes Infinis (PvM 200)](#13-assistant-songes-infinis-pvm-200)
 - [Raccourcis Clavier & Mode Overlay](#raccourcis-clavier--mode-overlay)
 - [Développement & Build](#développement--build)
 - [Avertissement légal](#avertissement-légal)
@@ -59,13 +61,14 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 | **Synchronisation DofusDB & Dofusdu Live** | 1 998 quêtes, 147 donjons, jets d'items, sorts officiels, indices de chasse, 286 Archimonstres et Almanax 7 jours à jour en direct. |
 | **Pensé pour le Monocompte & le confort** | Anticipation HDV Almanax sur 7 jours, quêtes liées à chaque donjon avant d'entrer, mode **HUD Overlay** transparent, **Split-View** (`Alt+S`) et recherche globale (`Ctrl+K`). |
 | **Direction Artistique OLED** | 6 thèmes sombres OLED, ambiance lumineuse adaptative par classe/Dofus, 0 surcharge visuelle et progression 100 % séparée par personnage. |
-| **Mises à jour automatiques intégrées** | Plus besoin de revenir sur GitHub : DODEX détecte les nouvelles versions, affiche les nouveautés, télécharge avec barre de progression et lance la mise à jour en 1 clic. |
+| **Mises à jour Express intégrées (`~400 Ko`)** | Plus besoin de revenir sur GitHub : DODEX détecte les nouvelles releases, télécharge un patch delta ultra-léger (~400 Ko en 1 seconde) et redémarre à jour. |
+| **Sync Cloud Supabase (optionnel)** | Synchronise tes profils, quêtes, 286 Archimonstres, Avis de Recherche et Panier HDV entre plusieurs PC avec chiffrement SHA-256 local. |
 
 ---
 
 ## Installation rapide (Joueurs)
 
-1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.0.1.exe`**.
+1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.1.0.exe`**.
 2. Lance l'installeur Windows (choisis ton dossier d'installation, raccourci Bureau & Menu Démarrer créés automatiquement).
 3. Au premier lancement, configure ton personnage (pseudo, classe Unity, serveur, niveau, couleurs & premier objectif) et profite directement de l'overlay en jeu — **toutes les futures mises à jour se téléchargeront automatiquement depuis l'application !**
 
@@ -78,7 +81,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 ### 1. Mode Overlay HUD Compact en jeu (par-dessus Dofus 3 Unity)
 Passe en **Mode HUD Compact** (`Alt+H` ou bouton *HUD In-Game*) pour superposer DODEX directement sur ton écran de jeu Dofus 3 Unity sans jamais faire de Alt+Tab :
 - **Opacité réglable en direct** via le slider OLED, **toujours au premier plan** et mode **clic traversant (`Alt+L`)**.
-- **6 onglets rapides intégrés** : `Guides` (étapes + Auto-Travel `/travel` 1-clic), `Quêtes`, `Chasse`, `Boss`, `Stuff` et `Zaaps`, plus accès direct à l'`Oracle IA`.
+- **6 onglets rapides intégrés** : `Guides` (avec mode **Enchaînement Auto-Travel `⚡ Auto-Next`**), `Quêtes`, `Chasse`, `Boss`, `HDV` (Panier Ressources), `Stuff` et `Zaaps`, plus **Chrono Session Farm (`Kamas/h` & `Combats/h`)** dépliable dans le footer.
 - S'intègre naturellement au-dessus de la minimap sans gêner la lecture de la carte ni le gameplay.
 
 <p align="center">
@@ -201,6 +204,34 @@ Compare n'importe quels deux builds (Méta, Créateur, Low-Cost ou builds sauveg
 
 ---
 
+### 12. Avis de Recherche, Métiers 1→200, Brisage & Panier HDV Global
+La boîte à outils Kamas & progression pensée pour le monocompte :
+- **32 Avis de Recherche officiels** (`Niv. 30 → 200`) : suivi par personnage, compteur de Doplons restants, tag Dofus et Auto-Travel 1-clic vers les milices & zones de spawn.
+- **Panier Ressources HDV Global** (accessible via `Alt+S` Split-View et dans le HUD Compact) : envoie les ressources de n'importe quel craft, clé de donjon ou Almanax 7 jours en 1 clic, fusionne les quantités automatiquement et voyage vers les HDV Bonta / Brâkmar / Astrub.
+- **Routes Métiers 1→200** (Récolte & Artisanat) + **Simulateur de Brisage / Runes** connecté en direct sur DofusDB (calcul de rentabilité, ROI et coefficient minimum rentable avec ou sans Focus).
+
+<p align="center">
+  <img src="docs/screenshots/13-wanted-cart.png" alt="Avis de Recherche et Panier Ressources HDV Global" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/14-brisage-roi.png" alt="Calculateur de Brisage et Runes DofusDB Live" width="100%" />
+</p>
+
+---
+
+### 13. Assistant Songes Infinis (PvM 200)
+Prépare et sécurise tes runs Songes Infinis :
+- **Suivi d'étage & Reflets Oniriques** par personnage avec indicateur de scaling des monstres.
+- **Encyclopédie des 16 Modificateurs** (`Rêves`, `Paradoxes`, `Cauchemars`) avec niveau de danger (`Sûr`, `Prudence`, `Mortel`) et contre-stratégies.
+- **Tier-List Boss** (`Free Loot`, `Gérable`, `À éviter 300+` avec alertes de duos dangereux) et **Priorités d'achat des Bonus** par archétype (`Distance`, `Mêlée`, `Tank / Panda`).
+
+<p align="center">
+  <img src="docs/screenshots/15-dreams-songes.png" alt="Assistant Songes Infinis PvM 200" width="100%" />
+</p>
+
+---
+
 ## Raccourcis Clavier & Mode Overlay
 
 | Raccourci | Action |
@@ -233,7 +264,7 @@ npm run electron:dev
 npm run build
 npm run dist:win
 ```
-L'installeur autonome est généré dans `release/DODEX-Setup-2.0.1.exe`.
+L'installeur autonome est généré dans `release/DODEX-Setup-2.1.0.exe` et le patch delta rapide dans `release/dodex-web-update.zip` (`npm run dist:delta`).
 
 > **Note sur les assets Dofus 3 Unity (`public/d3-assets/`) :** Pour respecter les limites de taille Git et les droits de redistribution des fichiers bruts du jeu, le dossier local `public/d3-assets/` (~1.9 Go) n'est pas versionné dans le dépôt Git. Il est empaqueté directement dans l'installeur prêt à l'emploi de la Release.
 
@@ -253,5 +284,5 @@ Dofus, Dofus 3 Unity, ses noms, icônes, illustrations et marques déposées son
 ---
 
 <div align="center">
-  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.0.1</a>
+  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.1.0</a>
 </div>

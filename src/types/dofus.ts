@@ -192,6 +192,7 @@ export interface UpdateInfo {
   currentVersion: string;
   latestVersion: string;
   hasUpdate: boolean;
+  updateMode?: 'delta' | 'installer';
   releaseName: string;
   releaseNotes: string;
   releaseUrl: string;

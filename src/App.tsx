@@ -8,6 +8,7 @@ import {
   Lock,
   Minus,
   Monitor,
+  Moon,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,6 +18,7 @@ import {
   Search,
   Settings,
   Square,
+  Target,
   Unlock,
   Users,
   X,
@@ -46,8 +48,10 @@ import { DodexEggLogo } from './components/DodexEggLogo';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
 import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizard';
 import { UpdateModal } from './components/UpdateModal';
+import { WantedJobsView } from './components/WantedJobsView';
+import { DreamsView } from './components/DreamsView';
 
-type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'ai' | 'profiles' | 'settings';
+type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
 
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -399,6 +403,20 @@ export function App() {
         primary: '#E11D48',
         secondary: settings.accentColor,
         label: 'Donjons',
+      };
+    }
+    if (activeTab === 'wanted') {
+      return {
+        primary: '#F59E0B',
+        secondary: '#10B981',
+        label: 'Avis & Métiers',
+      };
+    }
+    if (activeTab === 'dreams') {
+      return {
+        primary: '#C026D3',
+        secondary: '#A855F7',
+        label: 'Songes Infinis',
       };
     }
     if (activeTab === 'hub' || activeTab === 'stuffs' || activeTab === 'profiles') {
@@ -824,6 +842,8 @@ export function App() {
               { id: 'stuffs' as TabId, label: 'Équipements', img: DOFUS_UI_ICONS.equipmentShield, kbd: 'Alt+4' },
               { id: 'hunt' as TabId, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest, kbd: 'Alt+6' },
               { id: 'ocre' as TabId, label: 'Ocre / Archis', img: DOFUS_UI_ICONS.dofusOcre, kbd: 'Alt+7' },
+              { id: 'wanted' as TabId, label: 'Avis & Métiers', img: '', icon: 'target' as const, kbd: '' },
+              { id: 'dreams' as TabId, label: 'Songes 200', img: '', icon: 'moon' as const, kbd: '' },
               { id: 'ai' as TabId, label: 'Oracle IA', img: DOFUS_UI_ICONS.oracleMagic, kbd: 'Alt+8' },
             ].map((item) => {
               const active = activeTab === item.id;
@@ -831,15 +851,21 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
-                  title={`${item.label} (${item.kbd})`}
+                  title={item.kbd ? `${item.label} (${item.kbd})` : item.label}
                   className={`nav-item ${active ? 'active' : ''}`}
                   onClick={() => setActiveTab(item.id)}
                 >
                   <span className="nav-icon-wrap">
-                    <img src={item.img} alt="" style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }} />
+                    {item.img ? (
+                      <img src={item.img} alt="" style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }} />
+                    ) : item.icon === 'target' ? (
+                      <Target size={15} style={{ color: active ? 'var(--kg-accent)' : '#fbbf24' }} />
+                    ) : (
+                      <Moon size={15} style={{ color: active ? 'var(--kg-accent)' : '#c084fc' }} />
+                    )}
                   </span>
                   <span className="sidebar-label">{item.label}</span>
-                  <span className="sidebar-label sidebar-kbd">{item.kbd.replace('Alt+', '⌥')}</span>
+                  {item.kbd && <span className="sidebar-label sidebar-kbd">{item.kbd.replace('Alt+', '⌥')}</span>}
                   {active && (
                     <>
                       <span className="nav-sparkle nav-sparkle-1" />
@@ -1165,6 +1191,20 @@ export function App() {
             />
           )}
 
+          {activeTab === 'wanted' && (
+            <WantedJobsView
+              profile={activeProfile}
+              onTravel={handleTravel}
+            />
+          )}
+
+          {activeTab === 'dreams' && (
+            <DreamsView
+              profile={activeProfile}
+              onTravel={handleTravel}
+            />
+          )}
+
           {activeTab === 'ai' && (
             <AiAssistantView
               profile={activeProfile}
@@ -1249,6 +1289,12 @@ export function App() {
         }}
         onOpenHunt={() => setActiveTab('hunt')}
         onOpenOcre={() => setActiveTab('ocre')}
+        onOpenWanted={() => setActiveTab('wanted')}
+        onOpenDreams={() => setActiveTab('dreams')}
+        onOpenCart={() => {
+          setSplitTool('cart');
+          setSplitOpen(true);
+        }}
         onOpenLiveQuest={(qid) => setLiveQuestModal({ id: qid })}
       />
 

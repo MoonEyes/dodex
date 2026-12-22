@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Circle, Columns2, Search, X } from 'lucide-react';
+import { CheckCircle2, Circle, Columns2, Search, ShoppingBag, X } from 'lucide-react';
 import { CharacterProfile, DofusRoadmap } from '../types/dofus';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { DOFUS_ZAAPS } from '../data/zaaps';
+import { useShoppingList } from '../services/shoppingList';
 import { CoordChip } from './CoordChip';
 import { TreasureHuntView } from './TreasureHuntView';
+import { ShoppingListPanel } from './ShoppingListPanel';
 
-export type SplitToolTab = 'hunt' | 'quest' | 'zaaps';
+export type SplitToolTab = 'hunt' | 'quest' | 'cart' | 'zaaps';
 
 interface SplitSideDrawerProps {
   activeTool: SplitToolTab;
@@ -28,6 +30,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   onTravel,
 }) => {
   const [zaapQuery, setZaapQuery] = useState('');
+  const { pendingCount: cartCount } = useShoppingList(profile.id);
 
   const allQuests = useMemo(() => activeRoadmap.phases.flatMap((p) => p.quests), [activeRoadmap]);
   const activeQuest = useMemo(
@@ -76,11 +79,11 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         </button>
       </div>
 
-      {/* 3 Quick Tool Tabs */}
+      {/* 4 Quick Tool Tabs */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(4, 1fr)',
           gap: 3,
           padding: '6px 8px',
           borderBottom: '1px solid rgba(255,255,255,0.055)',
@@ -91,8 +94,9 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           [
             { id: 'hunt' as SplitToolTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
             { id: 'quest' as SplitToolTab, label: 'Quête', img: DOFUS_UI_ICONS.guidesDofus },
+            { id: 'cart' as SplitToolTab, label: 'HDV', img: '', badge: cartCount },
             { id: 'zaaps' as SplitToolTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
-          ] as const
+          ] as { id: SplitToolTab; label: string; img: string; badge?: number }[]
         ).map((t) => {
           const active = activeTool === t.id;
           return (
@@ -101,13 +105,14 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
               type="button"
               onClick={() => onChangeTool(t.id)}
               style={{
+                position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 5,
-                padding: '5px 6px',
+                gap: 4,
+                padding: '5px 4px',
                 borderRadius: 7,
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
                 border: active
@@ -118,8 +123,28 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
                 transition: 'all 0.14s ease',
               }}
             >
-              <img src={t.img} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+              {t.img ? (
+                <img src={t.img} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} />
+              ) : (
+                <ShoppingBag size={12} style={{ color: active ? 'var(--kg-accent)' : undefined }} />
+              )}
               {t.label}
+              {t.badge && t.badge > 0 ? (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: 8.5,
+                    fontWeight: 800,
+                    padding: '0.5px 4px',
+                    borderRadius: 99,
+                    background: 'var(--kg-accent)',
+                    color: '#fff',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {t.badge}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -128,6 +153,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
       {/* Scrollable Tool Body */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
         {activeTool === 'hunt' && <TreasureHuntView compact onTravel={onTravel} />}
+        {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
         {activeTool === 'quest' && activeQuest && (
           <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
