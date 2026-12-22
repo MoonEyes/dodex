@@ -57,7 +57,8 @@ export const ForgemagieView: React.FC = () => {
   const [itemResults, setItemResults] = useState<LiveItemDetail[]>([]);
   const [searching, setSearching] = useState(false);
   const [selectedItem, setSelectedItem] = useState<LiveItemDetail | null>(null);
-  const [exoTarget, setExoTarget] = useState<'PA' | 'PM' | 'PO' | 'Vita'>('PA');
+  const [exoTarget, setExoTarget] = useState<'PA' | 'PM' | 'PO' | 'Vita' | 'Trans'>('PA');
+  const [customDelta, setCustomDelta] = useState<string>('');
 
   useEffect(() => {
     let active = true;
@@ -263,9 +264,40 @@ export const ForgemagieView: React.FC = () => {
                 <Flame size={14} style={{ color: 'var(--kg-accent)' }} />
                 Console Runes — Clique sur la rune passée (déduit le poids du puits)
               </span>
-              <span style={{ fontSize: 10, color: 'var(--kg-text-dim)' }}>
-                Clic = SN/EC (-poids) • Shift+Clic = SC (0 perte)
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <input
+                  type="number"
+                  step="0.5"
+                  placeholder="± pts"
+                  className="dofus-input tabular-nums"
+                  style={{ width: 64, padding: '2.5px 6px', fontSize: 10.5, textAlign: 'center' }}
+                  value={customDelta}
+                  onChange={(e) => setCustomDelta(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && customDelta.trim()) {
+                      const val = Number(customDelta);
+                      if (Number.isFinite(val) && val !== 0) {
+                        applyEvent(`Ajustement manuel (${val > 0 ? `+${val}` : val})`, val, 'sn');
+                        setCustomDelta('');
+                      }
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="dofus-btn"
+                  style={{ padding: '2.5px 7px', fontSize: 10 }}
+                  onClick={() => {
+                    const val = Number(customDelta);
+                    if (Number.isFinite(val) && val !== 0) {
+                      applyEvent(`Ajustement manuel (${val > 0 ? `+${val}` : val})`, val, 'sn');
+                      setCustomDelta('');
+                    }
+                  }}
+                >
+                  Appliquer
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 7 }}>
@@ -456,7 +488,7 @@ export const ForgemagieView: React.FC = () => {
                 Méthode Pro Exo / Over
               </span>
               <div style={{ display: 'flex', gap: 3 }}>
-                {(['PA', 'PM', 'PO', 'Vita'] as const).map((t) => (
+                {(['PA', 'PM', 'PO', 'Vita', 'Trans'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -479,7 +511,12 @@ export const ForgemagieView: React.FC = () => {
             </div>
 
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.48, display: 'flex', flexDirection: 'column', gap: 5 }}>
-              {exoTarget === 'PA' || exoTarget === 'PM' ? (
+              {exoTarget === 'Trans' ? (
+                <>
+                  <div>• <strong style={{ color: '#fff' }}>Runes de Transcendance (100 %) :</strong> passent à coup sûr si l'objet n'a aucun over/exo, mais <strong style={{ color: '#fda4af' }}>verrouillent définitivement</strong> la forgemagie de l'item.</div>
+                  <div>• <strong style={{ color: '#fff' }}>Meilleurs choix monocompte :</strong> <span style={{ color: '#c4b5fd' }}>Ta Ré Per (+2 % Rés)</span>, <span style={{ color: '#c4b5fd' }}>Ta Do Cri (+5)</span>, <span style={{ color: '#c4b5fd' }}>Ta Vi (+150 Vita)</span> sur les pièces sans exo PA/PM !</div>
+                </>
+              ) : exoTarget === 'PA' || exoTarget === 'PM' ? (
                 <>
                   <div>• <strong style={{ color: '#fff' }}>Chance fixe :</strong> 1 % de Succès Critique (1 sur 100 en moyenne). Le puits n'augmente PAS le taux d'exo PA/PM.</div>
                   <div>• <strong style={{ color: '#fff' }}>Avant la tentative :</strong> remonte un jet propre (95 %+ sur les lignes clés) et laisse les petites lignes à la fin.</div>

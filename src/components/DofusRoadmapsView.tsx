@@ -259,8 +259,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
               </p>
             </div>
 
-            {/* Circular SVG Progress Ring */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            {/* Circular SVG Progress Ring + Dynamic Remaining Time */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, flexShrink: 0 }}>
               <div style={{ position: 'relative', width: 64, height: 64 }}>
                 <svg width="64" height="64" viewBox="0 0 64 64" style={{ transform: 'rotate(-90deg)' }}>
                   <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
@@ -295,6 +295,21 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                   </span>
                 </div>
               </div>
+              {(() => {
+                const remMins = selectedRoadmap.phases
+                  .flatMap((ph) => ph.quests)
+                  .filter((q) => !profile.completedQuestIds.includes(q.dofusdbId))
+                  .reduce((acc, q) => acc + (q.estimatedMinutes || 20), 0);
+                if (remMins <= 0) {
+                  return <span style={{ fontSize: 9.5, fontWeight: 800, color: '#34d399' }}>Complété ✓</span>;
+                }
+                const hrs = remMins >= 60 ? `${Math.floor(remMins / 60)}h${remMins % 60 > 0 ? String(remMins % 60).padStart(2, '0') : ''}` : `${remMins} min`;
+                return (
+                  <span className="tabular-nums" style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <Clock size={9.5} /> ~{hrs} rest.
+                  </span>
+                );
+              })()}
             </div>
           </div>
 

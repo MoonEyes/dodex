@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Check, Edit3, Monitor, Plus, RefreshCw, Sparkles, Trash2, Users } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, Sparkles, Trash2, Users } from 'lucide-react';
 import { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
@@ -47,6 +47,30 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const [level, setLevel] = useState(200);
   const [dofusWindowTitle, setDofusWindowTitle] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Personal To-Do / Journal de bord per active character
+  const todoKey = `dodex_char_todos_${activeProfile.id}`;
+  const [todos, setTodos] = useState<{ id: number; text: string; done: boolean }[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(todoKey) || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [todoInput, setTodoInput] = useState('');
+
+  useEffect(() => {
+    try {
+      setTodos(JSON.parse(localStorage.getItem(todoKey) || '[]'));
+    } catch {
+      setTodos([]);
+    }
+  }, [todoKey]);
+
+  const saveTodos = (next: { id: number; text: string; done: boolean }[]) => {
+    setTodos(next);
+    localStorage.setItem(todoKey, JSON.stringify(next));
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -474,6 +498,85 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Personal Journal / To-Do Objectives for Active Character */}
+      <div className="dodex-surface-quiet" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <ClipboardList size={15} style={{ color: 'var(--kg-accent)' }} />
+            <span className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#fff' }}>
+              Journal & Objectifs de {activeProfile.name}
+            </span>
+          </div>
+          <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
+            {todos.filter((t) => t.done).length} / {todos.length} terminés
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!todoInput.trim()) return;
+            saveTodos([{ id: Date.now(), text: todoInput.trim(), done: false }, ...todos]);
+            setTodoInput('');
+          }}
+          style={{ display: 'flex', gap: 7 }}
+        >
+          <input
+            type="text"
+            className="dofus-input"
+            style={{ flex: 1 }}
+            placeholder="Ex: FM Exo PA Anneau Padgref, Passer Crocabulia Duo, Vendre 200 Galets…"
+            value={todoInput}
+            onChange={(e) => setTodoInput(e.target.value)}
+          />
+          <button type="submit" className="dofus-btn dofus-btn-primary">
+            <Plus size={13} /> Ajouter
+          </button>
+        </form>
+
+        {todos.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {todos.map((td) => (
+              <div
+                key={td.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '7px 10px',
+                  borderRadius: 9,
+                  background: 'rgba(255,255,255,0.025)',
+                  border: `1px solid ${td.done ? 'rgba(16,185,129,0.32)' : 'rgba(255,255,255,0.06)'}`,
+                  opacity: td.done ? 0.6 : 1,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => saveTodos(todos.map((x) => (x.id === td.id ? { ...x, done: !x.done } : x)))}
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: 12, textAlign: 'left', flex: 1 }}
+                >
+                  {td.done ? (
+                    <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0 }} />
+                  ) : (
+                    <Circle size={14} style={{ color: 'var(--kg-text-dim)', flexShrink: 0 }} />
+                  )}
+                  <span style={{ textDecoration: td.done ? 'line-through' : 'none' }}>{td.text}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => saveTodos(todos.filter((x) => x.id !== td.id))}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--kg-text-dim)', padding: 2 }}
+                  title="Supprimer"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
