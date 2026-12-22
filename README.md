@@ -31,16 +31,17 @@ Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guid
 - [Pourquoi DODEX ?](#pourquoi-dodex-)
 - [Installation rapide (Joueurs)](#installation-rapide-joueurs)
 - [Tour complet des fonctionnalités](#tour-complet-des-fonctionnalités)
-  - [1. Créateur de personnage Unity & Profils séparés](#1-créateur-de-personnage-unity--profils-séparés)
-  - [2. Hub Monocompte, Almanax 7 jours & Auto-Travel 1-clic](#2-hub-monocompte-almanax-7-jours--auto-travel-1-clic)
-  - [3. Guides Dofus, Parcours 1→200 & 1 998 Quêtes Live](#3-guides-dofus-parcours-1200--1-998-quêtes-live)
-  - [4. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées](#4-encyclopédie-des-147-donjons-stratégies--quêtes-liées)
-  - [5. Atelier Équipements, Modèles Unity Live & Carte PNG](#5-atelier-équipements-modèles-unity-live--carte-png)
-  - [6. Showroom Cosmétique Dofus 3 Unity (1 899 cosmétiques)](#6-showroom-cosmétique-dofus-3-unity-1-899-cosmétiques)
-  - [7. Simulateur Poutch DPS avec les vrais sorts Dofus 3](#7-simulateur-poutch-dps-avec-les-vrais-sorts-dofus-3)
-  - [8. Comparateur visuel de builds & Catalogue communautaire](#8-comparateur-visuel-de-builds--catalogue-communautaire)
-  - [9. Assistant Chasse au Trésor & Phorreurs](#9-assistant-chasse-au-trésor--phorreurs)
-  - [10. Éternelle Moisson — Suivi des 286 Archimonstres](#10-éternelle-moisson--suivi-des-286-archimonstres)
+  - [1. Mode Overlay HUD Compact en jeu (par-dessus Dofus 3 Unity)](#1-mode-overlay-hud-compact-en-jeu-par-dessus-dofus-3-unity)
+  - [2. Créateur de personnage Unity & Profils séparés](#2-créateur-de-personnage-unity--profils-séparés)
+  - [3. Hub Monocompte, Almanax 7 jours & Auto-Travel 1-clic](#3-hub-monocompte-almanax-7-jours--auto-travel-1-clic)
+  - [4. Guides Dofus, Parcours 1→200 & 1 998 Quêtes Live](#4-guides-dofus-parcours-1200--1-998-quêtes-live)
+  - [5. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées](#5-encyclopédie-des-147-donjons-stratégies--quêtes-liées)
+  - [6. Atelier Équipements, Modèles Unity Live & Carte PNG](#6-atelier-équipements-modèles-unity-live--carte-png)
+  - [7. Showroom Cosmétique Dofus 3 Unity (1 899 cosmétiques)](#7-showroom-cosmétique-dofus-3-unity-1-899-cosmétiques)
+  - [8. Simulateur Poutch DPS avec les vrais sorts Dofus 3](#8-simulateur-poutch-dps-avec-les-vrais-sorts-dofus-3)
+  - [9. Comparateur visuel de builds & Catalogue communautaire](#9-comparateur-visuel-de-builds--catalogue-communautaire)
+  - [10. Assistant Chasse au Trésor & Phorreurs](#10-assistant-chasse-au-trésor--phorreurs)
+  - [11. Éternelle Moisson — Suivi des 286 Archimonstres](#11-éternelle-moisson--suivi-des-286-archimonstres)
 - [Raccourcis Clavier & Mode Overlay](#raccourcis-clavier--mode-overlay)
 - [Développement & Build](#développement--build)
 - [Avertissement légal](#avertissement-légal)
@@ -73,7 +74,23 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 
 ## Tour complet des fonctionnalités
 
-### 1. Créateur de personnage Unity & Profils séparés
+### 1. Mode Overlay HUD Compact en jeu (par-dessus Dofus 3 Unity)
+Passe en **Mode HUD Compact** (`Alt+H` ou bouton *HUD In-Game*) pour superposer DODEX directement sur ton écran de jeu Dofus 3 Unity sans jamais faire de Alt+Tab :
+- **Opacité réglable en direct** via le slider OLED, **toujours au premier plan** et mode **clic traversant (`Alt+L`)**.
+- **6 onglets rapides intégrés** : `Guides` (étapes + Auto-Travel `/travel` 1-clic), `Quêtes`, `Chasse`, `Boss`, `Stuff` et `Zaaps`, plus accès direct à l'`Oracle IA`.
+- S'intègre naturellement au-dessus de la minimap sans gêner la lecture de la carte ni le gameplay.
+
+<p align="center">
+  <img src="docs/screenshots/11-hud-ingame-guide.png" alt="DODEX HUD Compact Guides superposé en jeu sur Dofus 3 Unity" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/12-hud-ingame-hunt.png" alt="DODEX HUD Compact Chasse au Trésor superposé en jeu sur Dofus 3 Unity" width="100%" />
+</p>
+
+---
+
+### 2. Créateur de personnage Unity & Profils séparés
 Dès l'installation, un assistant dédié te permet de créer ton personnage avec son **vrai modèle WebGL Dofus 3 Unity en direct** (20 classes, Homme/Femme, 8 visages, 5 canaux de couleurs), détection automatique de ta fenêtre Dofus ouverte, serveur pionnier (`Dakal`, `Draconiros`, `Kourial`, `Mikhal`…), niveau et premier objectif Dofus. Chaque personnage dispose de sa propre progression sauvegardée séparément.
 
 <p align="center">
@@ -82,7 +99,7 @@ Dès l'installation, un assistant dédié te permet de créer ton personnage ave
 
 ---
 
-### 2. Hub Monocompte, Almanax 7 jours & Auto-Travel 1-clic
+### 3. Hub Monocompte, Almanax 7 jours & Auto-Travel 1-clic
 Ton tableau de bord quotidien rassemble l'essentiel au démarrage :
 - **Almanax du jour + Anticipation HDV sur 7 jours** : consulte les 6 prochaines offrandes et coche ce que tu as déjà acheté en HDV.
 - **Reprise rapide** de ton Dofus en cours avec coordonnée Auto-Travel directe.
@@ -95,7 +112,7 @@ Ton tableau de bord quotidien rassemble l'essentiel au démarrage :
 
 ---
 
-### 3. Guides Dofus, Parcours 1→200 & 1 998 Quêtes Live
+### 4. Guides Dofus, Parcours 1→200 & 1 998 Quêtes Live
 - **14 feuilles de route Dofus complètes** (Vulbis, Ocre, Ivoire, Ébène, Émeraude, Pourpre, Turquoise, Abyssal, Argenté, Cawotte, Dokoko, Veilleurs, Sylvestre, Cauchemar) + **4 guides de progression** (Route 1→200, Frigost, Pandala, Alignement).
 - **Optimisations pro** par phase, prérequis, objets à préparer, astuces de combat et **coordonnées cliquables Auto-Travel** sur chaque étape.
 - **Tiroir Live DofusDB** pour inspecter n'importe laquelle des **1 998 quêtes du jeu** (étapes, PNJ, récompenses Kamas/XP, captures de maps) et créer tes propres guides personnalisés.
@@ -106,7 +123,7 @@ Ton tableau de bord quotidien rassemble l'essentiel au démarrage :
 
 ---
 
-### 4. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées
+### 5. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées
 - **100 % des 147 donjons officiels** synchronisés en direct : PV, PA, PM, résistances élémentaires, butins et taux de drop.
 - **Guides stratégiques** (invulnérabilités, délocks, placement, dangers, classes recommandées) et suivi des **succès Boss**.
 - **Synergie Donjon ↔ Quêtes** : affiche automatiquement les quêtes officielles DofusDB qui demandent le donjon sélectionné pour ne jamais entrer sans les avoir lancées.
@@ -118,7 +135,7 @@ Ton tableau de bord quotidien rassemble l'essentiel au démarrage :
 
 ---
 
-### 5. Atelier Équipements, Modèles Unity Live & Carte PNG
+### 6. Atelier Équipements, Modèles Unity Live & Carte PNG
 Un véritable studio de theorycraft Dofus 3 Unity intégré :
 - **Modèle WebGL animé en temps réel** de ta classe et de tes couleurs, au centre de la feuille d'équipement officielle (10 slots + 6 Dofus).
 - **Builds Méta ATM (Niv. 30 → 200)** avec bascule en 1 clic vers une **variante Low-Cost** jouable, **badges d'Exos** (`PA`, `PM`, `%Dist`, `%Sort`, `%Rés`, `Crit`…) et **Créateur from scratch** connecté à l'armurerie DofusDB.
@@ -131,7 +148,7 @@ Un véritable studio de theorycraft Dofus 3 Unity intégré :
 
 ---
 
-### 6. Showroom Cosmétique Dofus 3 Unity (1 899 cosmétiques)
+### 7. Showroom Cosmétique Dofus 3 Unity (1 899 cosmétiques)
 Recrée ton skin exact en jeu ou imagine ton prochain style sur un layout inspiré de l'inventaire Dofus 3.0 :
 - **14 catégories complètes** : Coiffes (260), Capes (240), Boucliers (180), Épaulières (140), Ailes (59), Costumes (120), Armes (120), Anneaux (80), Familiers (120), Montiliers (120), Montures (90), Ornements (173), Titres (187) et Auras (10).
 - **Filtre Caméléon**, recherche instantanée, studio 5 couleurs hexadécimales en direct et sauvegarde par personnage.
@@ -142,7 +159,7 @@ Recrée ton skin exact en jeu ou imagine ton prochain style sur un layout inspir
 
 ---
 
-### 7. Simulateur Poutch DPS avec les vrais sorts Dofus 3
+### 8. Simulateur Poutch DPS avec les vrais sorts Dofus 3
 Branché directement sur les statistiques calculées de ton build actif et sur les **sorts officiels de ta classe depuis DofusDB** :
 - Choisis les résistances cible (`Poutch 0%`, `Mob 20%`, `Boss 35%`, `PvP 45%` ou slider précis), distance/mêlée, boosts et vulnérabilité.
 - Compose ta **rotation du tour** (sorts + coup d'arme équipée) avec calcul instantané des jets normaux, critiques, **DPS / PA** et dégâts totaux du combo.
@@ -153,7 +170,7 @@ Branché directement sur les statistiques calculées de ton build actif et sur l
 
 ---
 
-### 8. Comparateur visuel de builds & Catalogue communautaire
+### 9. Comparateur visuel de builds & Catalogue communautaire
 Compare n'importe quels deux builds (Méta, Créateur, Low-Cost ou builds sauvegardés) côte à côte grâce à des **barres différentielles centrées (`+` / `-`)** ultra-lisibles, et publie/retrouve tes configurations dans le **Catalogue**.
 
 <p align="center">
@@ -162,7 +179,7 @@ Compare n'importe quels deux builds (Méta, Créateur, Low-Cost ou builds sauveg
 
 ---
 
-### 9. Assistant Chasse au Trésor & Phorreurs
+### 10. Assistant Chasse au Trésor & Phorreurs
 - **Indices officiels DofusDB en direct** avec boussole interactive (clavier `↑ ↓ ← →` ou clic), **radar 10 maps**, recherche instantanée et suggestion du **Zaap le plus proche**.
 - **Un clic sur l'indice → Auto-Travel immédiat** vers la bonne map et enregistrement automatique du parcours.
 - **Mode Phorreur** dédié pour balayer rapidement la ligne sans perdre le fil, et raccourci 1-clic vers la Malle `[-25, -36]`.
@@ -173,7 +190,7 @@ Compare n'importe quels deux builds (Méta, Créateur, Low-Cost ou builds sauveg
 
 ---
 
-### 10. Éternelle Moisson — Suivi des 286 Archimonstres
+### 11. Éternelle Moisson — Suivi des 286 Archimonstres
 - Liste officielle complète des **286 Archimonstres** et **51 Gardiens de Donjon** (Quête `#439`), filtrable par étape d'Otomaï (`Ét. 4` → `Ét. 17`), statut (`Tous`, `Manquants`, `Possédés`, `Doublons 2+`) ou recherche de zone.
 - Compteur `+` / `-` par âme, bouton **`Zone`** avec Auto-Travel direct vers la sous-zone de spawn, et **export en 1 clic** de tes manquants / doublons pour tes échanges communautaires.
 
