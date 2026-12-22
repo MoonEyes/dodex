@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LiveItemDetail, searchEquipmentItems } from '../services/dofusdb';
 import { RUNE_WEIGHT_MAP } from '../data/wantedAndJobs';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 
 interface FmLogEntry {
   id: number;
@@ -141,7 +142,7 @@ export const ForgemagieView: React.FC = () => {
       >
         <div>
           <h3 className="font-dofus" style={{ fontSize: 18, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Wrench size={17} style={{ color: 'var(--kg-accent)' }} />
+            <img src={DOFUS_UI_ICONS.runeGaPa} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
             Assistant Forgemagie & Calculateur de Puits (Reliquat)
           </h3>
           <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>

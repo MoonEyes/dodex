@@ -94,7 +94,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           [
             { id: 'hunt' as SplitToolTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
             { id: 'quest' as SplitToolTab, label: 'Quête', img: DOFUS_UI_ICONS.guidesDofus },
-            { id: 'cart' as SplitToolTab, label: 'HDV', img: '', badge: cartCount },
+            { id: 'cart' as SplitToolTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount },
             { id: 'zaaps' as SplitToolTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
           ] as { id: SplitToolTab; label: string; img: string; badge?: number }[]
         ).map((t) => {

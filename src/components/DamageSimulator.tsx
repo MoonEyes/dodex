@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
-import { DOFUS_STAT_ICONS } from '../data/uiIcons';
+import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
 import {
   fetchClassSpells,
   LiveClassSpell,
@@ -254,7 +254,8 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div>
               <h3 className="font-dofus" style={{ fontSize: 15, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
-                <Crosshair size={15} style={{ color: 'var(--kg-accent)' }} /> Simulateur Poutch — Vrais Sorts {cls.name}
+                <img src={DOFUS_UI_ICONS.poutchIngball} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
+                Simulateur Poutch — Vrais Sorts {cls.name}
               </h3>
               <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
                 Sorts officiels Dofus 3 ({classSpells.length} sorts) + arme équipée sur <strong style={{ color: '#fff' }}>{buildName}</strong> ({stats.pa} PA • {stats.crit}% Crit • +{stats.doCrit} Do Crit).

@@ -20,6 +20,14 @@ export const DOFUS_UI_ICONS = {
   doplon: 'https://api.dofusdb.fr/img/items/148008.png', // Doplon / Aviton officiel (Avis de Recherche)
   songesInfinis: 'https://api.dofusdb.fr/img/items/148013.png', // Pièce Onirique officielle (Songes Infinis)
   refletOnirique: 'https://api.dofusdb.fr/img/items/164149.png', // Reflet Onirique officiel (Songes Infinis)
+  runeGaPa: 'https://api.dofusdb.fr/img/items/78055.png', // Rune Ga Pa officielle (Forgemagie & Brisage)
+  poutchIngball: 'https://api.dofusdb.fr/img/monsters/278.png', // Poutch Ingball officiel (Simulateur DPS)
+  hdvBourse: 'https://api.dofusdb.fr/img/items/24243.png', // Bourse de Kamas officielle (Panier HDV & Craft)
+  orichor: 'https://api.dofusdb.fr/img/items/15883.png', // Orichor officiel (Portails Dimensionnels)
+  dimEnutrosor: 'https://api.dofusdb.fr/img/items/148021.png', // Orichor Enrichi d'Enutrosor
+  dimSrambad: 'https://api.dofusdb.fr/img/items/148022.png', // Orichor Enrichi de Srambad
+  dimXelorium: 'https://api.dofusdb.fr/img/items/148023.png', // Orichor Enrichi du Xélorium
+  dimEcaflipus: 'https://api.dofusdb.fr/img/items/148020.png', // Orichor Enrichi d'Écaflipus
 };
 
 // 100% Official In-Game Dofus Stat Icons (verified HTTP 200 on DofusDB)

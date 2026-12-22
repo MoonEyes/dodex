@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Compass, Edit3, ExternalLink, Sparkles } from 'lucide-react';
+import { Edit3, ExternalLink } from 'lucide-react';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
 
 interface PortalEntry {
@@ -11,6 +12,13 @@ interface PortalEntry {
   uses: number;
   modifier: string;
 }
+
+const PORTAL_ICONS: Record<PortalEntry['id'], string> = {
+  enutrosor: DOFUS_UI_ICONS.dimEnutrosor,
+  srambad: DOFUS_UI_ICONS.dimSrambad,
+  xelorium: DOFUS_UI_ICONS.dimXelorium,
+  ecaflipus: DOFUS_UI_ICONS.dimEcaflipus,
+};
 
 const DEFAULT_PORTALS: PortalEntry[] = [
   { id: 'enutrosor', name: 'Enutrosor', accent: '#f59e0b', x: -5, y: -8, uses: 64, modifier: 'Coffre Dimensionnel' },
@@ -57,7 +65,7 @@ export const PortalsWidget: React.FC<PortalsWidgetProps> = ({ server, onTravel, 
     <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Sparkles size={13} style={{ color: 'var(--kg-accent)' }} />
+          <img src={DOFUS_UI_ICONS.orichor} alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
           Portails Dimensionnels · {server}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -93,8 +101,8 @@ export const PortalsWidget: React.FC<PortalsWidgetProps> = ({ server, onTravel, 
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 800, color: p.accent, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Compass size={11} />
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: p.accent, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <img src={PORTAL_ICONS[p.id]} alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
                   {p.name}
                 </span>
                 <button

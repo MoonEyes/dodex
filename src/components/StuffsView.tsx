@@ -67,6 +67,7 @@ import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './Co
 import { DamageSimulator } from './DamageSimulator';
 import { ForgemagieView } from './ForgemagieView';
 import { exportCharacterShowcasePng } from '../utils/exportShowcaseCard';
+import { resolveBuildUnityPreview } from '../utils/buildUnityPreview';
 import { fetchCloudCommunityBuilds, publishCloudCommunityBuild } from '../services/cloudSync';
 
 interface StuffsViewProps {
@@ -150,7 +151,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
       setCosmetics({});
     }
   }, [profile.id, profile.classId, profile.gender]);
-  const [showCosmeticsOnPaperdoll, setShowCosmeticsOnPaperdoll] = useState<boolean>(true);
+  const [paperdollLookMode, setPaperdollLookMode] = useState<'stuff' | 'apparat' | 'base'>('stuff');
   const [direction, setDirection] = useState<number>(1);
   const [animPaused, setAnimPaused] = useState<boolean>(false);
   const dragStartXRef = React.useRef<number | null>(null);
@@ -890,7 +891,29 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
       : getDofusItem(inspectedTarget.index)?.dofusdbId || 0;
   const inspectedDetail = inspectedItemId ? itemDetailsMap.get(inspectedItemId) || null : null;
 
-  const extraUnitySkins = showCosmeticsOnPaperdoll ? getWearableUnitySkins(cosmetics) : [];
+  const buildUnityPreview = useMemo(
+    () =>
+      resolveBuildUnityPreview(
+        getSlotItem,
+        (id, fallback) => itemDetailsMap.get(id)?.iconUrl || fallback
+      ),
+    [
+      isCreatorMode,
+      creatorItems,
+      metaOverrides,
+      lowCostMode,
+      lowCostVariant,
+      activeMetaStuff,
+      itemDetailsMap,
+    ]
+  );
+
+  const extraUnitySkins = useMemo(() => {
+    if (paperdollLookMode === 'base') return [];
+    if (paperdollLookMode === 'apparat') return getWearableUnitySkins(cosmetics);
+    // 'stuff' mode: project active build's Unity gear (Coiffe, Cape, Bouclier, Arme)
+    return buildUnityPreview.extraSkins;
+  }, [paperdollLookMode, cosmetics, buildUnityPreview]);
 
   const classPickerOptions: PickerOption[] = DOFUS_CLASSES.map((c) => ({
     value: String(c.id),
@@ -1068,17 +1091,17 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
               </h2>
             </div>
 
-            {/* Clean 6-Tab Studio Switcher (sliding OLED pill styling, responsive wrap) */}
+            {/* Clean 7-Tab Studio Switcher (sliding OLED pill styling + official Dofus icons) */}
             <div className="studio-seg-track">
               {(
                 [
-                  { id: 'meta', label: 'Builds Méta', icon: Flame },
-                  { id: 'creator', label: 'Créateur', icon: Wand2 },
-                  { id: 'showroom', label: 'Showroom', icon: Shirt },
-                  { id: 'catalog', label: `Catalogue (${communityBuilds.length})`, icon: Users },
-                  { id: 'compare', label: 'Comparateur', icon: Scale },
-                  { id: 'poutch', label: 'Poutch DPS', icon: Crosshair },
-                  { id: 'fm', label: 'Forgemagie', icon: Wrench },
+                  { id: 'meta', label: 'Builds Méta', icon: Flame, img: '' },
+                  { id: 'creator', label: 'Créateur', icon: Wand2, img: '' },
+                  { id: 'showroom', label: 'Showroom', icon: Shirt, img: '' },
+                  { id: 'catalog', label: `Catalogue (${communityBuilds.length})`, icon: Users, img: '' },
+                  { id: 'compare', label: 'Comparateur', icon: Scale, img: '' },
+                  { id: 'poutch', label: 'Poutch DPS', icon: Crosshair, img: DOFUS_UI_ICONS.poutchIngball },
+                  { id: 'fm', label: 'Forgemagie', icon: Wrench, img: DOFUS_UI_ICONS.runeGaPa },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -1093,7 +1116,12 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                       setShowActionsMenu(false);
                     }}
                   >
-                    <Icon size={12} /> {tab.label}
+                    {tab.img ? (
+                      <img src={tab.img} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+                    ) : (
+                      <Icon size={12} />
+                    )}{' '}
+                    {tab.label}
                   </button>
                 );
               })}
@@ -1115,7 +1143,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                   })
                 }
               >
-                <ShoppingBag size={12} style={{ color: 'var(--kg-accent)' }} /> Craft HDV
+                <img src={DOFUS_UI_ICONS.hdvBourse} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Craft HDV
               </button>
               <button
                 type="button"
@@ -1613,18 +1641,31 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  {getWearableUnitySkins(cosmetics).length > 0 && (
-                    <button
-                      type="button"
-                      className={`dofus-btn ${showCosmeticsOnPaperdoll ? 'dofus-btn-emerald' : ''}`}
-                      style={{ padding: '4px 9px', fontSize: 10.5 }}
-                      onClick={() => setShowCosmeticsOnPaperdoll((v) => !v)}
-                      title="Afficher ou masquer tes cosmétiques du Showroom sur le modèle"
-                    >
-                      <Shirt size={10} /> Apparat {showCosmeticsOnPaperdoll ? 'ON' : 'OFF'}
-                    </button>
-                  )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  {/* 3-Mode Unity Paperdoll Switcher: Stuff équipé / Apparat Showroom / Modèle Nu */}
+                  <div
+                    className="titlebar-pill"
+                    style={{ padding: 2, gap: 2 }}
+                    title="Basculer l'apparence Unity WebGL : Stuff du build actif, Apparat Showroom ou Modèle nu"
+                  >
+                    {(
+                      [
+                        { id: 'stuff', label: 'Stuff' },
+                        { id: 'apparat', label: 'Apparat' },
+                        { id: 'base', label: 'Nu' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`studio-seg-tab ${paperdollLookMode === m.id ? 'active' : ''}`}
+                        style={{ padding: '2.5px 7px', fontSize: 10 }}
+                        onClick={() => setPaperdollLookMode(m.id)}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                   <button
                     type="button"
                     className="dofus-btn"
@@ -1747,10 +1788,43 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                     direction={direction}
                     colors={charColors}
                     extraSkins={extraUnitySkins}
-                    hasWings={Boolean(showCosmeticsOnPaperdoll && cosmetics.wing)}
+                    hasWings={Boolean(paperdollLookMode === 'apparat' && cosmetics.wing)}
                     scale={2.45}
                     paused={animPaused}
                   />
+
+                  {/* Live Equipped Familier / Montilier Companion Badge in Stuff Preview Mode */}
+                  {paperdollLookMode === 'stuff' && buildUnityPreview.companion && (
+                    <DofusTooltip
+                      position="left"
+                      content={`Familier / Montilier du build : ${buildUnityPreview.companion.name}`}
+                    >
+                      <div
+                        style={{
+                          position: 'absolute',
+                          right: 10,
+                          bottom: 42,
+                          zIndex: 4,
+                          width: 46,
+                          height: 46,
+                          borderRadius: 12,
+                          background: 'rgba(8, 9, 14, 0.82)',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          backdropFilter: 'blur(8px)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+                        }}
+                      >
+                        <img
+                          src={buildUnityPreview.companion.iconUrl}
+                          alt={buildUnityPreview.companion.name}
+                          style={{ width: 34, height: 34, objectFit: 'contain' }}
+                        />
+                      </div>
+                    </DofusTooltip>
+                  )}
 
                   <div
                     style={{

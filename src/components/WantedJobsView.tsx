@@ -234,7 +234,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               transition: 'all 0.15s ease',
             }}
           >
-            <Flame size={12} />
+            <img src={DOFUS_UI_ICONS.runeGaPa} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
             Brisage & Runes
           </button>
         </div>

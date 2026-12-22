@@ -725,7 +725,7 @@ export function App() {
                   }
                 }}
               >
-                <ShoppingBag size={12} />
+                <img src={DOFUS_UI_ICONS.hdvBourse} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
                 {cartPendingCount > 0 && (
                   <span
                     className="tabular-nums"
@@ -1280,7 +1280,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.5.1'}
+              appVersion={window.krosmoAPI?.appVersion || '2.6.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

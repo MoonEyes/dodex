@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { addItemsToShoppingList, useShoppingList } from '../services/shoppingList';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
 
 interface ShoppingListPanelProps {
@@ -66,7 +67,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
       <div className="dodex-surface-quiet" style={{ padding: compact ? '9px 10px' : '11px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <ShoppingBag size={14} style={{ color: 'var(--kg-accent)' }} />
+            <img src={DOFUS_UI_ICONS.hdvBourse} alt="" style={{ width: 17, height: 17, objectFit: 'contain' }} />
             <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
               Panier HDV ({pendingCount})
             </span>

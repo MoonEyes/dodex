@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DODEX — Compagnon & Overlay Dofus 3 Unity</title>
+  <meta name="description" content="Le compagnon desktop et overlay OLED nouvelle génération pour Dofus 3 Unity : Auto-Travel 1-clic, modèles WebGL Unity en direct, 14 Guides Dofus, 147 Donjons, Poutch DPS, Forgemagie, Songes Infinis, Chasse au Trésor et Éternelle Moisson." />
+  <meta property="og:title" content="DODEX — Compagnon & Overlay Dofus 3 Unity" />
+  <meta property="og:description" content="Auto-Travel ~0.3s, 20 classes WebGL Unity, 1 899 cosmétiques, 1 998 quêtes live, Poutch DPS, Forgemagie & Songes Infinis." />
+  <meta property="og:image" content="https://haylowof-pixel.github.io/dodex/screenshots/05-atelier-stuffs.png" />
+  <link rel="icon" type="image/png" href="./dodex-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050507;
+      --bg-elev: #0c0c12;
+      --surface: rgba(16, 16, 24, 0.72);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f7f6fb;
+      --muted: #a1a1b5;
+      --dim: #717184;
+      --accent: #a855f7;
+      --accent-2: #ec4899;
+      --emerald: #10b981;
+      --gold: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient OLED Glow */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(ellipse 65% 42% at 50% -8%, rgba(168, 85, 247, 0.22), transparent 65%),
+        radial-gradient(ellipse 40% 35% at 88% 18%, rgba(236, 72, 153, 0.11), transparent 60%),
+        radial-gradient(ellipse 45% 40% at 12% 72%, rgba(168, 85, 247, 0.08), transparent 65%);
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      letter-spacing: -0.03em;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Glass Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(5, 5, 7, 0.78);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.45));
+    }
+    .brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .brand-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.16);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      color: #e9d5ff;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: color 0.16s ease;
+    }
+    nav a:hover { color: #fff; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.045);
+      color: #fff;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 30px rgba(168, 85, 247, 0.32);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #b566ff, #f45ca7);
+      box-shadow: 0 14px 36px rgba(168, 85, 247, 0.45);
+    }
+    .btn-lg {
+      padding: 14px 26px;
+      font-size: 15px;
+      border-radius: 12px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 74px 0 42px;
+      text-align: center;
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #e4e4f0;
+      margin-bottom: 22px;
+    }
+    .hero-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+    .hero h1 {
+      font-size: clamp(36px, 5.4vw, 62px);
+      font-weight: 800;
+      line-height: 1.06;
+      max-width: 860px;
+      margin: 0 auto 18px;
+      background: linear-gradient(180deg, #ffffff 30%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p.lead {
+      font-size: clamp(15.5px, 1.8vw, 18.5px);
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto 30px;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .hero-meta {
+      font-size: 12px;
+      color: var(--dim);
+      margin-bottom: 42px;
+    }
+    .hero-meta strong { color: #d4d4e4; }
+
+    /* Hero Window Frame */
+    .window-frame {
+      position: relative;
+      border-radius: 18px;
+      padding: 8px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78), 0 0 60px rgba(168, 85, 247, 0.16);
+    }
+    .window-frame img {
+      display: block;
+      width: 100%;
+      border-radius: 12px;
+      background: #07070b;
+    }
+
+    /* Metrics Strip */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin: 42px 0 80px;
+    }
+    .metric-card {
+      padding: 18px 16px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .metric-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Sections */
+    section { padding: 64px 0; }
+    .section-head {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 38px;
+    }
+    .section-eyebrow {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .section-head h2 {
+      font-size: clamp(26px, 3.6vw, 40px);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .section-head p {
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    /* Interactive Showcase */
+    .showcase-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .showcase-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .showcase-tab img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+    }
+    .showcase-tab:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .showcase-tab.active {
+      color: #fff;
+      background: rgba(168, 85, 247, 0.18);
+      border-color: rgba(168, 85, 247, 0.55);
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.22);
+    }
+    .showcase-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.75fr);
+      gap: 22px;
+      align-items: center;
+      padding: 20px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .showcase-img-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      cursor: zoom-in;
+      background: #07070b;
+    }
+    .showcase-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      transition: transform 0.28s ease;
+    }
+    .showcase-img-wrap:hover img { transform: scale(1.015); }
+    .showcase-info h3 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .showcase-info p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .showcase-bullets {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .showcase-bullets li {
+      font-size: 13px;
+      color: #e4e4f0;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .showcase-bullets li::before {
+      content: '✦';
+      color: var(--accent);
+      font-size: 12px;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    /* Overlay Duo */
+    .overlay-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .overlay-card {
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .overlay-card img {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      cursor: zoom-in;
+    }
+    .overlay-card h3 { font-size: 16px; font-weight: 700; }
+    .overlay-card p { font-size: 13px; color: var(--muted); }
+
+    /* Feature Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      padding: 20px;
+      border-radius: 15px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .feature-card:hover {
+      border-color: rgba(168, 85, 247, 0.42);
+      transform: translateY(-2px);
+    }
+    .feature-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 10px;
+    }
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .feature-icon img { width: 26px; height: 26px; object-fit: contain; }
+    .feature-card h3 { font-size: 15.5px; font-weight: 700; }
+    .feature-card p { font-size: 13px; color: var(--muted); }
+
+    /* Delta Update Banner */
+    .cta-box {
+      padding: 40px 32px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), rgba(236, 72, 153, 0.08) 55%, rgba(12, 12, 18, 0.92));
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+    .cta-box h2 { font-size: clamp(22px, 3vw, 32px); margin-bottom: 8px; }
+    .cta-box p { font-size: 14.5px; color: var(--muted); max-width: 620px; }
+
+    /* Shortcuts Row */
+    .kbd-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 26px;
+    }
+    .kbd-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    kbd {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-family: 'Inter', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 48px;
+      padding: 32px 0 44px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--dim);
+      font-size: 12.5px;
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: #fff; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(3, 3, 6, 0.92);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96vw;
+      max-height: 92vh;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
+    }
+
+    @media (max-width: 940px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .showcase-stage { grid-template-columns: 1fr; }
+      .overlay-grid { grid-template-columns: 1fr; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      nav { display: none; }
+    }
+    @media (max-width: 600px) {
+      .features-grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 46px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header>
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="./dodex-icon.png" alt="DODEX" />
+        <span class="brand-name">DODEX</span>
+        <span class="brand-tag" id="nav-version">v2.6.0</span>
+      </a>
+      <nav>
+        <a href="#apercus">Aperçus</a>
+        <a href="#overlay">Overlay HUD</a>
+        <a href="#modules">Modules</a>
+        <a href="#maj">Mises à jour</a>
+        <a href="https://github.com/haylowof-pixel/dodex" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a href="https://github.com/haylowof-pixel/dodex/releases/latest" class="btn btn-primary" id="nav-download">
+        Télécharger Windows
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-pill">
+          <span class="hero-dot"></span>
+          <span id="hero-release-label">Dofus 3 Unity · Dernière version v2.6.0 disponible</span>
+        </div>
+
+        <h1>Le compagnon & overlay ultime pour Dofus 3 Unity</h1>
+        <p class="lead">
+          Auto-Travel 1-clic en ~0,3 s, vrais modèles WebGL Dofus 3 Unity des 20 classes, 14 guides Dofus optimisés,
+          147 donjons, Poutch DPS, Forgemagie, Songes Infinis, Chasse au Trésor et Éternelle Moisson — dans une interface OLED sans surcharge.
+        </p>
+
+        <div class="hero-actions">
+          <a href="https://github.com/haylowof-pixel/dodex/releases/latest" class="btn btn-primary btn-lg" id="hero-download">
+            Télécharger DODEX (.exe)
+          </a>
+          <a href="https://github.com/haylowof-pixel/dodex" target="_blank" rel="noopener" class="btn btn-lg">
+            Code source & Releases GitHub
+          </a>
+        </div>
+
+        <p class="hero-meta" id="hero-meta">
+          Windows 10 / 11 (x64) · <strong>Gratuit & Open-Source (MIT)</strong> · Mises à jour automatiques Express (~360 Ko)
+        </p>
+
+        <div class="window-frame">
+          <img src="./screenshots/05-atelier-stuffs.png" alt="DODEX Atelier Équipements avec modèle WebGL Dofus 3 Unity" />
+        </div>
+
+        <div class="metrics">
+          <div class="metric-card">
+            <div class="metric-val">20</div>
+            <div class="metric-label">Classes WebGL Unity</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">1 998</div>
+            <div class="metric-label">Quêtes DofusDB Live</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">147</div>
+            <div class="metric-label">Donjons & Boss</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">1 899</div>
+            <div class="metric-label">Cosmétiques Hors-ligne</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val">~0,3 s</div>
+            <div class="metric-label">Auto-Travel 1-clic</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE SCREENSHOT SHOWCASE -->
+    <section id="apercus">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">Découverte interactive</div>
+          <h2>Explore chaque module de DODEX</h2>
+          <p>Clique sur un onglet pour inspecter les écrans réels de l'application — clique sur l'image pour agrandir en plein écran.</p>
+        </div>
+
+        <div class="showcase-tabs" id="showcase-tabs"></div>
+
+        <div class="showcase-stage">
+          <div class="showcase-img-wrap" id="showcase-img-wrap">
+            <img id="showcase-img" src="./screenshots/05-atelier-stuffs.png" alt="Aperçu DODEX" />
+          </div>
+          <div class="showcase-info">
+            <h3 id="showcase-title"></h3>
+            <p id="showcase-desc"></p>
+            <ul class="showcase-bullets" id="showcase-bullets"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IN-GAME OVERLAY HUD -->
+    <section id="overlay">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">Conçu pour le jeu monocompte</div>
+          <h2>Un overlay HUD compact qui flotte proprement sur Dofus 3</h2>
+          <p>Bascule en 1 raccourci (<code>Alt+H</code>) entre l'application complète et le mode HUD compact avec opacité réglable et verrouillage clic-through (<code>Alt+L</code>).</p>
+        </div>
+
+        <div class="overlay-grid">
+          <div class="overlay-card">
+            <img src="./screenshots/11-hud-ingame-guide.png" alt="Overlay HUD DODEX sur Dofus 3 Unity — Guide Quête" class="zoomable" />
+            <h3>Suivi de quêtes & Auto-Next en jeu</h3>
+            <p>Valide une étape et DODEX envoie automatiquement le <code>/travel</code> de la coordonnée suivante dans Dofus, avec chrono de session Kamas/h intégré.</p>
+          </div>
+          <div class="overlay-card">
+            <img src="./screenshots/12-hud-ingame-hunt.png" alt="Overlay HUD DODEX sur Dofus 3 Unity — Chasse au Trésor" class="zoomable" />
+            <h3>Chasse au Trésor, Panier HDV & Zaaps</h3>
+            <p>Indices DofusDB en direct sur 10 maps, mode Phorreur, Panier HDV synchronisé avec prix unitaires et Zaaps favoris toujours sous la main.</p>
+          </div>
+        </div>
+
+        <div class="kbd-grid">
+          <span class="kbd-pill"><kbd>Ctrl+K</kbd> Recherche globale</span>
+          <span class="kbd-pill"><kbd>Alt+H</kbd> Basculer HUD Compact</span>
+          <span class="kbd-pill"><kbd>Alt+G</kbd> Afficher / Masquer</span>
+          <span class="kbd-pill"><kbd>Alt+L</kbd> Clic-through</span>
+          <span class="kbd-pill"><kbd>Alt+S</kbd> Split-View rapide</span>
+          <span class="kbd-pill"><kbd>Alt+F</kbd> Mode Focus</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 OFFICIAL MODULES GRID -->
+    <section id="modules">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">100 % icônes officielles Dofus</div>
+          <h2>Tout ton compagnon Dofus 3 dans une seule app</h2>
+          <p>Fini les 15 onglets navigateur ouverts pendant tes sessions : chaque outil est relié à ton profil personnage.</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/23004.png" alt="" /></div>
+              <h3>14 Guides Dofus & Parcours</h3>
+            </div>
+            <p>Émeraude, Pourpre, Turquoise, Ocre, Ivoire, Ébène, Vulbis, Abyssal, Cauchemar, Sylvestre, Nébuleux, Domakuro, Dorigami + parcours 1→200.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/82255.png" alt="" /></div>
+              <h3>Atelier Stuffs & Unity WebGL</h3>
+            </div>
+            <p>Builds méta 30→200 avec bascule Opti / Low-Cost, aperçu Stuff/Apparat sur ton modèle Unity 360°, import DofusBook et export Carte PNG.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/monsters/278.png" alt="" /></div>
+              <h3>Simulateur Poutch DPS</h3>
+            </div>
+            <p>Branché sur les 44+ sorts officiels DofusDB des 20 classes (Bellaphone & Forgelance inclus) + arme équipée, résistances et combos par tour.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/78055.png" alt="" /></div>
+              <h3>Forgemagie & Puits Live</h3>
+            </div>
+            <p>Jauge de reliquat en temps réel, console 17 runes (SN/EC & Shift+Clic SC), inspecteur de poids DofusDB et guides Exo PA/PM/PO.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/84751.png" alt="" /></div>
+              <h3>147 Donjons & Stratégies</h3>
+            </div>
+            <p>Mécaniques d'invulnérabilité, succès cochables par perso, accès rapide en 1 clic et liste des quêtes liées à chaque boss.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/148013.png" alt="" /></div>
+              <h3>Assistant Songes Infinis</h3>
+            </div>
+            <p>Suivi d'étage et Reflets Oniriques, 16 modificateurs officiels (Rêves, Paradoxes, Cauchemars), tier-list boss et priorités de bonus.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/24056.png" alt="" /></div>
+              <h3>Chasse au Trésor Live</h3>
+            </div>
+            <p>Indices DofusDB en direct sur 10 maps, boussole clavier ↑↓←→, Zaap le plus proche, compteur Roses des Sables et mode Phorreur.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/23012.png" alt="" /></div>
+              <h3>Éternelle Moisson (Ocre)</h3>
+            </div>
+            <p>Les 286 Archimonstres et 51 Gardiens par étape d'Otomaï, filtres Manquants / Doublons et Auto-Travel vers la zone de spawn.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/148008.png" alt="" /></div>
+              <h3>Avis de Recherche & Brisage</h3>
+            </div>
+            <p>Suivi des 32 avis de recherche (Niv. 30→200), Doplons restants et calculateur ROI Brisage / Runes avec coefficient personnalisé.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/24243.png" alt="" /></div>
+              <h3>Panier HDV Global</h3>
+            </div>
+            <p>Ajoute les ressources de tes crafts, quêtes ou Almanax 7 jours dans un panier partagé avec prix unitaires mémorisés et accès direct HDV.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/15883.png" alt="" /></div>
+              <h3>Portails & Routines Quotidiennes</h3>
+            </div>
+            <p>Suivi des 4 dimensions (Enutrosor, Srambad, Xélorium, Écaflipus) par serveur, Almanax 7 jours et checklist journalière réinitialisée auto.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-head">
+              <div class="feature-icon"><img src="https://api.dofusdb.fr/img/items/23020.png" alt="" /></div>
+              <h3>Oracle IA & Cloud Sync</h3>
+            </div>
+            <p>Assistant stratégique Dofus 3 intégré + sauvegarde optionnelle multi-PC via Supabase (profils, quêtes, 286 archis et builds communautaires).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTO-UPDATE CTA -->
+    <section id="maj">
+      <div class="container">
+        <div class="cta-box">
+          <div>
+            <div class="section-eyebrow" style="margin-bottom: 6px;">Mises à jour Express Delta (~360 Ko)</div>
+            <h2>Installe DODEX une seule fois. Il se met à jour tout seul.</h2>
+            <p>
+              À chaque nouvelle version, DODEX détecte automatiquement la mise à jour depuis GitHub, télécharge uniquement le patch rapide (~360 Ko en 2 secondes) et redémarre en conservant tous tes profils, quêtes et stuffs.
+            </p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <a href="https://github.com/haylowof-pixel/dodex/releases/latest" class="btn btn-primary btn-lg" id="cta-download">
+              Télécharger DODEX Windows
+            </a>
+            <a href="https://github.com/haylowof-pixel/dodex/releases" target="_blank" rel="noopener" class="btn" style="font-size: 12.5px;">
+              Notes de version & historique
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p style="margin-bottom: 8px;">
+        <strong>DODEX</strong> · Projet communautaire open-source sous licence <a href="https://github.com/haylowof-pixel/dodex/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a> ·
+        <a href="https://github.com/haylowof-pixel/dodex" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://github.com/haylowof-pixel/dodex/releases/latest" target="_blank" rel="noopener">Dernière Release</a>
+      </p>
+      <p>
+        Dofus et ses visuels sont des marques déposées d'Ankama Games. DODEX est un compagnon indépendant non affilié à Ankama.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <img id="lightbox-img" src="" alt="Agrandissement DODEX" />
+  </div>
+
+  <script>
+    const SHOWCASE_ITEMS = [
+      {
+        id: 'atelier',
+        label: 'Atelier & Unity',
+        icon: 'https://api.dofusdb.fr/img/items/82255.png',
+        img: './screenshots/05-atelier-stuffs.png',
+        title: 'Atelier Équipements & Modèle WebGL Dofus 3 Unity',
+        desc: 'Visualise ton personnage Dofus 3 Unity en 360° directement au centre de tes équipements avec calcul des caractéristiques DofusDB en temps réel.',
+        bullets: [
+          'Bascule 1-clic entre Stuff équipé, Apparat Showroom et Modèle nu',
+          'Variante Opti ↔ Low-Cost en direct avec bulles Exo (PA, PM, PO, %Sort, %Dist…)',
+          'Importateur universel DofusBook / DODEX2 + Export Carte PNG HD pour Discord',
+        ],
+      },
+      {
+        id: 'hub',
+        label: 'Accueil & Portails',
+        icon: 'https://api.dofusdb.fr/img/items/15883.png',
+        img: './screenshots/02-hub.png',
+        title: 'Hub Monocompte, Almanax 7 jours & Portails',
+        desc: 'Ton tableau de bord complet dès l’ouverture : collection des 14 Dofus, routines quotidiennes, Zaaps favoris et Portails Dimensionnels.',
+        bullets: [
+          'Almanax sur 7 jours avec ajout direct des offrandes au Panier HDV',
+          '4 Portails Dimensionnels (Enutrosor, Srambad, Xélorium, Écaflipus) mémorisés par serveur',
+          'Auto-Travel 1-clic sur chaque coordonnée en ~0,3 seconde',
+        ],
+      },
+      {
+        id: 'guides',
+        label: 'Guides Dofus',
+        icon: 'https://api.dofusdb.fr/img/items/23004.png',
+        img: './screenshots/03-guides-dofus.png',
+        title: '14 Guides Dofus Optimisés & 1 998 Quêtes Live',
+        desc: 'Des feuilles de route structurées par phase avec prérequis, astuces combat, ressources à prévoir et validation par personnage.',
+        bullets: [
+          'Validation de phase complète en 1 clic et temps restant dynamique',
+          'Tiroir Live DofusDB : objectifs, PNJ, récompenses Kamas/XP et envoi Panier HDV',
+          'Avancement séparé pour chacun de tes personnages',
+        ],
+      },
+      {
+        id: 'showroom',
+        label: 'Showroom 1 899 Skins',
+        icon: 'https://api.dofusdb.fr/img/items/16349.png',
+        img: './screenshots/06-showroom.png',
+        title: 'Showroom Cosmétique Unity (1 899 Cosmétiques)',
+        desc: 'Compose ton skin Dofus 3 hors-ligne avec les 14 catégories officielles et les 5 canaux de couleur en direct sur ton modèle Unity.',
+        bullets: [
+          'Coiffes, Capes, Boucliers, Épaulières, Ailes, Costumes, Armes, Familiers, Montiliers & Montures',
+          'Ornements, Titres, Auras et filtre Caméléon instantané',
+          'Sauvegarde automatique du look sur ton profil actif',
+        ],
+      },
+      {
+        id: 'poutch',
+        label: 'Poutch DPS',
+        icon: 'https://api.dofusdb.fr/img/monsters/278.png',
+        img: './screenshots/07-poutch-dps.png',
+        title: 'Simulateur Poutch DPS avec les vrais sorts Dofus 3',
+        desc: 'Teste tes rotations sur mannequin avec les vrais sorts officiels de ta classe et les caractéristiques calculées de ton build actif.',
+        bullets: [
+          'Sorts officiels des 20 classes chargés depuis DofusDB (PA, PO, %Crit, lignes de dégâts)',
+          'Intégration de ton arme équipée + réglages résistances, distance/mêlée et vulnérabilité',
+          'Dégâts normaux, critiques, moyenne pondérée et DPS par PA en direct',
+        ],
+      },
+      {
+        id: 'fm',
+        label: 'Forgemagie',
+        icon: 'https://api.dofusdb.fr/img/items/78055.png',
+        img: './screenshots/16-forgemagie-puits.png',
+        title: 'Assistant Forgemagie & Calculateur de Puits (Reliquat)',
+        desc: 'Suis ton puits à la rune près pendant tes sessions d’over Vita ou d’Exo PA/PM/PO sans jamais perdre le fil.',
+        bullets: [
+          'Chutes rapides +100 PA, +90 PM, +51 PO, +30 Invo et console 17 runes (SN/EC & Shift+Clic SC)',
+          'Historique annulable à tout moment et inspecteur de poids de ligne DofusDB',
+          'Guides tactiques Exo PA/PM/PO, Over Vita et runes de Transcendance',
+        ],
+      },
+      {
+        id: 'songes',
+        label: 'Songes Infinis',
+        icon: 'https://api.dofusdb.fr/img/items/148013.png',
+        img: './screenshots/15-dreams-songes.png',
+        title: 'Assistant Songes Infinis PvM 200',
+        desc: 'Pilote ta run de Songes Infinis : suivi d’étage, Reflets Oniriques, 16 modificateurs et dangers des boss.',
+        bullets: [
+          'Encyclopédie filtrable des Rêves, Paradoxes et Cauchemars',
+          'Tier-list des boss recommandés et à éviter en monocompte',
+          'Priorités d’achats de bonus à la Fontaine Onirique',
+        ],
+      },
+      {
+        id: 'wanted',
+        label: 'Avis & Brisage',
+        icon: 'https://api.dofusdb.fr/img/items/148008.png',
+        img: './screenshots/13-wanted-cart.png',
+        title: 'Avis de Recherche (Doplons) & Brisage Runes',
+        desc: 'Traque les 32 avis de recherche officiels du jeu et estime la rentabilité de tes sessions de brisage.',
+        bullets: [
+          'Suivi par personnage, Doplons restants et Auto-Travel vers les milices & zones de spawn',
+          'Simulateur Brisage connecté à DofusDB avec coefficient (%) et focus caractéristique',
+          'Panier HDV global toujours accessible en Split-View',
+        ],
+      },
+    ];
+
+    const tabsEl = document.getElementById('showcase-tabs');
+    const imgEl = document.getElementById('showcase-img');
+    const titleEl = document.getElementById('showcase-title');
+    const descEl = document.getElementById('showcase-desc');
+    const bulletsEl = document.getElementById('showcase-bullets');
+
+    function selectShowcase(id) {
+      const item = SHOWCASE_ITEMS.find((x) => x.id === id) || SHOWCASE_ITEMS[0];
+      imgEl.src = item.img;
+      imgEl.alt = item.title;
+      titleEl.textContent = item.title;
+      descEl.textContent = item.desc;
+      bulletsEl.innerHTML = item.bullets.map((b) => `<li>${b}</li>`).join('');
+      document.querySelectorAll('.showcase-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.id === item.id);
+      });
+    }
+
+    SHOWCASE_ITEMS.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'showcase-tab';
+      btn.dataset.id = item.id;
+      btn.innerHTML = `<img src="${item.icon}" alt="" />${item.label}`;
+      btn.addEventListener('click', () => selectShowcase(item.id));
+      tabsEl.appendChild(btn);
+    });
+    selectShowcase('atelier');
+
+    // Lightbox zoom
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    function openLightbox(src) {
+      lightboxImg.src = src;
+      lightbox.classList.add('open');
+    }
+    document.getElementById('showcase-img-wrap').addEventListener('click', () => openLightbox(imgEl.src));
+    document.querySelectorAll('.zoomable').forEach((im) => im.addEventListener('click', () => openLightbox(im.src)));
+    lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lightbox.classList.remove('open');
+    });
+
+    // Live GitHub Releases API sync (always links to exact latest Windows .exe!)
+    fetch('https://api.github.com/repos/haylowof-pixel/dodex/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel) => {
+        if (!rel || !rel.tag_name) return;
+        const ver = rel.tag_name;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const exe = assets.find((a) => /\.exe$/i.test(a.name || ''));
+        const dlUrl = exe ? exe.browser_download_url : rel.html_url;
+        const sizeMb = exe && exe.size ? ` (${Math.round(exe.size / (1024 * 1024))} Mo)` : '';
+
+        document.getElementById('nav-version').textContent = ver;
+        document.getElementById('hero-release-label').textContent = `Dofus 3 Unity · Dernière version ${ver} disponible`;
+        document.getElementById('nav-download').href = dlUrl;
+        document.getElementById('hero-download').href = dlUrl;
+        document.getElementById('hero-download').textContent = `Télécharger DODEX ${ver}${sizeMb}`;
+        document.getElementById('cta-download').href = dlUrl;
+        document.getElementById('cta-download').textContent = `Télécharger DODEX ${ver} (.exe)`;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

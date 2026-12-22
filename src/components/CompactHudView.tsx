@@ -379,7 +379,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
             { id: 'search' as HudSubTab, label: 'Quêtes', img: DOFUS_UI_ICONS.questsScroll },
             { id: 'hunt' as HudSubTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
             { id: 'boss' as HudSubTab, label: 'Boss', img: DOFUS_UI_ICONS.dungeonKey },
-            { id: 'cart' as HudSubTab, label: 'HDV', img: '', badge: cartCount },
+            { id: 'cart' as HudSubTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount },
             { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield },
             { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
           ] as { id: HudSubTab; label: string; img: string; badge?: number }[]

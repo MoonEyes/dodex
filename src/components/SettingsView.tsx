@@ -50,7 +50,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRefreshWindows,
   onTravel,
   onImportProfiles,
-  appVersion = '2.5.1',
+  appVersion = '2.6.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
