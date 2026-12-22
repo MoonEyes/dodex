@@ -1167,6 +1167,7 @@ export function App() {
               onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
               onTravel={handleTravel}
               onEnterHud={() => handleModeChange('hud')}
+              onOpenExternal={handleOpenExternal}
             />
           )}
 
@@ -1287,7 +1288,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.3.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.4.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

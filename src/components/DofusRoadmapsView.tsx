@@ -356,9 +356,28 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                   </h3>
                   <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>{phase.subtitle}</p>
                 </div>
-                <span className="dofus-badge">
-                  Phase {pIdx + 1} • {phase.quests.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length}/{phase.quests.length}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {phase.quests.some((q) => !profile.completedQuestIds.includes(q.dofusdbId)) && (
+                    <button
+                      type="button"
+                      className="dofus-btn"
+                      style={{ padding: '3px 8px', fontSize: 10 }}
+                      onClick={() => {
+                        for (const q of phase.quests) {
+                          if (!profile.completedQuestIds.includes(q.dofusdbId)) {
+                            onToggleQuest(q.dofusdbId);
+                          }
+                        }
+                      }}
+                      title="Marquer toutes les quêtes de cette phase comme déjà terminées"
+                    >
+                      <CheckCircle2 size={11} style={{ color: '#34d399' }} /> Valider phase
+                    </button>
+                  )}
+                  <span className="dofus-badge">
+                    Phase {pIdx + 1} • {phase.quests.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length}/{phase.quests.length}
+                  </span>
+                </div>
               </div>
 
               {phase.optimizationTip && (

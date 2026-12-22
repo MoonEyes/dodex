@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Circle,
   Coins,
+  Dice5,
   Flame,
   Hammer,
   Loader2,
@@ -20,13 +21,14 @@ import {
 } from '../data/wantedAndJobs';
 import { LiveItemDetail, searchEquipmentItems } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
+import { DropXpCalculator } from './DropXpCalculator';
 
 interface WantedJobsViewProps {
   profile: CharacterProfile;
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
-type SubTab = 'wanted' | 'jobs' | 'brisage';
+type SubTab = 'wanted' | 'jobs' | 'brisage' | 'dropxp';
 
 export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTravel }) => {
   const [subTab, setSubTab] = useState<SubTab>('wanted');
@@ -211,6 +213,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               { id: 'wanted' as SubTab, label: `Avis (${capturedIds.length}/${WANTED_MONSTERS.length})`, icon: <Target size={12} /> },
               { id: 'jobs' as SubTab, label: 'Métiers 1→200', icon: <Hammer size={12} /> },
               { id: 'brisage' as SubTab, label: 'Brisage & Runes', icon: <Flame size={12} /> },
+              { id: 'dropxp' as SubTab, label: 'Drop & XP', icon: <Dice5 size={12} /> },
             ] as const
           ).map((t) => {
             const active = subTab === t.id;
@@ -718,6 +721,8 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           </div>
         </div>
       )}
+      {/* ================= TAB 4: DROP & XP SIMULATOR ================= */}
+      {subTab === 'dropxp' && <DropXpCalculator />}
     </div>
   );
 };

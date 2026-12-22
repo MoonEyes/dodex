@@ -1116,9 +1116,16 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
           </div>
         )}
 
-        {/* TAB 5: ZAAPS */}
+        {/* TAB 5: ZAAPS & RACCOURCIS CLÉS */}
         {subTab === 'zaaps' && (
-          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <CoordChip x={-32} y={-55} label="HDV Bonta" onTravel={onTravel} compact />
+              <CoordChip x={-25} y={36} label="HDV Brâk" onTravel={onTravel} compact />
+              <CoordChip x={-4} y={-24} label="Almanax" onTravel={onTravel} compact />
+              <CoordChip x={-25} y={-36} label="Malle" onTravel={onTravel} compact />
+              <CoordChip x={-30} y={-57} label="Atelier FM" onTravel={onTravel} compact />
+            </div>
             <input
               type="text"
               className="dofus-input"

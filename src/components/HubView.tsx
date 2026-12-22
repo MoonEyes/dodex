@@ -23,6 +23,7 @@ import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
+import { PortalsWidget } from './PortalsWidget';
 import { addItemsToShoppingList } from '../services/shoppingList';
 
 interface HubViewProps {
@@ -34,6 +35,7 @@ interface HubViewProps {
   onOpenLiveQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onEnterHud: () => void;
+  onOpenExternal?: (url: string) => void;
 }
 
 export const HubView: React.FC<HubViewProps> = ({
@@ -45,6 +47,7 @@ export const HubView: React.FC<HubViewProps> = ({
   onOpenLiveQuest,
   onTravel,
   onEnterHud,
+  onOpenExternal,
 }) => {
   const cls = getClassById(profile.classId);
   const allActiveQuests = activeRoadmap.phases.flatMap((p) => p.quests);
@@ -776,15 +779,18 @@ export const HubView: React.FC<HubViewProps> = ({
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <CoordChip x={5} y={-18} label="Astrub" onTravel={onTravel} compact />
-          <CoordChip x={-32} y={-56} label="Bonta" onTravel={onTravel} compact />
-          <CoordChip x={-26} y={35} label="Brâkmar" onTravel={onTravel} compact />
-          <CoordChip x={-78} y={-41} label="Frigost" onTravel={onTravel} compact />
-          <CoordChip x={20} y={-29} label="Pandala" onTravel={onTravel} compact />
-          <CoordChip x={-46} y={18} label="Otomaï" onTravel={onTravel} compact />
-          <CoordChip x={-83} y={-15} label="Crocuzko" onTravel={onTravel} compact />
+          <CoordChip x={5} y={-18} label="Astrub" onTravel={onTravel} />
+          <CoordChip x={-32} y={-56} label="Bonta" onTravel={onTravel} />
+          <CoordChip x={-26} y={35} label="Brâkmar" onTravel={onTravel} />
+          <CoordChip x={-78} y={-41} label="Frigost" onTravel={onTravel} />
+          <CoordChip x={20} y={-29} label="Pandala" onTravel={onTravel} />
+          <CoordChip x={-46} y={18} label="Otomaï" onTravel={onTravel} />
+          <CoordChip x={-83} y={-15} label="Crocuzko" onTravel={onTravel} />
         </div>
       </div>
+
+      {/* DIMENSIONAL PORTALS TRACKER */}
+      <PortalsWidget server={profile.server} onTravel={onTravel} onOpenExternal={onOpenExternal} />
 
       {/* DAILY QUESTS & ROUTINE PLANNER */}
       <DailiesTracker profileId={profile.id} onTravel={onTravel} />
