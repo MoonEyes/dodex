@@ -28,7 +28,7 @@ interface HubViewProps {
   profile: CharacterProfile;
   activeRoadmap: DofusRoadmap;
   dofusWindows: DofusWindowInfo[];
-  onNavigate: (tab: 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
+  onNavigate: (tab: 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
   onOpenLiveQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
@@ -229,6 +229,9 @@ export const HubView: React.FC<HubViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
             <button type="button" className="dofus-btn dofus-btn-primary" onClick={onEnterHud}>
               <PanelRight size={13} /> HUD In-Game
+            </button>
+            <button type="button" className="dofus-btn" onClick={() => onNavigate('beginner')}>
+              <img src={DOFUS_UI_ICONS.beginnerManual} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Débutant
             </button>
             <button type="button" className="dofus-btn" onClick={() => onNavigate('hunt')}>
               <img src={DOFUS_UI_ICONS.treasureChest} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Chasse

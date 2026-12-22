@@ -49,9 +49,11 @@ import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizar
 import { UpdateModal } from './components/UpdateModal';
 import { WantedJobsView } from './components/WantedJobsView';
 import { DreamsView } from './components/DreamsView';
+import { BeginnerGuideView } from './components/BeginnerGuideView';
+import { THEME_PRESETS } from './data/themes';
 import { useShoppingList } from './services/shoppingList';
 
-type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
+type TabId = 'hub' | 'beginner' | 'dofus' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
 
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -842,6 +844,7 @@ export function App() {
 
             {[
               { id: 'hub' as TabId, label: 'Accueil', img: '', isEgg: true, kbd: 'Alt+1' },
+              { id: 'beginner' as TabId, label: 'Débutant', img: DOFUS_UI_ICONS.beginnerManual, kbd: '' },
               { id: 'dofus' as TabId, label: 'Guides', img: DOFUS_UI_ICONS.guidesDofus, kbd: 'Alt+2' },
               { id: 'dungeons' as TabId, label: 'Donjons', img: DOFUS_UI_ICONS.dungeonKey, kbd: 'Alt+3' },
               { id: 'quests' as TabId, label: 'Quêtes', img: DOFUS_UI_ICONS.questsScroll, kbd: 'Alt+5' },
@@ -984,37 +987,32 @@ export function App() {
                   </button>
                 </div>
 
-                {/* 5 OLED Swatches */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}>
-                  {[
-                    { id: 'unity-gold' as const, name: 'Nébuleuse Royale', c1: '#A855F7', c2: '#EC4899' },
-                    { id: 'brakmar-crimson' as const, name: 'Braise Impériale', c1: '#E11D48', c2: '#F97316' },
-                    { id: 'amakna-emerald' as const, name: 'Émeraude Krosmoz', c1: '#10B981', c2: '#84CC16' },
-                    { id: 'bonta-azure' as const, name: 'Monochrome Titane', c1: '#71717A', c2: '#E4E6EE' },
-                    { id: 'pandala-jade' as const, name: 'Champagne & Noir', c1: '#D4AF6A', c2: '#8F6B36' },
-                  ].map((th) => {
+                {/* 10 OLED Curated Theme Swatches (5x2 grid) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, justifyItems: 'center' }}>
+                  {THEME_PRESETS.map((th) => {
                     const isCurrent = settings.themePreset === th.id;
                     return (
                       <button
                         key={th.id}
                         type="button"
-                        title={th.name}
+                        title={`${th.name} — ${th.subtitle}`}
                         onClick={() =>
                           updateSettings({
                             themePreset: th.id,
-                            accentColor: th.c1,
-                            secondaryColor: th.c2,
+                            accentColor: th.accent,
+                            secondaryColor: th.secondary,
                           })
                         }
                         style={{
-                          width: 22,
-                          height: 22,
+                          width: 24,
+                          height: 24,
                           borderRadius: 99,
                           border: isCurrent ? '2px solid #ffffff' : '1px solid rgba(255,255,255,0.2)',
-                          background: `linear-gradient(135deg, ${th.c1}, ${th.c2})`,
+                          background: `linear-gradient(135deg, ${th.accent}, ${th.secondary})`,
                           cursor: 'pointer',
-                          transform: isCurrent ? 'scale(1.1)' : 'scale(1)',
-                          transition: 'transform 0.14s ease',
+                          transform: isCurrent ? 'scale(1.12)' : 'scale(1)',
+                          boxShadow: isCurrent ? `0 0 10px ${th.borderGlow}` : 'none',
+                          transition: 'transform 0.14s ease, box-shadow 0.14s ease',
                         }}
                       />
                     );
@@ -1235,6 +1233,19 @@ export function App() {
             />
           )}
 
+          {activeTab === 'beginner' && (
+            <BeginnerGuideView
+              profile={activeProfile}
+              onTravel={handleTravel}
+              onOpenRoadmap={(id) => {
+                setSelectedRoadmapId(id);
+                updateProfile(activeProfile.id, { activeRoadmapId: id });
+                setActiveTab('dofus');
+              }}
+              onOpenStuffs={() => setActiveTab('stuffs')}
+            />
+          )}
+
           {activeTab === 'dreams' && (
             <DreamsView
               profile={activeProfile}
@@ -1280,7 +1291,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.6.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.7.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}
@@ -1328,6 +1339,7 @@ export function App() {
         onOpenOcre={() => setActiveTab('ocre')}
         onOpenWanted={() => setActiveTab('wanted')}
         onOpenDreams={() => setActiveTab('dreams')}
+        onOpenBeginner={() => setActiveTab('beginner')}
         onOpenCart={() => {
           setSplitTool('cart');
           setSplitOpen(true);

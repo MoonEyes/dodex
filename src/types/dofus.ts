@@ -133,11 +133,15 @@ export interface LiveQuestDetail extends LiveQuestSummary {
 
 export type ThemePresetId =
   | 'unity-gold'
-  | 'bonta-azure'
   | 'brakmar-crimson'
+  | 'amakna-emerald'
+  | 'bonta-azure'
   | 'pandala-jade'
   | 'frigost-frost'
-  | 'amakna-emerald';
+  | 'obsidian-rose'
+  | 'amber-vulbis'
+  | 'jade-pandala'
+  | 'ivory-onyx';
 
 export type OverlayMode = 'expanded' | 'hud';
 

@@ -2,6 +2,130 @@ import { DofusRoadmap } from '../types/dofus';
 
 export const PROGRESSION_GUIDES: DofusRoadmap[] = [
   {
+    id: 'guide-debutant-1-80',
+    name: 'Guide Débutant — Premiers Pas (1 → 80)',
+    subtitle: 'Pas à pas complet pour découvrir Dofus 3 Unity en monocompte sans jamais bloquer',
+    category: 'Majeur',
+    level: 1,
+    difficulty: 1,
+    estimatedHours: 'Découverte guidée',
+    iconUrl: 'https://api.dofusdb.fr/img/items/25010.png',
+    bannerAccent: '#22C55E',
+    bonusText: 'Le parcours pensé pour les nouveaux joueurs : Incarnam 100%, Astrub, Chevalier d’Astrub, Dofus Argenté, Gelano Niv. 60, Dofus Cawotte et Dokoko.',
+    prerequisites: [
+      'Aucun prérequis — idéal dès le niveau 1 sur serveur monocompte (Dakal, Kourial, Mikhal…)',
+      'Choisis 1 seul élément principal jusqu’au niveau 150 (réinitialisable gratuitement)',
+      'Clique sur les pastilles [x, y] de DODEX pour te déplacer en 1 clic !',
+    ],
+    globalOptimizationTips: [
+      'ASTUCE #1 : Fais les Challenges à chaque combat pour doubler ton XP et tes drops dès Incarnam.',
+      'ASTUCE #2 : Dès 500 points de succès, équipe le Chevalier d’Astrub (Compagnon gratuit) pour doubler ta puissance en solo.',
+      'ASTUCE #3 : Vends tes ressources de succès en Hôtel de Vente (jamais aux PNJ) pour financer ton Gelano (+1 PA) au niveau 60.',
+    ],
+    verifiedSources: [
+      { name: 'Académie Débutant DODEX — Fiches illustrées', url: 'https://haylowof-pixel.github.io/dodex/' },
+      { name: 'DofusDB — Encyclopédie Officielle', url: 'https://dofusdb.fr/fr/' },
+    ],
+    phases: [
+      {
+        id: 'deb-p1',
+        title: 'Étape 1 — Incarnam (Niv. 1 → 20)',
+        subtitle: 'Apprendre les bases du combat et boucler 100 % des succès d’Incarnam',
+        optimizationTip: 'Vends tes drops d’Incarnam en HDV dès ton arrivée à Astrub : les ressources bas niveau partent vite pour les métiers !',
+        quests: [
+          {
+            id: 'deb-q1',
+            dofusdbId: 1621,
+            name: 'Les bases d’Incarnam & Crypte de Kardorim',
+            level: 10,
+            zone: 'Incarnam',
+            estimatedMinutes: 35,
+            combatDifficulty: 'Facile',
+            summary: 'Fais les quêtes du Temple, débloque le Zaap [-1,-3] et termine la Crypte de Kardorim [4,0] avec tes premiers succès.',
+            steps: [
+              {
+                id: 'deb-q1-1',
+                title: 'Zaap Incarnam & Quêtes de la Route des Âmes',
+                description: 'Suis les PNJ du Temple et valide les combats rapides pour monter niveau 12.',
+                coords: [{ x: -1, y: -3, label: 'Zaap Incarnam' }],
+              },
+              {
+                id: 'deb-q1-2',
+                title: 'Premier Donjon : Crypte de Kardorim',
+                description: 'Entre dans la Crypte en [4,0] (solo ou à 2) et réussis les succès pour tes premiers Kamas.',
+                coords: [{ x: 4, y: 0, label: 'Crypte de Kardorim' }, { x: 4, y: -3, label: 'Portail vers Astrub' }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'deb-p2',
+        title: 'Étape 2 — Astrub, Chevalier & Dofus Argenté (Niv. 20 → 50)',
+        subtitle: 'Ton premier Dofus + le Tour du Monde + ton Compagnon solo gratuit',
+        optimizationTip: 'Pense à sauvegarder le Zaap d’Astrub [5,-18] et à acheter quelques Potions de Rappel en HDV.',
+        quests: [
+          {
+            id: 'deb-q2',
+            dofusdbId: 2005,
+            name: 'Lancer Le Tour du Monde & Conseil d’Astrub',
+            level: 25,
+            zone: 'Cité d’Astrub',
+            estimatedMinutes: 60,
+            combatDifficulty: 'Facile',
+            summary: 'Prends « Le Tour du Monde » en [1,-15] puis enchaîne les quêtes principales d’Astrub pour débloquer ton Dofus Argenté.',
+            steps: [
+              {
+                id: 'deb-q2-1',
+                title: 'Parler à Metag Robill (Tour du Monde)',
+                description: 'Cette quête te récompense pour chaque donjon du jeu : prends-la AVANT de faire les Champs ou le Bouftou !',
+                coords: [{ x: 1, y: -15, label: 'Metag Robill' }, { x: 5, y: -18, label: 'Zaap Astrub' }],
+              },
+              {
+                id: 'deb-q2-2',
+                title: 'Conseil d’Astrub → Dofus Argenté',
+                description: 'Termine les quêtes citoyennes d’Astrub pour récupérer le Dofus Argenté (soin automatique sous 20 % PV).',
+                coords: [{ x: 4, y: -19, label: 'Conseil d’Astrub' }, { x: 6, y: -16, label: 'Brocante Kerubim' }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'deb-p3',
+        title: 'Étape 3 — Cap Niv. 60 : Gelano, Cawotte & Dokoko (Niv. 50 → 80)',
+        subtitle: 'Passage en 8/9 PA, +60 Sagesse et régénération PV gratuite',
+        optimizationTip: 'Ouvre l’onglet Équipements DODEX et sélectionne le palier Niveau 60 (mode Low-Cost si budget serré).',
+        quests: [
+          {
+            id: 'deb-q3',
+            dofusdbId: 834,
+            name: 'Île des Wabbits (Cawotte) & Île de Moon (Dokoko)',
+            level: 60,
+            zone: 'Île Cawotte / Île de Moon',
+            estimatedMinutes: 90,
+            combatDifficulty: 'Donjon',
+            summary: 'Enchaîne le Dofus Cawotte (+60 Sagesse) puis le Dokoko (soin 10 % PV) pour préparer ton entrée vers le Niveau 100.',
+            steps: [
+              {
+                id: 'deb-q3-1',
+                title: 'Île des Wabbits — Dofus Cawotte',
+                description: 'Sauvegarde le Zaap [25,-4] et boucle les 2 donjons Wa Wabbit.',
+                coords: [{ x: 25, y: -4, label: 'Zaap Cawotte' }, { x: 24, y: -7, label: 'Château du Wa' }],
+              },
+              {
+                id: 'deb-q3-2',
+                title: 'Île de Moon — Dokoko',
+                description: 'Rejoins le Zaap [35,12] vers le niveau 75-80 pour débloquer le Dokoko.',
+                coords: [{ x: 35, y: 12, label: 'Zaap Moon' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'guide-route-1-200',
     name: 'Route Ultime 1 → 200',
     subtitle: 'Le Mega-Guide Optimisé (XP + Kamas + Dofus en parallèle)',

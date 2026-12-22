@@ -1,7 +1,10 @@
+import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
+
 export interface ShowcaseExportInput {
   characterName: string;
   className: string;
   classColor: string;
+  classSymbolUrl?: string;
   level: number;
   server: string;
   buildTitle: string;
@@ -17,12 +20,21 @@ export interface ShowcaseExportInput {
     cha: number;
     agi: number;
     doCrit: number;
+    sag?: number;
+    doSort?: number;
+    doDist?: number;
+    doMelee?: number;
+    resNeutre?: number;
+    resTerre?: number;
+    resFeu?: number;
+    resEau?: number;
+    resAir?: number;
   };
-  itemIcons: Array<{ name: string; iconUrl: string; exo?: string }>;
+  itemIcons: Array<{ name: string; iconUrl: string; exo?: string; exoColor?: string }>;
   dofusIcons: Array<{ name: string; iconUrl: string }>;
 }
 
-function loadImgSafe(url: string): Promise<HTMLImageElement | null> {
+function loadImgSafe(url?: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
     const img = new Image();
@@ -43,208 +55,339 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export async function exportCharacterShowcasePng(input: ShowcaseExportInput): Promise<boolean> {
+export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput): Promise<string | null> {
   const W = 1200;
   const H = 675;
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
   const ctx = out.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return null;
 
-  // 1. Deep OLED Obsidian Background + Class-Colored Radial Stage
+  // 1. Deep OLED Obsidian Background + Multi-layered Class & Amethyst Stage
   ctx.fillStyle = '#050508';
   ctx.fillRect(0, 0, W, H);
 
-  const g1 = ctx.createRadialGradient(280, 290, 20, 280, 310, 420);
-  g1.addColorStop(0, `${input.classColor}40`);
-  g1.addColorStop(0.55, `${input.classColor}12`);
+  const g1 = ctx.createRadialGradient(255, 310, 20, 255, 315, 410);
+  g1.addColorStop(0, `${input.classColor}42`);
+  g1.addColorStop(0.5, `${input.classColor}14`);
   g1.addColorStop(1, 'transparent');
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, W, H);
 
-  const g2 = ctx.createRadialGradient(980, 120, 10, 980, 120, 460);
+  const g2 = ctx.createRadialGradient(990, 95, 10, 990, 95, 480);
   g2.addColorStop(0, 'rgba(168, 85, 247, 0.22)');
-  g2.addColorStop(0.6, 'rgba(236, 72, 153, 0.08)');
+  g2.addColorStop(0.55, 'rgba(236, 72, 153, 0.08)');
   g2.addColorStop(1, 'transparent');
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle top specular hairline
-  const topLine = ctx.createLinearGradient(120, 0, W - 120, 0);
+  // Subtle architectural outer frame + top specular hairline
+  roundRect(ctx, 14, 14, W - 28, H - 28, 20);
+  ctx.strokeStyle = 'rgba(255,255,255,0.075)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  const topLine = ctx.createLinearGradient(110, 14, W - 110, 14);
   topLine.addColorStop(0, 'transparent');
   topLine.addColorStop(0.35, input.classColor);
   topLine.addColorStop(0.65, '#a855f7');
   topLine.addColorStop(1, 'transparent');
   ctx.fillStyle = topLine;
-  ctx.fillRect(0, 0, W, 2);
+  ctx.fillRect(110, 14, W - 220, 2);
+
+  // Preload ALL Official Dofus Stat Icons + Class Symbol + Brand Crest + Gear + Dofus in parallel!
+  const statIconKeys = [
+    'pa',
+    'pm',
+    'po',
+    'crit',
+    'vitality',
+    'power',
+    'strength',
+    'intelligence',
+    'chance',
+    'agility',
+    'critDamage',
+    'wisdom',
+    'resNeutral',
+    'resEarth',
+    'resFire',
+    'resWater',
+    'resAir',
+  ] as const;
+
+  const [statImagesArr, dodexLogoImg, classSymbolImg, loadedGear, loadedDofus] = await Promise.all([
+    Promise.all(statIconKeys.map((k) => loadImgSafe(DOFUS_STAT_ICONS[k]))),
+    loadImgSafe(DOFUS_UI_ICONS.dodexLogo),
+    loadImgSafe(input.classSymbolUrl),
+    Promise.all(input.itemIcons.slice(0, 10).map((it) => loadImgSafe(it.iconUrl))),
+    Promise.all(input.dofusIcons.slice(0, 6).map((d) => loadImgSafe(d.iconUrl))),
+  ]);
+
+  const statIcons: Record<string, HTMLImageElement | null> = {};
+  statIconKeys.forEach((k, i) => {
+    statIcons[k] = statImagesArr[i];
+  });
 
   // 2. Capture Live WebGL Dofus 3 Unity Character Canvas
   const liveCanvas = document.querySelector<HTMLCanvasElement>('canvas[data-dodex-unity="1"]');
-  if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
-    // Floor reflection ellipse
-    const floorGrad = ctx.createRadialGradient(265, 540, 12, 265, 540, 165);
-    floorGrad.addColorStop(0, `${input.classColor}55`);
-    floorGrad.addColorStop(0.6, 'rgba(168, 85, 247, 0.16)');
-    floorGrad.addColorStop(1, 'transparent');
-    ctx.save();
-    ctx.scale(1, 0.28);
-    ctx.fillStyle = floorGrad;
-    ctx.beginPath();
-    ctx.arc(265, 540 / 0.28, 165, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  // Floor pedestal ellipse
+  const floorGrad = ctx.createRadialGradient(252, 548, 10, 252, 548, 170);
+  floorGrad.addColorStop(0, `${input.classColor}55`);
+  floorGrad.addColorStop(0.58, 'rgba(168, 85, 247, 0.16)');
+  floorGrad.addColorStop(1, 'transparent');
+  ctx.save();
+  ctx.scale(1, 0.26);
+  ctx.fillStyle = floorGrad;
+  ctx.beginPath();
+  ctx.arc(252, 548 / 0.26, 170, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
+  if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
     const aspect = liveCanvas.width / liveCanvas.height;
-    const drawH = 440;
+    const drawH = 435;
     const drawW = drawH * aspect;
-    ctx.drawImage(liveCanvas, 265 - drawW / 2, 118, drawW, drawH);
+    ctx.drawImage(liveCanvas, 252 - drawW / 2, 118, drawW, drawH);
   }
 
-  // 3. Brand Watermark (Top Left)
+  // 3. Brand Watermark (Top Left with Official DODEX Crest)
+  if (dodexLogoImg) {
+    ctx.drawImage(dodexLogoImg, 38, 34, 30, 30);
+  }
   ctx.fillStyle = '#faf9fd';
-  ctx.font = '800 22px "Space Grotesk", "Inter", sans-serif';
-  ctx.fillText('DODEX', 44, 52);
-  ctx.fillStyle = '#a855f7';
-  ctx.font = '800 11px "Inter", sans-serif';
-  ctx.fillText('UNITY 3.0', 132, 50);
+  ctx.font = '800 20px "Space Grotesk", "Inter", sans-serif';
+  ctx.fillText('DODEX', dodexLogoImg ? 76 : 42, 56);
+  roundRect(ctx, dodexLogoImg ? 156 : 122, 40, 74, 20, 6);
+  ctx.fillStyle = 'rgba(168, 85, 247, 0.18)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(168, 85, 247, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#e9d5ff';
+  ctx.font = '800 10px "Inter", sans-serif';
+  ctx.fillText('UNITY 3.0', dodexLogoImg ? 166 : 132, 54);
 
-  // 4. Right Column: Identity Header
-  const rx = 520;
+  // Subtle vertical separator between stage & build sheet
+  const vSep = ctx.createLinearGradient(0, 60, 0, H - 60);
+  vSep.addColorStop(0, 'transparent');
+  vSep.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+  vSep.addColorStop(1, 'transparent');
+  ctx.fillStyle = vSep;
+  ctx.fillRect(486, 60, 1, H - 120);
+
+  // 4. Right Column: Identity Header with Official Class Symbol
+  const rx = 516;
+  if (classSymbolImg) {
+    roundRect(ctx, rx, 44, 48, 48, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = `${input.classColor}66`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.drawImage(classSymbolImg, rx + 7, 51, 34, 34);
+  }
+
+  const headTextX = classSymbolImg ? rx + 62 : rx;
   ctx.fillStyle = input.classColor;
-  ctx.font = '800 13px "Inter", sans-serif';
-  ctx.fillText(`${input.className.toUpperCase()}  ·  NIV. ${input.level}  ·  ${input.server.toUpperCase()}`, rx, 76);
+  ctx.font = '800 12.5px "Inter", sans-serif';
+  ctx.fillText(`${input.className.toUpperCase()}  ·  NIV. ${input.level}  ·  ${input.server.toUpperCase()}`, headTextX, 62);
 
   ctx.fillStyle = '#faf9fd';
-  ctx.font = '800 42px "Inter", sans-serif';
-  ctx.fillText(input.characterName, rx, 124);
+  ctx.font = '800 34px "Space Grotesk", "Inter", sans-serif';
+  ctx.fillText(input.characterName.slice(0, 24), headTextX, 96);
 
   ctx.fillStyle = '#a2a1b6';
-  ctx.font = '600 16px "Inter", sans-serif';
-  ctx.fillText(input.buildTitle.slice(0, 52), rx, 154);
+  ctx.font = '600 14.5px "Inter", sans-serif';
+  ctx.fillText(input.buildTitle.slice(0, 56), rx, 122);
 
   // Divider
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(rx, 174, 632, 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.075)';
+  ctx.fillRect(rx, 136, 640, 1);
 
-  // 5. 4 Hero Stat Gems (PA / PM / PO / CRIT)
+  // 5. 4 Hero Stat Gems (PA / PM / PO / CRIT) with OFFICIAL DOFUS STAT ICONS!
   const heroStats = [
-    { label: 'PA', val: String(input.stats.pa), color: '#60a5fa' },
-    { label: 'PM', val: String(input.stats.pm), color: '#4ade80' },
-    { label: 'PO', val: `+${input.stats.po}`, color: '#e5b454' },
-    { label: 'CRIT', val: `${input.stats.crit}%`, color: '#c084fc' },
+    { label: 'PA', val: String(input.stats.pa), color: '#60a5fa', icon: statIcons.pa },
+    { label: 'PM', val: String(input.stats.pm), color: '#4ade80', icon: statIcons.pm },
+    { label: 'PO', val: `+${input.stats.po}`, color: '#e5b454', icon: statIcons.po },
+    { label: 'CRIT', val: `${input.stats.crit}%`, color: '#c084fc', icon: statIcons.crit },
   ];
   heroStats.forEach((st, i) => {
-    const bx = rx + i * 160;
-    const by = 196;
-    roundRect(ctx, bx, by, 148, 76, 12);
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    const bx = rx + i * 162;
+    const by = 152;
+    roundRect(ctx, bx, by, 152, 68, 12);
+    const bgG = ctx.createLinearGradient(bx, by, bx, by + 68);
+    bgG.addColorStop(0, `${st.color}18`);
+    bgG.addColorStop(1, 'rgba(255,255,255,0.02)');
+    ctx.fillStyle = bgG;
     ctx.fill();
     ctx.strokeStyle = `${st.color}55`;
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
+    if (st.icon) {
+      ctx.drawImage(st.icon, bx + 13, by + 11, 18, 18);
+    }
     ctx.fillStyle = st.color;
-    ctx.font = '700 12px "Inter", sans-serif';
-    ctx.fillText(st.label, bx + 16, by + 26);
+    ctx.font = '800 11.5px "Inter", sans-serif';
+    ctx.fillText(st.label, bx + (st.icon ? 37 : 14), by + 25);
 
     ctx.fillStyle = '#faf9fd';
-    ctx.font = '800 28px "Inter", sans-serif';
-    ctx.fillText(st.val, bx + 16, by + 60);
+    ctx.font = '800 26px "Space Grotesk", "Inter", sans-serif';
+    ctx.fillText(st.val, bx + 14, by + 56);
   });
 
-  // 6. Core Combat Stats Grid
+  // 6. Core Combat & Elemental Stats Grid (8 stats with OFFICIAL DOFUS ICONS!)
   const subStats = [
-    { label: 'Vitalité', val: input.stats.vit.toLocaleString('fr-FR'), c: '#ec4899' },
-    { label: 'Puissance', val: String(input.stats.puiss), c: '#a855f7' },
-    { label: 'Force', val: String(input.stats.str), c: '#d97706' },
-    { label: 'Intelligence', val: String(input.stats.int), c: '#ef4444' },
-    { label: 'Chance', val: String(input.stats.cha), c: '#38bdf8' },
-    { label: 'Agilité', val: String(input.stats.agi), c: '#22c55e' },
+    { label: 'Vitalité', val: input.stats.vit.toLocaleString('fr-FR'), icon: statIcons.vitality, c: '#f43f5e' },
+    { label: 'Puissance', val: String(input.stats.puiss), icon: statIcons.power, c: '#a855f7' },
+    { label: 'Do Crit', val: `+${input.stats.doCrit}`, icon: statIcons.critDamage, c: '#fb7185' },
+    { label: 'Sagesse', val: String(input.stats.sag ?? 100), icon: statIcons.wisdom, c: '#c084fc' },
+    { label: 'Force', val: String(input.stats.str), icon: statIcons.strength, c: '#d97706' },
+    { label: 'Intel', val: String(input.stats.int), icon: statIcons.intelligence, c: '#ef4444' },
+    { label: 'Chance', val: String(input.stats.cha), icon: statIcons.chance, c: '#38bdf8' },
+    { label: 'Agilité', val: String(input.stats.agi), icon: statIcons.agility, c: '#22c55e' },
   ];
   subStats.forEach((st, i) => {
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const bx = rx + col * 214;
-    const by = 290 + row * 50;
-    roundRect(ctx, bx, by, 202, 40, 9);
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const bx = rx + col * 162;
+    const by = 232 + row * 44;
+    roundRect(ctx, bx, by, 152, 36, 9);
     ctx.fillStyle = 'rgba(255,255,255,0.028)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.065)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (st.icon) {
+      ctx.drawImage(st.icon, bx + 9, by + 9, 18, 18);
+    } else {
+      ctx.fillStyle = st.c;
+      ctx.beginPath();
+      ctx.arc(bx + 16, by + 18, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#a2a1b6';
+    ctx.font = '600 11.5px "Inter", sans-serif';
+    ctx.fillText(st.label, bx + 32, by + 22);
+
+    ctx.fillStyle = '#faf9fd';
+    ctx.font = '800 13.5px "Inter", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(st.val, bx + 143, by + 22);
+    ctx.textAlign = 'left';
+  });
+
+  // 7. 5-Element Resistance Bar with OFFICIAL DOFUS RESISTANCE SHIELDS!
+  const resList = [
+    { label: 'Neutre', val: input.stats.resNeutre ?? 0, icon: statIcons.resNeutral, c: '#a1a1aa' },
+    { label: 'Terre', val: input.stats.resTerre ?? 0, icon: statIcons.resEarth, c: '#d97706' },
+    { label: 'Feu', val: input.stats.resFeu ?? 0, icon: statIcons.resFire, c: '#ef4444' },
+    { label: 'Eau', val: input.stats.resEau ?? 0, icon: statIcons.resWater, c: '#38bdf8' },
+    { label: 'Air', val: input.stats.resAir ?? 0, icon: statIcons.resAir, c: '#22c55e' },
+  ];
+  resList.forEach((r, i) => {
+    const bx = rx + i * 129;
+    const by = 328;
+    roundRect(ctx, bx, by, 121, 34, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.025)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = st.c;
-    ctx.beginPath();
-    ctx.arc(bx + 14, by + 20, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#a2a1b6';
-    ctx.font = '600 13px "Inter", sans-serif';
-    ctx.fillText(st.label, bx + 26, by + 25);
+    if (r.icon) {
+      ctx.drawImage(r.icon, bx + 10, by + 8, 18, 18);
+    }
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '600 10.5px "Inter", sans-serif';
+    ctx.fillText(r.label, bx + 33, by + 21);
 
     ctx.fillStyle = '#faf9fd';
-    ctx.font = '800 15px "Inter", sans-serif';
+    ctx.font = '800 13px "Inter", sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(st.val, bx + 188, by + 25);
+    ctx.fillText(`${r.val}%`, bx + 112, by + 21);
     ctx.textAlign = 'left';
   });
 
-  // 7. Equipped Items & 6 Dofus Icons
-  const [loadedGear, loadedDofus] = await Promise.all([
-    Promise.all(input.itemIcons.slice(0, 10).map((it) => loadImgSafe(it.iconUrl))),
-    Promise.all(input.dofusIcons.slice(0, 6).map((d) => loadImgSafe(d.iconUrl))),
-  ]);
-
-  ctx.fillStyle = '#66657a';
-  ctx.font = '800 11px "Inter", sans-serif';
-  ctx.fillText('ÉQUIPEMENT', rx, 418);
+  // 8. Equipped Items (10 slots) & 6 Dofus Icons
+  ctx.fillStyle = '#717184';
+  ctx.font = '800 10.5px "Inter", sans-serif';
+  ctx.fillText('ÉQUIPEMENTS DU BUILD', rx, 390);
 
   input.itemIcons.slice(0, 10).forEach((it, i) => {
     const bx = rx + i * 64;
-    const by = 430;
+    const by = 402;
     roundRect(ctx, bx, by, 56, 56, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fillStyle = 'rgba(255,255,255,0.036)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = it.exo ? `${it.exoColor || '#a855f7'}77` : 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
     const img = loadedGear[i];
     if (img) ctx.drawImage(img, bx + 7, by + 7, 42, 42);
     if (it.exo) {
-      roundRect(ctx, bx + 24, by - 4, 34, 15, 4);
-      ctx.fillStyle = '#a855f7';
+      roundRect(ctx, bx + 20, by - 5, 38, 15, 4);
+      ctx.fillStyle = it.exoColor || '#a855f7';
       ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = '800 9px "Inter", sans-serif';
-      ctx.fillText(it.exo.slice(0, 5), bx + 27, by + 7);
+      ctx.fillStyle = '#09090d';
+      ctx.font = '800 8.5px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(it.exo.slice(0, 5), bx + 39, by + 6);
+      ctx.textAlign = 'left';
     }
   });
 
-  ctx.fillStyle = '#66657a';
-  ctx.font = '800 11px "Inter", sans-serif';
-  ctx.fillText('DOFUS & TROPHÉES', rx, 518);
+  ctx.fillStyle = '#717184';
+  ctx.font = '800 10.5px "Inter", sans-serif';
+  ctx.fillText('DOFUS & TROPHÉES', rx, 488);
 
   input.dofusIcons.slice(0, 6).forEach((_d, i) => {
     const bx = rx + i * 64;
-    const by = 530;
+    const by = 500;
     roundRect(ctx, bx, by, 56, 56, 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fillStyle = 'rgba(255,255,255,0.036)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(168,85,247,0.28)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(168,85,247,0.34)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
     const img = loadedDofus[i];
     if (img) ctx.drawImage(img, bx + 8, by + 8, 40, 40);
   });
 
-  // Footer Signature
-  ctx.fillStyle = '#52525b';
-  ctx.font = '600 12px "Inter", sans-serif';
-  ctx.fillText('Généré avec DODEX · Compagnon Dofus 3 Unity', rx, 636);
+  // Optional % Do Sorts / Distance / Mêlée mini badges on the right of Dofus row
+  const dmgPills = [
+    { label: '% Do Sorts', val: input.stats.doSort ?? 0, c: '#a855f7' },
+    { label: '% Distance', val: input.stats.doDist ?? 0, c: '#38bdf8' },
+    { label: '% Mêlée', val: input.stats.doMelee ?? 0, c: '#f97316' },
+  ];
+  dmgPills.forEach((p, idx) => {
+    const bx = rx + 396;
+    const by = 500 + idx * 20;
+    ctx.fillStyle = '#717184';
+    ctx.font = '600 10.5px "Inter", sans-serif';
+    ctx.fillText(p.label, bx, by + 12);
+    ctx.fillStyle = p.val > 0 ? p.c : '#a1a1b5';
+    ctx.font = '800 11.5px "Inter", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`+${p.val}%`, rx + 636, by + 12);
+    ctx.textAlign = 'left';
+  });
 
-  // Trigger clean PNG download
-  const dataUrl = out.toDataURL('image/png');
+  // Footer Signature
+  ctx.fillStyle = '#66657a';
+  ctx.font = '600 12px "Inter", sans-serif';
+  ctx.fillText('Généré avec DODEX · Compagnon Dofus 3 Unity · haylowof-pixel.github.io/dodex', rx, 616);
+
+  return out.toDataURL('image/png');
+}
+
+export async function exportCharacterShowcasePng(input: ShowcaseExportInput): Promise<boolean> {
+  const dataUrl = await renderCharacterShowcaseDataUrl(input);
+  if (!dataUrl) return false;
   const a = document.createElement('a');
   const safeName = input.characterName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'DODEX_Perso';
   a.href = dataUrl;

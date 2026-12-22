@@ -30,6 +30,7 @@ interface CommandPaletteProps {
   onOpenOcre?: () => void;
   onOpenWanted?: () => void;
   onOpenDreams?: () => void;
+  onOpenBeginner?: () => void;
   onOpenCart?: () => void;
   onOpenLiveQuest: (questId: number) => void;
 }
@@ -58,6 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenOcre,
   onOpenWanted,
   onOpenDreams,
+  onOpenBeginner,
   onOpenCart,
   onOpenLiveQuest,
 }) => {
@@ -188,6 +190,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     if (
+      onOpenBeginner &&
+      (!q || ['debutant', 'débutant', 'apprendre', 'academie', 'académie', 'tuto', 'commencer', 'incarnam', 'base'].some((kw) => kw.includes(q) || q.includes(kw)))
+    ) {
+      list.push({
+        id: 'tool-beginner',
+        group: 'Outils Rapides',
+        title: 'Académie Débutant — Apprendre & Faire le jeu (1 → 200)',
+        subtitle: '6 fiches illustrées (PA/PM, éléments, classes, stuff, kamas) + parcours complet pas à pas',
+        badge: 'Débutant',
+        iconUrl: DOFUS_UI_ICONS.beginnerManual,
+        onSelect: () => {
+          onOpenBeginner();
+          onClose();
+        },
+      });
+    }
+
+    if (
       onOpenCart &&
       (!q || ['panier', 'hdv', 'course', 'shopping', 'ressource', 'craft'].some((kw) => kw.includes(q) || q.includes(kw)))
     ) {
@@ -197,7 +217,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         title: 'Panier Ressources HDV Global',
         subtitle: 'Toutes tes ressources de crafts, clés & Almanax fusionnées avec Auto-Travel HDV',
         badge: 'HDV',
-        iconUrl: DOFUS_UI_ICONS.equipmentShield,
+        iconUrl: DOFUS_UI_ICONS.hdvBourse,
         onSelect: () => {
           onOpenCart();
           onClose();

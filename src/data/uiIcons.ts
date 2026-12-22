@@ -28,6 +28,8 @@ export const DOFUS_UI_ICONS = {
   dimSrambad: 'https://api.dofusdb.fr/img/items/148022.png', // Orichor Enrichi de Srambad
   dimXelorium: 'https://api.dofusdb.fr/img/items/148023.png', // Orichor Enrichi du Xélorium
   dimEcaflipus: 'https://api.dofusdb.fr/img/items/148020.png', // Orichor Enrichi d'Écaflipus
+  beginnerManual: 'https://api.dofusdb.fr/img/items/25010.png', // Manuel du débutant officiel
+  adventurerHat: 'https://api.dofusdb.fr/img/items/16044.png', // Chapeau de l'Aventurier officiel
 };
 
 // 100% Official In-Game Dofus Stat Icons (verified HTTP 200 on DofusDB)
