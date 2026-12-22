@@ -153,15 +153,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     if (
       onOpenWanted &&
-      (!q || ['avis', 'recherche', 'metier', 'métier', 'brisage', 'rune', 'kamas', 'doplon'].some((kw) => kw.includes(q) || q.includes(kw)))
+      (!q || ['avis', 'recherche', 'brisage', 'rune', 'kamas', 'doplon', 'aviton'].some((kw) => kw.includes(q) || q.includes(kw)))
     ) {
       list.push({
         id: 'tool-wanted-jobs',
         group: 'Outils Rapides',
-        title: 'Avis de Recherche, Métiers 1→200 & Brisage Runes',
-        subtitle: '32 avis officiels, routes de métiers monocompte et calculateur de rentabilité brisage',
-        badge: 'Kamas',
-        iconUrl: DOFUS_UI_ICONS.guidesDofus,
+        title: 'Avis de Recherche & Brisage Runes',
+        subtitle: '32 avis officiels (Doplons & zones de spawn) et calculateur de rentabilité brisage',
+        badge: 'Doplons',
+        iconUrl: DOFUS_UI_ICONS.doplon,
         onSelect: () => {
           onOpenWanted();
           onClose();
@@ -179,7 +179,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         title: 'Assistant Songes Infinis (PvM 200)',
         subtitle: 'Modificateurs Rêves/Paradoxes/Cauchemars, tier-list Boss et priorités de bonus',
         badge: 'Songes',
-        iconUrl: DOFUS_UI_ICONS.oracleMagic,
+        iconUrl: DOFUS_UI_ICONS.songesInfinis,
         onSelect: () => {
           onOpenDreams();
           onClose();
@@ -308,7 +308,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           title: m.name,
           subtitle: `${m.effect} — Contre : ${m.counter}`,
           badge: `${m.tier} · ${m.danger}`,
-          iconUrl: DOFUS_UI_ICONS.oracleMagic,
+          iconUrl: DOFUS_UI_ICONS.songesInfinis,
           onSelect: () => {
             onOpenDreams?.();
             onClose();

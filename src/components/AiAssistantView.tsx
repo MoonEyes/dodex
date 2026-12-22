@@ -19,7 +19,7 @@ interface AiAssistantViewProps {
 const QUICK_PROMPTS = [
   'Comment optimiser le Dofus Vulbis rapidement ?',
   "Quel est l'ordre optimal pour faire tous les Dofus en monocompte ?",
-  'Quels métiers monter 1→200 pour faire des Kamas ?',
+  'Quels avis de recherche rapporteront le plus de Doplons ?',
   'Comment gérer le puits pour un Over Vita ou Exo PA ?',
   'Meilleurs boss Free Loot et bonus en Songes Infinis 200',
 ];

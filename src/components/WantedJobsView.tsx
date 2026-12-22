@@ -3,32 +3,25 @@ import {
   CheckCircle2,
   Circle,
   Coins,
-  Dice5,
   Flame,
-  Hammer,
   Loader2,
   MapPin,
   Search,
   Sparkles,
-  Target,
   TrendingUp,
 } from 'lucide-react';
 import { CharacterProfile } from '../types/dofus';
-import {
-  DOFUS_JOB_GUIDES,
-  RUNE_WEIGHT_MAP,
-  WANTED_MONSTERS,
-} from '../data/wantedAndJobs';
+import { RUNE_WEIGHT_MAP, WANTED_MONSTERS } from '../data/wantedAndJobs';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { LiveItemDetail, searchEquipmentItems } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
-import { DropXpCalculator } from './DropXpCalculator';
 
 interface WantedJobsViewProps {
   profile: CharacterProfile;
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
-type SubTab = 'wanted' | 'jobs' | 'brisage' | 'dropxp';
+type SubTab = 'wanted' | 'brisage';
 
 export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTravel }) => {
   const [subTab, setSubTab] = useState<SubTab>('wanted');
@@ -91,11 +84,6 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
     [capturedIds]
   );
 
-  // --- JOBS STATE ---
-  const [selectedJobId, setSelectedJobId] = useState(DOFUS_JOB_GUIDES[0].id);
-  const selectedJob =
-    DOFUS_JOB_GUIDES.find((j) => j.id === selectedJobId) || DOFUS_JOB_GUIDES[0];
-
   // --- BRISAGE / RUNE ROI CALCULATOR STATE ---
   const [itemSearch, setItemSearch] = useState('Anneau');
   const [itemResults, setItemResults] = useState<LiveItemDetail[]>([]);
@@ -152,7 +140,6 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
     if (focusCharId) {
       const target = lines.find((l) => l.charId === focusCharId);
       if (target) {
-        // Focus converts other lines at 50% sink efficiency into the focused stat
         const effectiveSink = (target.rawSink + (totalRawSink - target.rawSink) * 0.5) * coeffMult;
         estimatedRuneValue = Math.round(effectiveSink * target.pricePerSink);
       }
@@ -174,7 +161,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
-      {/* Editorial Header + Sub-tabs */}
+      {/* Editorial Header + Official Doplon Icon */}
       <div
         className="dodex-page-header"
         style={{
@@ -199,49 +186,57 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               letterSpacing: '-0.025em',
             }}
           >
-            <Target size={19} style={{ color: 'var(--kg-ambient-1)' }} />
-            Avis de Recherche, Métiers & Brisage
+            <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 24, height: 24, objectFit: 'contain' }} />
+            Avis de Recherche & Brisage
           </h2>
           <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-            Boîte à outils Kamas & progression Monocompte : {WANTED_MONSTERS.length} avis officiels, routes métiers 1→200 et simulateur de brisage.
+            Suivi des {WANTED_MONSTERS.length} avis de recherche officiels (Doplons & zones de spawn) et simulateur de brisage DofusDB.
           </p>
         </div>
 
         <div className="titlebar-pill" style={{ padding: 3, gap: 3 }}>
-          {(
-            [
-              { id: 'wanted' as SubTab, label: `Avis (${capturedIds.length}/${WANTED_MONSTERS.length})`, icon: <Target size={12} /> },
-              { id: 'jobs' as SubTab, label: 'Métiers 1→200', icon: <Hammer size={12} /> },
-              { id: 'brisage' as SubTab, label: 'Brisage & Runes', icon: <Flame size={12} /> },
-              { id: 'dropxp' as SubTab, label: 'Drop & XP', icon: <Dice5 size={12} /> },
-            ] as const
-          ).map((t) => {
-            const active = subTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 11px',
-                  borderRadius: 7,
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  background: active ? 'var(--kg-accent)' : 'transparent',
-                  color: active ? '#fff' : 'var(--kg-text-muted)',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => setSubTab('wanted')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 11px',
+              borderRadius: 7,
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 11.5,
+              fontWeight: 700,
+              background: subTab === 'wanted' ? 'var(--kg-accent)' : 'transparent',
+              color: subTab === 'wanted' ? '#fff' : 'var(--kg-text-muted)',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+            Avis ({capturedIds.length}/{WANTED_MONSTERS.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('brisage')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 11px',
+              borderRadius: 7,
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 11.5,
+              fontWeight: 700,
+              background: subTab === 'brisage' ? 'var(--kg-accent)' : 'transparent',
+              color: subTab === 'brisage' ? '#fff' : 'var(--kg-text-muted)',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Flame size={12} />
+            Brisage & Runes
+          </button>
         </div>
       </div>
 
@@ -262,7 +257,8 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
                 Doplons encore à prendre
               </div>
-              <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 2 }}>
+              <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 2, display: 'flex', alignItems: 'center', gap: 7 }}>
+                <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
                 {totalRemainingDoplons.toLocaleString('fr-FR')}
               </div>
             </div>
@@ -382,8 +378,9 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                       <CoordChip x={w.spawnCoord.x} y={w.spawnCoord.y} label="Zone spawn" onTravel={onTravel} compact />
                       <CoordChip x={w.questCoord.x} y={w.questCoord.y} label={w.questCoord.npc} onTravel={onTravel} compact />
                     </div>
-                    <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: '#fbbf24' }}>
-                      {w.doplons} doplons
+                    <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: '#fbbf24', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+                      {w.doplons}
                     </span>
                   </div>
                 </div>
@@ -393,131 +390,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
         </div>
       )}
 
-      {/* ================= TAB 2: METIERS 1 -> 200 ================= */}
-      {subTab === 'jobs' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) minmax(0, 1fr)', gap: 14 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {DOFUS_JOB_GUIDES.map((job) => {
-              const active = job.id === selectedJob.id;
-              return (
-                <button
-                  key={job.id}
-                  type="button"
-                  onClick={() => setSelectedJobId(job.id)}
-                  className="dodex-surface-quiet"
-                  style={{
-                    padding: '10px 12px',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    borderColor: active ? job.accent : undefined,
-                    background: active ? `${job.accent}18` : undefined,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: 12.5, fontWeight: 800, color: active ? '#fff' : '#d7d5e2' }}>
-                      {job.name}
-                    </div>
-                    <div style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
-                      {job.kind} · Rentabilité {job.profitability.toLowerCase()}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 99,
-                      background: job.accent,
-                      flexShrink: 0,
-                    }}
-                  />
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="dodex-surface-quiet" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <h3 className="font-dofus" style={{ fontSize: 18, fontWeight: 800, color: '#fff' }}>
-                    Route {selectedJob.name} — 1 → 200
-                  </h3>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: 99,
-                      background: `${selectedJob.accent}22`,
-                      color: selectedJob.accent,
-                    }}
-                  >
-                    {selectedJob.kind} · {selectedJob.profitability}
-                  </span>
-                </div>
-                <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 3 }}>
-                  {selectedJob.summary}
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              {selectedJob.steps.map((st, idx) => (
-                <div
-                  key={st.range}
-                  style={{
-                    padding: '11px 13px',
-                    borderRadius: 11,
-                    background: 'rgba(255,255,255,0.025)',
-                    border: '1px solid rgba(255,255,255,0.065)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 220 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        className="tabular-nums"
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: 7,
-                          background: `${selectedJob.accent}24`,
-                          color: selectedJob.accent,
-                        }}
-                      >
-                        Niv. {st.range}
-                      </span>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{st.action}</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 4 }}>
-                      <strong style={{ color: '#e2e8f0' }}>Zone :</strong> {st.spot} — {st.tip}
-                    </div>
-                  </div>
-                  {st.coord && (
-                    <CoordChip
-                      x={st.coord.x}
-                      y={st.coord.y}
-                      label={`Spot ${idx + 1}`}
-                      onTravel={onTravel}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= TAB 3: BRISAGE & RUNES ROI ================= */}
+      {/* ================= TAB 2: BRISAGE & RUNES ROI ================= */}
       {subTab === 'brisage' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}>
           {/* Left: Live DofusDB Item Picker */}
@@ -721,8 +594,6 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           </div>
         </div>
       )}
-      {/* ================= TAB 4: DROP & XP SIMULATOR ================= */}
-      {subTab === 'dropxp' && <DropXpCalculator />}
     </div>
   );
 };

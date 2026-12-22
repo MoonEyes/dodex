@@ -6,12 +6,10 @@ import {
   Circle,
   Compass,
   Flame,
-  Moon,
   PanelRight,
   Pin,
   Shield,
   Sparkles,
-  Target,
 } from 'lucide-react';
 import { CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
 import { getClassById } from '../data/classes';
@@ -766,7 +764,7 @@ export const HubView: React.FC<HubViewProps> = ({
               style={{ padding: '3.5px 9px', fontSize: 10.5 }}
               onClick={() => onNavigate('wanted')}
             >
-              <Target size={11} style={{ color: '#fbbf24' }} /> Avis & Métiers
+              <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Avis & Brisage
             </button>
             <button
               type="button"
@@ -774,7 +772,7 @@ export const HubView: React.FC<HubViewProps> = ({
               style={{ padding: '3.5px 9px', fontSize: 10.5 }}
               onClick={() => onNavigate('dreams')}
             >
-              <Moon size={11} style={{ color: '#c084fc' }} /> Songes 200
+              <img src={DOFUS_UI_ICONS.songesInfinis} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Songes 200
             </button>
           </div>
         </div>

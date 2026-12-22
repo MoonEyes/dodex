@@ -2,15 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Coins,
   Flame,
-  Moon,
   Search,
   Shield,
   Sparkles,
   Swords,
 } from 'lucide-react';
 import { CharacterProfile } from '../types/dofus';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import {
   DREAM_BONUS_PRIORITIES,
   DREAM_BOSS_TIERS,
@@ -104,7 +103,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
               letterSpacing: '-0.025em',
             }}
           >
-            <Moon size={19} style={{ color: 'var(--kg-ambient-1)' }} />
+            <img src={DOFUS_UI_ICONS.songesInfinis} alt="" style={{ width: 24, height: 24, objectFit: 'contain' }} />
             Assistant Songes Infinis (PvM 200)
           </h2>
           <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
@@ -141,7 +140,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
             Reflets Oniriques en poche
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <Coins size={15} style={{ color: '#c4b5fd' }} />
+            <img src={DOFUS_UI_ICONS.refletOnirique} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
             <input
               type="number"
               min={0}

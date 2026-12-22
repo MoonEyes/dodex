@@ -8,7 +8,6 @@ import {
   Lock,
   Minus,
   Monitor,
-  Moon,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,7 +18,6 @@ import {
   Settings,
   ShoppingBag,
   Square,
-  Target,
   Unlock,
   Users,
   X,
@@ -412,7 +410,7 @@ export function App() {
       return {
         primary: '#F59E0B',
         secondary: '#10B981',
-        label: 'Avis & Métiers',
+        label: 'Avis & Brisage',
       };
     }
     if (activeTab === 'dreams') {
@@ -886,8 +884,8 @@ export function App() {
               { id: 'stuffs' as TabId, label: 'Équipements', img: DOFUS_UI_ICONS.equipmentShield, kbd: 'Alt+4' },
               { id: 'hunt' as TabId, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest, kbd: 'Alt+6' },
               { id: 'ocre' as TabId, label: 'Ocre / Archis', img: DOFUS_UI_ICONS.dofusOcre, kbd: 'Alt+7' },
-              { id: 'wanted' as TabId, label: 'Avis & Métiers', img: '', icon: 'target' as const, kbd: '' },
-              { id: 'dreams' as TabId, label: 'Songes 200', img: '', icon: 'moon' as const, kbd: '' },
+              { id: 'wanted' as TabId, label: 'Avis & Brisage', img: DOFUS_UI_ICONS.doplon, kbd: '' },
+              { id: 'dreams' as TabId, label: 'Songes 200', img: DOFUS_UI_ICONS.songesInfinis, kbd: '' },
               { id: 'ai' as TabId, label: 'Oracle IA', img: DOFUS_UI_ICONS.oracleMagic, kbd: 'Alt+8' },
             ].map((item) => {
               const active = activeTab === item.id;
@@ -900,13 +898,7 @@ export function App() {
                   onClick={() => setActiveTab(item.id)}
                 >
                   <span className="nav-icon-wrap">
-                    {item.img ? (
-                      <img src={item.img} alt="" style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }} />
-                    ) : item.icon === 'target' ? (
-                      <Target size={15} style={{ color: active ? 'var(--kg-accent)' : '#fbbf24' }} />
-                    ) : (
-                      <Moon size={15} style={{ color: active ? 'var(--kg-accent)' : '#c084fc' }} />
-                    )}
+                    <img src={item.img} alt="" style={{ width: 17, height: 17, objectFit: 'contain', flexShrink: 0 }} />
                   </span>
                   <span className="sidebar-label">{item.label}</span>
                   {item.kbd && <span className="sidebar-label sidebar-kbd">{item.kbd.replace('Alt+', '⌥')}</span>}
@@ -1288,7 +1280,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.5.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.5.1'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

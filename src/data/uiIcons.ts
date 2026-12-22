@@ -17,6 +17,9 @@ export const DOFUS_UI_ICONS = {
   treasureCompass: 'https://api.dofusdb.fr/img/items/126014.png', // Boussole de Mériana
   roseDesSables: 'https://api.dofusdb.fr/img/items/50720.png', // Rose des sables
   dofusOcre: 'https://api.dofusdb.fr/img/items/23012.png', // Dofus Ocre (Éternelle Moisson)
+  doplon: 'https://api.dofusdb.fr/img/items/148008.png', // Doplon / Aviton officiel (Avis de Recherche)
+  songesInfinis: 'https://api.dofusdb.fr/img/items/148013.png', // Pièce Onirique officielle (Songes Infinis)
+  refletOnirique: 'https://api.dofusdb.fr/img/items/164149.png', // Reflet Onirique officiel (Songes Infinis)
 };
 
 // 100% Official In-Game Dofus Stat Icons (verified HTTP 200 on DofusDB)
