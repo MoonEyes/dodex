@@ -1,0 +1,406 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  Bot,
+  Compass,
+  Download,
+  Monitor,
+  Navigation,
+  Palette,
+  RefreshCw,
+  Sliders,
+  Upload,
+} from 'lucide-react';
+import { AppSettings, CharacterProfile, DofusWindowInfo } from '../types/dofus';
+import { THEME_PRESETS } from '../data/themes';
+import { DOFUS_ZAAPS } from '../data/zaaps';
+import { CoordChip } from './CoordChip';
+
+interface SettingsViewProps {
+  settings: AppSettings;
+  profiles: CharacterProfile[];
+  dofusWindows: DofusWindowInfo[];
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onRefreshWindows: () => void;
+  onTravel: (x: number, y: number, label?: string) => void;
+  onImportProfiles: (profiles: CharacterProfile[]) => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  settings,
+  profiles,
+  dofusWindows,
+  onUpdateSettings,
+  onRefreshWindows,
+  onTravel,
+  onImportProfiles,
+}) => {
+  const [zaapSearch, setZaapSearch] = useState('');
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+
+  const filteredZaaps = DOFUS_ZAAPS.filter(
+    (z) =>
+      z.name.toLowerCase().includes(zaapSearch.toLowerCase()) ||
+      z.region.toLowerCase().includes(zaapSearch.toLowerCase())
+  );
+
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify({ version: 1, profiles, settings }, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dodex-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+          onImportProfiles(parsed.profiles);
+          if (parsed.settings) onUpdateSettings(parsed.settings);
+          setImportStatus(`✅ ${parsed.profiles.length} profil(s) importé(s) avec succès !`);
+        } else {
+          setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
+        }
+      } catch {
+        setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+      {/* Open Editorial Settings Header */}
+      <div className="dodex-page-header" style={{ padding: '2px 2px 14px' }}>
+        <h2 className="font-dofus" style={{ fontSize: 21, fontWeight: 800, color: '#faf9fd', display: 'flex', alignItems: 'center', gap: 9, letterSpacing: '-0.025em' }}>
+          <Palette size={19} style={{ color: 'var(--kg-ambient-1)' }} />
+          Paramètres & Direction Artistique
+        </h2>
+        <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
+          Thèmes OLED, transparence de l'overlay, auto-travel Win32 et sauvegarde de tes profils.
+        </p>
+      </div>
+
+      {/* Theme & UI Customization */}
+      <div className="dofus-panel" style={{ padding: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Palette OLED & Couleurs</div>
+        <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
+          Choisis une ambiance prédéfinie ou affine tes couleurs d'accent, le zoom et l'opacité.
+        </p>
+
+        {/* Presets */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8, marginTop: 12 }}>
+          {THEME_PRESETS.map((preset) => {
+            const active = settings.themePreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({
+                    themePreset: preset.id,
+                    accentColor: preset.accent,
+                    secondaryColor: preset.secondary,
+                  })
+                }
+                style={{
+                  padding: '9px 10px',
+                  borderRadius: 9,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  background: preset.bgPanel,
+                  border: active ? `1.5px solid ${preset.accent}` : '1px solid rgba(255,255,255,0.08)',
+                  boxShadow: active ? `0 0 14px ${preset.borderGlow}` : 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 12, height: 12, borderRadius: 999, background: preset.accent }} />
+                  <span style={{ width: 12, height: 12, borderRadius: 999, background: preset.secondary }} />
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{preset.name}</span>
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', marginTop: 3 }}>{preset.subtitle}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Color Pickers + Sliders */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginTop: 14 }}>
+          <div className="dofus-panel" style={{ padding: 11 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>Couleurs personnalisées</div>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, cursor: 'pointer' }}>
+                <input
+                  type="color"
+                  value={settings.accentColor}
+                  onChange={(e) => onUpdateSettings({ accentColor: e.target.value })}
+                  style={{ width: 28, height: 28, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+                Accent
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, cursor: 'pointer' }}>
+                <input
+                  type="color"
+                  value={settings.secondaryColor}
+                  onChange={(e) => onUpdateSettings({ secondaryColor: e.target.value })}
+                  style={{ width: 28, height: 28, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+                Validation
+              </label>
+            </div>
+          </div>
+
+          <div className="dofus-panel" style={{ padding: 11 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 5 }}>
+              <span style={{ fontWeight: 700 }}>
+                <Sliders size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                Taille de l'interface
+              </span>
+              <span style={{ color: 'var(--kg-accent)', fontWeight: 700 }}>{Math.round(settings.uiScale * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.8}
+              max={1.3}
+              step={0.05}
+              value={settings.uiScale}
+              onChange={(e) => onUpdateSettings({ uiScale: Number(e.target.value) })}
+              style={{ width: '100%', accentColor: 'var(--kg-accent)' }}
+            />
+          </div>
+
+          <div className="dofus-panel" style={{ padding: 11 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 5 }}>
+              <span style={{ fontWeight: 700 }}>Opacité Overlay</span>
+              <span style={{ color: 'var(--kg-accent)', fontWeight: 700 }}>{Math.round(settings.windowOpacity * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.45}
+              max={1}
+              step={0.05}
+              value={settings.windowOpacity}
+              onChange={(e) => onUpdateSettings({ windowOpacity: Number(e.target.value) })}
+              style={{ width: '100%', accentColor: 'var(--kg-accent)' }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Auto-Travel Engine Settings */}
+      <div className="dofus-panel" style={{ padding: 15 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <Navigation size={16} /> Moteur Auto-Travel 1-Clic (`/travel x y`)
+          </h3>
+          <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 11 }} onClick={onRefreshWindows}>
+            <RefreshCw size={11} /> Fenêtres Dofus ({dofusWindows.length})
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 11 }}>
+          <label className="dofus-panel" style={{ padding: 10, display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontSize: 12 }}>
+            <input
+              type="checkbox"
+              checked={settings.autoTravelSend}
+              onChange={(e) => onUpdateSettings({ autoTravelSend: e.target.checked })}
+              style={{ accentColor: 'var(--kg-accent)' }}
+            />
+            <div>
+              <div style={{ fontWeight: 700 }}>Envoi automatique vers Dofus</div>
+              <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>Focus fenêtre Dofus + chat + `/travel x y` + Entrée</div>
+            </div>
+          </label>
+
+          <label className="dofus-panel" style={{ padding: 10, display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontSize: 12 }}>
+            <input
+              type="checkbox"
+              checked={settings.autoTravelConfirm}
+              onChange={(e) => onUpdateSettings({ autoTravelConfirm: e.target.checked })}
+              style={{ accentColor: 'var(--kg-accent)' }}
+            />
+            <div>
+              <div style={{ fontWeight: 700 }}>Auto-confirmer la popup d'autopilote</div>
+              <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>Envoie un 2e Entrée pour valider le trajet Unity</div>
+            </div>
+          </label>
+
+          <div className="dofus-panel" style={{ padding: 10 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 4 }}>Touche d'ouverture du chat Dofus</div>
+            <select
+              className="dofus-select"
+              style={{ width: '100%' }}
+              value={settings.chatOpenKey}
+              onChange={(e) => onUpdateSettings({ chatOpenKey: e.target.value as ' ' | 'Enter' })}
+            >
+              <option value=" ">Espace (Défaut Dofus 3 Unity)</option>
+              <option value="Enter">Entrée</option>
+            </select>
+          </div>
+        </div>
+
+        {dofusWindows.length > 0 && (
+          <div style={{ marginTop: 9, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Fenêtres détectées :</span>
+            {dofusWindows.map((w) => (
+              <span key={w.Id} className="dofus-badge dofus-badge-green">
+                <Monitor size={11} /> {w.MainWindowTitle}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div
+          style={{
+            marginTop: 10,
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: 'rgba(245, 158, 11, 0.1)',
+            border: '1px solid rgba(245, 158, 11, 0.32)',
+            fontSize: 11,
+            color: '#fde68a',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span>
+            <strong>Note CGU Ankama :</strong> L'envoi automatique de touches dans la fenêtre de jeu n'est pas officiellement approuvé par Ankama. Si tu préfères zéro risque, décoche « Envoi automatique » pour basculer en copie 1-clic presse-papier.
+          </span>
+        </div>
+      </div>
+
+      {/* AI Engine Settings */}
+      <div className="dofus-panel" style={{ padding: 15 }}>
+        <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Bot size={16} /> Configuration de l'Oracle IA DODEX
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 11 }}>
+          <div>
+            <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
+              Fournisseur IA
+            </label>
+            <select
+              className="dofus-select"
+              style={{ width: '100%' }}
+              value={settings.aiProvider}
+              onChange={(e) => {
+                const prov = e.target.value as AppSettings['aiProvider'];
+                const defaultModel =
+                  prov === 'gemini' ? 'gemini-2.5-flash' : prov === 'openai' ? 'gpt-4o-mini' : 'llama3.1';
+                onUpdateSettings({ aiProvider: prov, aiModel: defaultModel });
+              }}
+            >
+              <option value="local">Moteur Krosmoz Local (Gratuit, sans clé)</option>
+              <option value="gemini">Google Gemini API</option>
+              <option value="openai">OpenAI API</option>
+              <option value="ollama">Ollama Local (Hors-ligne)</option>
+            </select>
+          </div>
+
+          {settings.aiProvider !== 'local' && (
+            <div>
+              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
+                Modèle
+              </label>
+              <input
+                type="text"
+                className="dofus-input"
+                value={settings.aiModel}
+                onChange={(e) => onUpdateSettings({ aiModel: e.target.value })}
+              />
+            </div>
+          )}
+
+          {(settings.aiProvider === 'gemini' || settings.aiProvider === 'openai') && (
+            <div>
+              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
+                Clé API ({settings.aiProvider.toUpperCase()})
+              </label>
+              <input
+                type="password"
+                className="dofus-input"
+                placeholder="Colle ta clé API ici (stockée localement)"
+                value={settings.aiApiKey}
+                onChange={(e) => onUpdateSettings({ aiApiKey: e.target.value })}
+              />
+            </div>
+          )}
+
+          {settings.aiProvider === 'ollama' && (
+            <div>
+              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
+                URL Ollama
+              </label>
+              <input
+                type="text"
+                className="dofus-input"
+                value={settings.ollamaUrl}
+                onChange={(e) => onUpdateSettings({ ollamaUrl: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 1-Click Zaap Directory */}
+      <div className="dofus-panel" style={{ padding: 15 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <Compass size={16} /> Annuaire Rapide des Zaaps (Auto-Travel 1-Clic)
+          </h3>
+          <input
+            type="text"
+            className="dofus-input"
+            style={{ width: 220 }}
+            placeholder="Filtrer un Zaap (ex: Frigost, Crocuzko...)"
+            value={zaapSearch}
+            onChange={(e) => setZaapSearch(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11, maxHeight: 190, overflowY: 'auto' }}>
+          {filteredZaaps.map((z) => (
+            <CoordChip key={`${z.x},${z.y}`} x={z.x} y={z.y} label={z.name} onTravel={onTravel} />
+          ))}
+        </div>
+      </div>
+
+      {/* Backup / Restore JSON */}
+      <div className="dofus-panel" style={{ padding: 15, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import des Profils (JSON)</div>
+          <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
+            Exporte ou transfère toute l'avancée de tes personnages sur un autre PC.
+          </div>
+          {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="dofus-btn" onClick={exportBackup}>
+            <Download size={13} /> Exporter JSON
+          </button>
+          <label className="dofus-btn dofus-btn-primary" style={{ cursor: 'pointer' }}>
+            <Upload size={13} /> Importer JSON
+            <input type="file" accept=".json" style={{ display: 'none' }} onChange={handleImportFile} />
+          </label>
+        </div>
+      </div>
+
+      {/* Shortcuts & Attribution */}
+      <div style={{ fontSize: 11, color: 'var(--kg-text-dim)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <span>Raccourcis globaux : Alt+G (Afficher/Masquer) • Alt+H (Mode HUD Compact) • Alt+L (Verrouiller clics)</span>
+        <span>Données & icônes issues de DofusDB (LPNC-IA 1.0) — Dofus est une marque d'Ankama Games.</span>
+      </div>
+    </div>
+  );
+};

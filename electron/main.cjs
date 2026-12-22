@@ -1,0 +1,634 @@
+const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const { spawn } = require('child_process');
+const readline = require('readline');
+
+let unityAssetServer = null;
+let unityAssetsBaseUrl = '';
+
+function startUnityAssetServer() {
+  return new Promise((resolve) => {
+    const asarCandidate = path.join(__dirname, '..', 'dist', 'd3-assets');
+    const unpackedCandidate = asarCandidate.replace('app.asar', 'app.asar.unpacked');
+    const rootDir = fs.existsSync(unpackedCandidate) ? unpackedCandidate : asarCandidate;
+    const mimeTypes = {
+      '.json': 'application/json; charset=utf-8',
+      '.webp': 'image/webp',
+      '.png': 'image/png',
+      '.dat': 'application/octet-stream',
+    };
+    unityAssetServer = http.createServer((req, res) => {
+      try {
+        const cleanUrl = decodeURIComponent((req.url || '/').split('?')[0]);
+        const safeRel = path.normalize(cleanUrl).replace(/^(\.\.[\/\\])+/, '').replace(/^[\/\\]+/, '');
+        const fullPath = path.join(rootDir, safeRel);
+        if (!fullPath.startsWith(rootDir) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+          res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(fullPath).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=3600',
+        });
+        fs.createReadStream(fullPath).pipe(res);
+      } catch {
+        res.writeHead(500, { 'Access-Control-Allow-Origin': '*' });
+        res.end('Error');
+      }
+    });
+    unityAssetServer.listen(0, '127.0.0.1', () => {
+      const addr = unityAssetServer.address();
+      if (addr && typeof addr === 'object') {
+        unityAssetsBaseUrl = `http://127.0.0.1:${addr.port}/`;
+      }
+      resolve(unityAssetsBaseUrl);
+    });
+  });
+}
+
+let mainWindow = null;
+let isClickThrough = false;
+let currentMode = 'expanded';
+let isSwitchingMode = false;
+let savedBounds = {
+  expanded: { width: 1180, height: 780 },
+  hud: { width: 352, height: 540 },
+};
+
+// Persistent pre-compiled Win32 PowerShell helper (zero compilation delay per click!)
+let helperProc = null;
+let helperReady = false;
+let helperQueue = [];
+let activeRequest = null;
+
+const HELPER_SCRIPT = `
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class UnityInputBridge {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct INPUT {
+    public uint type;
+    public InputUnion U;
+  }
+
+  [StructLayout(LayoutKind.Explicit)]
+  public struct InputUnion {
+    [FieldOffset(0)] public MOUSEINPUT mi;
+    [FieldOffset(0)] public KEYBDINPUT ki;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct MOUSEINPUT {
+    public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct KEYBDINPUT {
+    public ushort wVk;
+    public ushort wScan;
+    public uint dwFlags;
+    public uint time;
+    public IntPtr dwExtraInfo;
+  }
+
+  private const uint INPUT_KEYBOARD = 1;
+  private const uint KEYEVENTF_KEYUP = 0x0002;
+
+  [DllImport("user32.dll", SetLastError = true)]
+  private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+  [DllImport("user32.dll")]
+  private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+  [DllImport("user32.dll")]
+  public static extern IntPtr GetForegroundWindow();
+
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern bool BringWindowToTop(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  [DllImport("kernel32.dll")]
+  public static extern uint GetCurrentThreadId();
+
+  [DllImport("user32.dll")]
+  public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+  public static bool ForceFocus(IntPtr targetHwnd) {
+    if (IsIconic(targetHwnd)) {
+      ShowWindowAsync(targetHwnd, 9);
+      Thread.Sleep(90);
+    }
+
+    IntPtr fgHwnd = GetForegroundWindow();
+    uint dummy;
+    uint fgThread = fgHwnd != IntPtr.Zero ? GetWindowThreadProcessId(fgHwnd, out dummy) : 0;
+    uint targetThread = GetWindowThreadProcessId(targetHwnd, out dummy);
+    uint curThread = GetCurrentThreadId();
+
+    bool attachedFg = false;
+    bool attachedTarget = false;
+    try {
+      if (fgThread != 0 && fgThread != curThread) attachedFg = AttachThreadInput(curThread, fgThread, true);
+      if (targetThread != 0 && targetThread != curThread) attachedTarget = AttachThreadInput(curThread, targetThread, true);
+
+      SendKeyRaw(0x12, false);
+      Thread.Sleep(10);
+      SendKeyRaw(0x12, true);
+
+      BringWindowToTop(targetHwnd);
+      SetForegroundWindow(targetHwnd);
+      Thread.Sleep(55);
+    } finally {
+      if (attachedTarget) AttachThreadInput(curThread, targetThread, false);
+      if (attachedFg) AttachThreadInput(curThread, fgThread, false);
+    }
+
+    return GetForegroundWindow() == targetHwnd;
+  }
+
+  public static void SendKeyRaw(ushort vk, bool keyUp) {
+    ushort scan = (ushort)MapVirtualKey(vk, 0);
+    INPUT[] inp = new INPUT[1];
+    inp[0].type = INPUT_KEYBOARD;
+    inp[0].U.ki.wVk = vk;
+    inp[0].U.ki.wScan = scan;
+    inp[0].U.ki.dwFlags = keyUp ? KEYEVENTF_KEYUP : 0;
+    inp[0].U.ki.time = 0;
+    inp[0].U.ki.dwExtraInfo = IntPtr.Zero;
+    SendInput(1, inp, Marshal.SizeOf(typeof(INPUT)));
+  }
+
+  public static void TapKey(ushort vk, int holdMs, int afterMs) {
+    SendKeyRaw(vk, false);
+    Thread.Sleep(holdMs);
+    SendKeyRaw(vk, true);
+    Thread.Sleep(afterMs);
+  }
+
+  public static void SendCtrlCombo(ushort vk, int holdMs, int afterMs) {
+    SendKeyRaw(0x11, false);
+    Thread.Sleep(20);
+    SendKeyRaw(vk, false);
+    Thread.Sleep(holdMs);
+    SendKeyRaw(vk, true);
+    Thread.Sleep(18);
+    SendKeyRaw(0x11, true);
+    Thread.Sleep(afterMs);
+  }
+}
+"@
+
+[Console]::Out.WriteLine("READY")
+[Console]::Out.Flush()
+
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line) { break }
+  if ($line -eq "QUIT") { break }
+
+  try {
+    $req = $line | ConvertFrom-Json
+    if ($req.cmd -eq "LIST") {
+      $procs = @(Get-Process | Where-Object {
+        $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
+      } | Select-Object Id, ProcessName, MainWindowTitle)
+      $out = @{ id = $req.id; ok = $true; windows = $procs } | ConvertTo-Json -Compress -Depth 4
+      [Console]::Out.WriteLine($out)
+      [Console]::Out.Flush()
+    }
+    elseif ($req.cmd -eq "TRAVEL") {
+      $preferred = [string]$req.preferredTitle
+      $candidates = @(Get-Process | Where-Object {
+        $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
+      })
+
+      $target = $null
+      if ($preferred -ne '') {
+        $target = $candidates | Where-Object { $_.MainWindowTitle -like "*$preferred*" } | Select-Object -First 1
+      }
+      if (-not $target) {
+        $target = $candidates | Select-Object -First 1
+      }
+
+      if (-not $target) {
+        $out = @{ id = $req.id; status = "dofus_not_found"; targetWindow = $null } | ConvertTo-Json -Compress
+        [Console]::Out.WriteLine($out)
+        [Console]::Out.Flush()
+        continue
+      }
+
+      $hwnd = $target.MainWindowHandle
+      $focused = [UnityInputBridge]::ForceFocus($hwnd)
+      if (-not $focused) {
+        Start-Sleep -Milliseconds 40
+        $focused = [UnityInputBridge]::ForceFocus($hwnd)
+      }
+
+      if (-not $focused) {
+        $out = @{ id = $req.id; status = "focus_failed"; targetWindow = $target.MainWindowTitle } | ConvertTo-Json -Compress
+        [Console]::Out.WriteLine($out)
+        [Console]::Out.Flush()
+        continue
+      }
+
+      $chatVk = if ($req.chatKey -eq "Enter") { [uint16]0x0D } else { [uint16]0x20 }
+      Start-Sleep -Milliseconds 45
+
+      # Instant Unity-safe hardware key sequence (~260ms total!)
+      [UnityInputBridge]::TapKey($chatVk, 28, 55)
+      [UnityInputBridge]::SendCtrlCombo(0x41, 24, 25)
+      [UnityInputBridge]::SendCtrlCombo(0x56, 28, 45)
+      [UnityInputBridge]::TapKey(0x0D, 28, 60)
+
+      if ($req.autoConfirm) {
+        Start-Sleep -Milliseconds 150
+        [UnityInputBridge]::TapKey(0x0D, 28, 20)
+      }
+
+      $out = @{ id = $req.id; status = "sent"; targetWindow = $target.MainWindowTitle } | ConvertTo-Json -Compress
+      [Console]::Out.WriteLine($out)
+      [Console]::Out.Flush()
+    }
+  } catch {
+    $out = @{ id = 0; status = "error"; error = $_.Exception.Message } | ConvertTo-Json -Compress
+    [Console]::Out.WriteLine($out)
+    [Console]::Out.Flush()
+  }
+}
+`;
+
+function startInputHelper() {
+  if (helperProc) return;
+  helperReady = false;
+
+  const encoded = Buffer.from(HELPER_SCRIPT, 'utf16le').toString('base64');
+  helperProc = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+
+  const rl = readline.createInterface({ input: helperProc.stdout });
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    if (trimmed === 'READY') {
+      helperReady = true;
+      pumpHelperQueue();
+      return;
+    }
+    if (activeRequest) {
+      const req = activeRequest;
+      activeRequest = null;
+      clearTimeout(req.timer);
+      try {
+        req.resolve(JSON.parse(trimmed));
+      } catch {
+        req.resolve({ status: 'error', error: 'Réponse helper invalide' });
+      }
+      pumpHelperQueue();
+    }
+  });
+
+  helperProc.on('exit', () => {
+    helperProc = null;
+    helperReady = false;
+    if (activeRequest) {
+      clearTimeout(activeRequest.timer);
+      activeRequest.resolve({ status: 'error', error: 'Helper redémarré' });
+      activeRequest = null;
+    }
+  });
+}
+
+let reqSeq = 1;
+function sendToHelper(payload, timeoutMs = 4500) {
+  if (!helperProc) startInputHelper();
+  return new Promise((resolve) => {
+    const id = reqSeq++;
+    helperQueue.push({ id, payload: { ...payload, id }, resolve, timeoutMs });
+    pumpHelperQueue();
+  });
+}
+
+function pumpHelperQueue() {
+  if (!helperReady || !helperProc || activeRequest || helperQueue.length === 0) return;
+  const next = helperQueue.shift();
+  const timer = setTimeout(() => {
+    if (activeRequest === next) {
+      activeRequest = null;
+      next.resolve({ status: 'error', error: 'Délai dépassé' });
+      pumpHelperQueue();
+    }
+  }, next.timeoutMs);
+  next.timer = timer;
+  activeRequest = next;
+  helperProc.stdin.write(JSON.stringify(next.payload) + '\n');
+}
+
+async function listDofusWindows() {
+  const res = await sendToHelper({ cmd: 'LIST' }, 4000);
+  if (res && Array.isArray(res.windows)) return res.windows;
+  return [];
+}
+
+async function sendTravelToDofus({ x, y, preferredTitle, autoConfirm = true, chatKey = ' ' }) {
+  const command = `/travel ${x} ${y}`;
+  clipboard.writeText(command);
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.blur();
+  }
+
+  const res = await sendToHelper(
+    {
+      cmd: 'TRAVEL',
+      preferredTitle: preferredTitle || '',
+      autoConfirm: Boolean(autoConfirm),
+      chatKey: chatKey || ' ',
+    },
+    5000
+  );
+
+  if (res?.status === 'sent') {
+    return { status: 'sent', command, targetWindow: res.targetWindow || 'Dofus' };
+  }
+  if (res?.status === 'dofus_not_found') {
+    return { status: 'dofus_not_found', command, targetWindow: null };
+  }
+  if (res?.status === 'focus_failed') {
+    return {
+      status: 'clipboard_only',
+      command,
+      targetWindow: res.targetWindow || null,
+      error: 'Impossible de focus la fenêtre Dofus — /travel copié !',
+    };
+  }
+  return {
+    status: 'clipboard_only',
+    command,
+    targetWindow: null,
+    error: res?.error || 'Fallback presse-papier',
+  };
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    title: 'DODEX',
+    icon: path.join(__dirname, '..', 'assets', 'dodex-icon.png'),
+    width: savedBounds.expanded.width,
+    height: savedBounds.expanded.height,
+    minWidth: 280,
+    minHeight: 46,
+    frame: false,
+    transparent: false,
+    roundedCorners: true,
+    alwaysOnTop: true,
+    hasShadow: true,
+    resizable: true,
+    skipTaskbar: false,
+    backgroundColor: '#050507',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  mainWindow.setAlwaysOnTop(true, 'screen-saver');
+  mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    mainWindow.loadURL(devUrl);
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+
+  mainWindow.on('resize', () => {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMaximized() || isSwitchingMode) return;
+    const [w, h] = mainWindow.getSize();
+    if (currentMode === 'hud') {
+      if (w >= 300 && w <= 560 && h >= 360) {
+        savedBounds.hud = { width: w, height: h };
+      }
+    } else {
+      if (w >= 720 && h >= 500) {
+        savedBounds.expanded = { width: w, height: h };
+      }
+    }
+  });
+
+  mainWindow.on('maximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximize-changed', true);
+    }
+  });
+
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximize-changed', false);
+    }
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+function registerShortcuts() {
+  globalShortcut.register('Alt+G', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      mainWindow.show();
+      mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    }
+  });
+
+  globalShortcut.register('Alt+H', () => {
+    if (!mainWindow) return;
+    const next = currentMode === 'hud' ? 'expanded' : 'hud';
+    applyWindowMode(next);
+    mainWindow.webContents.send('overlay:mode-changed', next);
+  });
+
+  globalShortcut.register('Alt+L', () => {
+    if (!mainWindow) return;
+    isClickThrough = !isClickThrough;
+    mainWindow.setIgnoreMouseEvents(isClickThrough, { forward: true });
+    mainWindow.webContents.send('overlay:lock-changed', isClickThrough);
+  });
+}
+
+function applyWindowMode(mode) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const safeMode = mode === 'hud' ? 'hud' : 'expanded';
+  isSwitchingMode = true;
+  currentMode = safeMode;
+
+  const applyBoundsNow = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const currBounds = mainWindow.getBounds();
+    const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
+    const wa = display.workArea;
+
+    if (safeMode === 'hud') {
+      const targetW = Math.max(320, Math.min(520, savedBounds.hud.width || 352));
+      const targetH = Math.max(420, Math.min(wa.height - 40, savedBounds.hud.height || 540));
+      mainWindow.setMaximumSize(10000, 10000);
+      mainWindow.setMinimumSize(320, 380);
+      const nextX = Math.max(wa.x + 12, Math.min(currBounds.x, wa.x + wa.width - targetW - 12));
+      const nextY = Math.max(wa.y + 12, Math.min(currBounds.y, wa.y + wa.height - targetH - 12));
+      mainWindow.setBounds({ x: nextX, y: nextY, width: targetW, height: targetH }, false);
+    } else {
+      const targetW = Math.max(820, Math.min(wa.width - 40, savedBounds.expanded.width || 1180));
+      const targetH = Math.max(580, Math.min(wa.height - 40, savedBounds.expanded.height || 780));
+      mainWindow.setMaximumSize(10000, 10000);
+      mainWindow.setMinimumSize(680, 500);
+      const nextX = Math.max(wa.x + 12, Math.min(currBounds.x, wa.x + wa.width - targetW - 12));
+      const nextY = Math.max(wa.y + 12, Math.min(currBounds.y, wa.y + wa.height - targetH - 12));
+      mainWindow.setBounds({ x: nextX, y: nextY, width: targetW, height: targetH }, false);
+    }
+  };
+
+  const wasMax = mainWindow.isMaximized() && safeMode !== 'expanded';
+  if (wasMax) {
+    mainWindow.unmaximize();
+    setTimeout(() => {
+      applyBoundsNow();
+      setTimeout(() => {
+        isSwitchingMode = false;
+      }, 150);
+    }, 60);
+  } else {
+    applyBoundsNow();
+    setTimeout(() => {
+      isSwitchingMode = false;
+    }, 180);
+  }
+}
+
+app.whenReady().then(async () => {
+  await startUnityAssetServer();
+  startInputHelper();
+
+  ipcMain.on('unity:get-assets-url', (event) => {
+    event.returnValue = unityAssetsBaseUrl;
+  });
+
+  createWindow();
+  registerShortcuts();
+
+  ipcMain.handle('window:minimize', () => mainWindow?.minimize());
+  ipcMain.handle('window:toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+      return false;
+    } else {
+      mainWindow.maximize();
+      return true;
+    }
+  });
+  ipcMain.handle('window:is-maximized', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()));
+  ipcMain.handle('window:close', () => mainWindow?.close());
+  ipcMain.handle('window:hide', () => mainWindow?.hide());
+
+  ipcMain.handle('window:set-always-on-top', (_e, flag) => {
+    if (!mainWindow) return false;
+    mainWindow.setAlwaysOnTop(Boolean(flag), 'screen-saver');
+    return Boolean(flag);
+  });
+
+  ipcMain.handle('window:set-opacity', (_e, value) => {
+    if (!mainWindow) return 1;
+    const clamped = Math.max(0.35, Math.min(1, Number(value) || 1));
+    mainWindow.setOpacity(clamped);
+    return clamped;
+  });
+
+  ipcMain.handle('window:set-zoom', (_e, value) => {
+    if (!mainWindow) return 1;
+    const clamped = Math.max(0.75, Math.min(1.35, Number(value) || 1));
+    mainWindow.webContents.setZoomFactor(clamped);
+    return clamped;
+  });
+
+  ipcMain.handle('window:set-mode', (_e, mode) => {
+    if (['expanded', 'hud'].includes(mode)) {
+      applyWindowMode(mode);
+    }
+    return currentMode;
+  });
+
+  ipcMain.handle('window:set-click-through', (_e, flag) => {
+    isClickThrough = Boolean(flag);
+    mainWindow?.setIgnoreMouseEvents(isClickThrough, { forward: true });
+    return isClickThrough;
+  });
+
+  ipcMain.handle('window:list-dofus', async () => {
+    return await listDofusWindows();
+  });
+
+  ipcMain.handle('travel:execute', async (_e, payload) => {
+    const { x, y, autoSend = true, preferredTitle = '', autoConfirm = true, chatKey = ' ' } = payload || {};
+    const command = `/travel ${x} ${y}`;
+    if (!autoSend) {
+      clipboard.writeText(command);
+      return { status: 'clipboard_only', command, targetWindow: null };
+    }
+    return await sendTravelToDofus({ x, y, preferredTitle, autoConfirm, chatKey });
+  });
+
+  ipcMain.handle('clipboard:copy', (_e, text) => {
+    clipboard.writeText(String(text || ''));
+    return true;
+  });
+
+  ipcMain.handle('shell:open-external', (_e, url) => {
+    if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+      shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  if (helperProc) {
+    try {
+      helperProc.stdin.write('QUIT\n');
+      helperProc.kill();
+    } catch {}
+    helperProc = null;
+  }
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

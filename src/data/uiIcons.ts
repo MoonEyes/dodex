@@ -1,0 +1,50 @@
+// Official Dofus 3 assets from DofusDB + official in-game characteristic icons
+const STAT_BASE = 'https://dofusdb.fr/icons/characteristics';
+
+export const DOFUS_UI_ICONS = {
+  dodexLogo: './dodex-icon.png',
+  guidesDofus: 'https://api.dofusdb.fr/img/items/23004.png', // Dofus Vulbis
+  questsScroll: 'https://api.dofusdb.fr/img/items/13025.png', // Parchemin Doré (Quêtes)
+  dungeonKey: 'https://api.dofusdb.fr/img/items/84751.png', // Clef Donjon officielle
+  bossCrown: 'https://api.dofusdb.fr/img/monsters/479.png', // Crocabulia / Boss
+  equipmentShield: 'https://api.dofusdb.fr/img/items/82255.png', // Forteresse de Guerre
+  equipmentHat: 'https://api.dofusdb.fr/img/items/16349.png', // Coiffe de Padgref
+  oracleMagic: 'https://api.dofusdb.fr/img/items/23020.png', // Dofus des Veilleurs (Oracle IA)
+  zaapPortal: 'https://api.dofusdb.fr/img/items/23023.png', // Dofus Abyssal / Portail
+  trophyGold: 'https://api.dofusdb.fr/img/items/151254.png', // Remueur (Trophée)
+  kamasBag: 'https://api.dofusdb.fr/img/items/1235.png', // Amulette Strigide
+  treasureChest: 'https://api.dofusdb.fr/img/items/24056.png', // Coffre au trésor
+  treasureCompass: 'https://api.dofusdb.fr/img/items/126014.png', // Boussole de Mériana
+  roseDesSables: 'https://api.dofusdb.fr/img/items/50720.png', // Rose des sables
+  dofusOcre: 'https://api.dofusdb.fr/img/items/23012.png', // Dofus Ocre (Éternelle Moisson)
+};
+
+// 100% Official In-Game Dofus Stat Icons (verified HTTP 200 on DofusDB)
+export const DOFUS_STAT_ICONS = {
+  pa: `${STAT_BASE}/tx_actionPoints.png`,
+  pm: `${STAT_BASE}/tx_movementPoints.png`,
+  po: `${STAT_BASE}/tx_range.png`,
+  crit: `${STAT_BASE}/tx_crit.png`,
+  vitality: `${STAT_BASE}/tx_vitality.png`,
+  power: `${STAT_BASE}/tx_damagesPercent.png`,
+  strength: `${STAT_BASE}/tx_strength.png`,
+  intelligence: `${STAT_BASE}/tx_intelligence.png`,
+  chance: `${STAT_BASE}/tx_chance.png`,
+  agility: `${STAT_BASE}/tx_agility.png`,
+  neutral: `${STAT_BASE}/tx_neutral.png`,
+  wisdom: `${STAT_BASE}/tx_wisdom.png`,
+  prospecting: `${STAT_BASE}/tx_prospecting.png`,
+  heal: `${STAT_BASE}/tx_heal.png`,
+  damage: `${STAT_BASE}/tx_damage.png`,
+  critDamage: `${STAT_BASE}/tx_criticalDamage.png`,
+  tackle: `${STAT_BASE}/tx_tackle.png`,
+  escape: `${STAT_BASE}/tx_escape.png`,
+  initiative: `${STAT_BASE}/tx_initiative.png`,
+  dodgeAP: `${STAT_BASE}/tx_dodgeAP.png`,
+  dodgeMP: `${STAT_BASE}/tx_dodgeMP.png`,
+  resNeutral: `${STAT_BASE}/tx_res_neutral.png`,
+  resEarth: `${STAT_BASE}/tx_res_earth.png`,
+  resFire: `${STAT_BASE}/tx_res_fire.png`,
+  resWater: `${STAT_BASE}/tx_res_water.png`,
+  resAir: `${STAT_BASE}/tx_res_air.png`,
+};

@@ -1,0 +1,18 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+release/
+
+# Local extracted Dofus 3 Unity asset bundles (~1.9 GB - bundled inside the Windows Release installer)
+public/d3-assets/
+
+# Logs, caches & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Legacy launcher script
+Lancer-KrosmoGuide.bat
+scripts/capture-showcase.cjs
