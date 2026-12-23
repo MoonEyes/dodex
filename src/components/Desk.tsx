@@ -17,7 +17,7 @@ export const pages=[...Object.entries(names).map(([id,title])=>page(id,title,'Ru
  ...guides.map(g=>page('dofus/'+g.id,g.label,names.dofus)),...workshop.map(g=>page('stuffs/'+g.id,g.label,names.stuffs))];
 function read<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(key) || 'null')??fallback}catch{return fallback}}
 function write(key:string,data:unknown){try{localStorage.setItem(key,JSON.stringify(data))}catch{/* Session only when storage is full. */}}
-type Pane={entry:Entry;mini:boolean};
+type Pane={entry:Entry;mini:boolean;detached?:boolean};
 export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string){
  const key='dodex.desk.1.'+profile;
  const [book,setBook]=useState(()=>read(key,{favorites:[] as Entry[],history:[] as Entry[]}));
@@ -32,7 +32,7 @@ export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string
  }
  useLayoutEffect(()=>{
    tab(old=>old.includes(current)?old.slice():[...old,current]);
-   set(old=>old.filter(w=>w.entry.id!=='page-'+current));
+   set(old=>old.filter(w=>w.detached||w.entry.id!=='page-'+current));
    if(path.current[index.current]!==current){
      path.current=[...path.current.slice(0,index.current+1),current].slice(-100);
      index.current=path.current.length-1;
@@ -46,7 +46,7 @@ export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string
  const remove=(id:string)=>set(old=>old.filter(p=>p.entry.id!==id));
  const raise=(id:string)=>set(old=>{const w=old.find(p=>p.entry.id===id);return w?[...old.filter(p=>p!==w),{...w,mini:false}]:old});
  const minimize=(id:string)=>set(old=>old.map(p=>p.entry.id===id?{...p,mini:true}:p));
- const floating=(e:Entry)=>set(old=>[...old.filter(w=>w.entry.id!==e.id),{entry:e,mini:false}]);
+ const floating=(e:Entry)=>set(old=>[...old.filter(w=>w.entry.id!==e.id),{entry:e,mini:false,detached:true}]);
  const close=(p:Page)=>{
    const rest=tabs.filter(t=>t!==p);
    if(p===current)go(rest[Math.max(0,tabs.indexOf(p)-1)]??'hub');

@@ -1499,8 +1499,8 @@ export function App() {
           </div>
 
         <Strip d={desk} open={m=>{desk.show(m);setPaletteOpen(true)}}/>
-        {desk.tabs.map(activeTab=><Frame key={desk.key+activeTab} d={desk}
-          entry={pages.find(p=>p.id==='page-'+activeTab)!} attach={()=>setActiveTab(activeTab)}>
+        {desk.tabs.map(tabId=>{const activeTab=tabId;return (<Frame key={desk.key+tabId} d={desk}
+          entry={pages.find(p=>p.id==='page-'+tabId)!} attach={()=>setActiveTab(tabId)}>
         <main onPointerMove={e => {
           if (lite || e.pointerType === 'touch') return;
           const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
@@ -1694,8 +1694,8 @@ export function App() {
             />
           )}
         </main>
-        </Frame>)}
-        {desk.panes.filter(w=>!w.entry.id.startsWith('page-')).map(({entry})=>
+        </Frame>)} )}
+        {desk.panes.map(({entry})=>
           <Frame d={desk} key={entry.id} entry={entry}><Details e={entry}/></Frame>)}
         </div>
 
