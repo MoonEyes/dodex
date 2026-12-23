@@ -1,0 +1,84 @@
+.dungeon-view {
+  --boss-gold: var(--kg-accent);
+  --boss-rim: color-mix(in srgb, var(--boss-gold) 54%, transparent);
+  --boss-light: color-mix(in srgb, var(--boss-gold) 15%, transparent);
+}
+.boss-empty { display:grid; gap:12px; padding:16px; font-size:13px; }
+.boss-search .dofus-input { padding-right:110px; min-height:36px; }
+.boss-search [role=status] {
+  position:absolute; right:12px; top:50%; transform:translateY(-50%);
+  color:var(--boss-gold); font-size:11px; font-variant-numeric:tabular-nums; pointer-events:none;
+}
+.dungeon-view :is(button:focus-visible, .dofus-input:focus) {
+  outline: 1px solid var(--boss-gold); outline-offset:-2px;
+  box-shadow:inset 0 0 15px var(--boss-light);
+}
+.dungeon-view .dofus-btn { min-height:30px; }
+.dungeon-view .boss-choice { transition:box-shadow .25s,border-color .25s; }
+.dungeon-view .boss-choice:is(:hover,[aria-pressed=true]) {
+  transform:none;
+  box-shadow: inset 3px 0 var(--boss-gold),inset 35px 0 45px var(--boss-light);
+  border-color:var(--boss-rim);
+}
+.boss-choice[aria-pressed=true] > div:first-child {
+  box-shadow:0 0 10px var(--boss-light),inset 0 0 0 1px var(--boss-rim);
+}
+.boss-portrait {
+  position:relative;
+  background:radial-gradient(ellipse at 50% 80%,var(--boss-light),#080707 85%);
+  box-shadow:0 6px 26px var(--boss-light),inset 0 0 18px var(--boss-light);
+  border:1px solid var(--boss-rim);
+}
+.boss-portrait::before,.boss-portrait::after {
+  content:''; position:absolute; pointer-events:none;
+}
+.boss-portrait::before {
+  inset:-5px; border:1px solid var(--boss-gold); border-radius:20px;
+  mask-image:linear-gradient(135deg,black,transparent 34%,transparent 66%,black);
+}
+.boss-portrait::after {
+  width:7px; height:7px; bottom:-4px; background:var(--boss-gold);
+  transform:rotate(45deg); box-shadow:0 0 9px var(--boss-gold);
+}
+.boss-sheet .boss-banner { min-width:0; }
+.boss-banner > div, .boss-banner > div > div { min-width:0; overflow-wrap:anywhere; }
+.boss-resist span { color:var(--kg-text-muted); font-weight:600; font-size:10px; }
+.boss-achievement { width:100%; text-align:left; color:inherit; font:inherit; }
+.boss-achievement[aria-pressed=true] { box-shadow:inset 3px 0 #34d399; }
+.dungeon-view :is(.boss-resist,.boss-drop,.boss-achievement,.boss-tactics,.boss-sheet .dofus-panel) {
+  transition: box-shadow .22s, transform .22s;
+}
+.dungeon-view :is(.boss-resist,.boss-drop,.boss-achievement,.boss-tactics,.boss-sheet .dofus-panel):hover {
+  box-shadow:inset 0 0 0 1px var(--boss-rim),inset 0 8px 26px var(--boss-light);
+}
+@keyframes bossReveal {
+  from { opacity:0; transform:translateY(5px); }
+  to { opacity:1; transform:none; }
+}
+@keyframes bossGlint {
+  0%,100% { opacity:.58; }
+  50% { opacity:1; box-shadow:0 0 13px 2px var(--boss-rim); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .boss-portrait::after { animation:bossGlint 3.6s ease-in-out infinite; }
+  .boss-sheet > :not(img) { animation:bossReveal .36s ease-out backwards; }
+  .boss-sheet > :nth-child(n+3) { animation-delay:65ms; }
+  .boss-sheet > :nth-child(n+4) { animation-delay:115ms; }
+  .dungeon-view :is(.boss-choice img,.boss-portrait img,.boss-drop img,.boss-resist img,.boss-banner .dofus-btn svg,.boss-tactics svg) {
+    transition:transform .32s cubic-bezier(.2,.8,.2,1),filter .3s;
+  }
+  .boss-choice:is(:hover,:focus-visible) img, .boss-banner:hover .boss-portrait img,
+  .boss-drop:hover img, .boss-resist:hover img {
+    transform: translateY(-2px) scale(1.16);
+    filter:drop-shadow(0 3px 5px var(--boss-rim));
+  }
+  .boss-key:hover svg { transform:rotate(-30deg); }
+  .boss-ai:hover svg, .boss-tactics:hover svg { transform:scale(1.2) rotate(18deg); }
+  .boss-resist:hover, .boss-drop:hover { transform:translateY(-2px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .dungeon-view, .dungeon-view *, .dungeon-view *::before, .dungeon-view *::after {
+    animation:none !important; transition:none !important;
+  }
+  .dungeon-view button:hover { transform:none !important; }
+}

@@ -110,6 +110,8 @@ export function useAppState() {
     const root = document.documentElement;
     root.style.setProperty('--kg-accent', settings.accentColor);
     root.style.setProperty('--kg-secondary', settings.secondaryColor);
+    root.style.setProperty('--kg-highlight', preset.highlight);
+    root.style.setProperty('--kg-on-accent', preset.onAccent);
     root.style.setProperty('--kg-bg-base', preset.bgBase);
     root.style.setProperty('--kg-bg-panel', preset.bgPanel);
     root.style.setProperty('--kg-bg-elevated', preset.bgElevated);
@@ -157,17 +159,55 @@ export function useAppState() {
   };
 
   const toggleQuestCompleted = (questId: number) => {
-    const list = activeProfile.completedQuestIds;
-    const exists = list.includes(questId);
-    const next = exists ? list.filter((id) => id !== questId) : [...list, questId];
-    updateProfile(activeProfile.id, { completedQuestIds: next });
+    setProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProfile.id) return p;
+        const exists = p.completedQuestIds.includes(questId);
+        const next = exists
+          ? p.completedQuestIds.filter((id) => id !== questId)
+          : [...p.completedQuestIds, questId];
+        return { ...p, completedQuestIds: next };
+      })
+    );
+  };
+
+  const setQuestsCompleted = (questIds: number[], completed: boolean) => {
+    const idSet = new Set(questIds);
+    setProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProfile.id) return p;
+        const next = completed
+          ? Array.from(new Set([...p.completedQuestIds, ...questIds]))
+          : p.completedQuestIds.filter((id) => !idSet.has(id));
+        return { ...p, completedQuestIds: next };
+      })
+    );
   };
 
   const toggleStepCompleted = (stepId: string) => {
-    const list = activeProfile.completedStepIds;
-    const exists = list.includes(stepId);
-    const next = exists ? list.filter((id) => id !== stepId) : [...list, stepId];
-    updateProfile(activeProfile.id, { completedStepIds: next });
+    setProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProfile.id) return p;
+        const exists = p.completedStepIds.includes(stepId);
+        const next = exists
+          ? p.completedStepIds.filter((id) => id !== stepId)
+          : [...p.completedStepIds, stepId];
+        return { ...p, completedStepIds: next };
+      })
+    );
+  };
+
+  const setStepsCompleted = (stepIds: string[], completed: boolean) => {
+    const idSet = new Set(stepIds);
+    setProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProfile.id) return p;
+        const next = completed
+          ? Array.from(new Set([...p.completedStepIds, ...stepIds]))
+          : p.completedStepIds.filter((id) => !idSet.has(id));
+        return { ...p, completedStepIds: next };
+      })
+    );
   };
 
   const togglePinnedQuest = (questId: number) => {
@@ -212,7 +252,9 @@ export function useAppState() {
     createProfile,
     deleteProfile,
     toggleQuestCompleted,
+    setQuestsCompleted,
     toggleStepCompleted,
+    setStepsCompleted,
     togglePinnedQuest,
     toggleAchievement,
     settings,

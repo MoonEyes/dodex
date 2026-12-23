@@ -1,3 +1,5 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
+import './DungeonsView.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -197,7 +199,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
   const bossDisplayName = activeItem?.curated?.name || liveDetail?.boss?.name || activeItem?.name || '';
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
+    <div className="anim-fade-up dungeon-view" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
       {/* Open Editorial Dungeons Header */}
       <div className="dodex-page-header" style={{ padding: '2px 2px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -205,76 +207,72 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
             <img src={DOFUS_UI_ICONS.dungeonKey} alt="" style={{ width: 34, height: 34, objectFit: 'contain' }} />
             <div>
               <h2 className="font-dofus" style={{ fontSize: 18, color: '#fff' }}>
-                Encyclopédie Complète — Tous les Donjons & Boss ({unifiedList.length})
+                Donjons &amp; Boss · {unifiedList.length} fiches
               </h2>
               <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 1 }}>
-                100% des donjons officiels Dofus synchronisés en direct : résistances live, drops, clés craftables en app, délocks & succès.
+                Résistances, butin, clés et succès. Choisis un boss pour préparer le combat.
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-            {[
-              { id: 'all', label: `Tous (${unifiedList.length})` },
-              { id: 'pro', label: `Guides Strat (${DUNGEON_BOSSES.length})` },
-              { id: '200', label: '190–200' },
-              { id: 'mid', label: '101–189' },
-              { id: 'low', label: '1–100' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className={`dofus-btn ${filter === f.id ? 'dofus-btn-primary' : ''}`}
-                style={{ padding: '4px 9px', fontSize: 11 }}
-                onClick={() => setFilter(f.id as FilterMode)}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <ChoicePanel<FilterMode> label="Donjons" value={filter} onSelect={setFilter} options={[
+            { id:'all', label:'Tous les niveaux', badge:unifiedList.length },
+            { id:'pro', label:'Guides stratégiques', badge:DUNGEON_BOSSES.length },
+            { id:'low', label:'Niv. 1–100' }, { id:'mid', label:'Niv. 101–189' }, { id:'200', label:'Niv. 190–200' },
+          ]}/>
         </div>
 
-        <div style={{ position: 'relative', marginTop: 10 }}>
+        <div className="boss-search" style={{ position: 'relative', marginTop: 10 }}>
           <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-muted)' }} />
           <input
-            type="text"
+            type="search" aria-label="Rechercher un donjon ou un boss"
             className="dofus-input"
             style={{ paddingLeft: 32 }}
-            placeholder="Rechercher n'importe quel donjon ou boss du jeu (ex: Harebourg, Tynril, Bworker, Nidas, Reine Amirukam, Servitude…)"
+            placeholder="Rechercher un donjon ou un boss…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <span role="status">{filtered.length} résultat{filtered.length !== 1 ? 's' : ''}</span>
         </div>
       </div>
 
-      {/* Master-Detail Split */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 310px) 1fr', gap: 13, alignItems: 'start' }}>
-        {/* Left Scrollable List of ALL Dungeons */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 560, overflowY: 'auto', paddingRight: 3 }}>
+      {/* Master-Detail Split (Responsive!) */}
+      <div className="dungeons-master-grid">
+        {/* Left Sticky Scrollable List of ALL Dungeons */}
+        <div className="guides-chain-sticky" style={{ display: 'flex', flexDirection: 'column', gap: 5, overflowY: 'auto', paddingRight: 3 }}>
           {loadingList && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: 14, fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
-              <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Chargement des 200+ donjons DofusDB…
+              <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Chargement des donjons DofusDB…
             </div>
           )}
-
+          {!loadingList && !filtered.length && (
+            <div className="dofus-panel boss-empty">
+              Aucun donjon trouvé.
+              <button type="button" className="dofus-btn" onClick={() => { setSearch(''); setFilter('all'); }}>
+                Réinitialiser les filtres
+              </button>
+            </div>
+          )}
           {filtered.map((item) => {
             const active = activeItem?.key === item.key;
             return (
               <button
                 key={item.key}
+                aria-pressed={active}
                 type="button"
                 onClick={() => setSelectedKey(item.key)}
-                className="dofus-panel card-lift"
+                className="dofus-panel card-lift boss-choice"
                 style={{
                   padding: '8px 10px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 9,
+                  flexShrink: 0,
                   cursor: 'pointer',
                   textAlign: 'left',
                   borderColor: active ? 'var(--kg-accent)' : undefined,
                   background: active
-                    ? 'linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 20%, #1a1d27), #13151c)'
+                    ? 'linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 18%, var(--kg-bg-elevated)), var(--kg-bg-panel))'
                     : undefined,
                 }}
               >
@@ -294,15 +292,22 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                   <img
                     src={item.imgUrl || DOFUS_UI_ICONS.dungeonKey}
                     alt=""
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.dataset.fb !== '1') {
+                        img.dataset.fb = '1';
+                        img.src = DOFUS_UI_ICONS.dungeonKey;
+                      }
+                    }}
                     style={{ width: 30, height: 30, objectFit: 'contain' }}
                   />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere', lineHeight: 1.32 }}>
                       {item.name}
                     </span>
-                    <span className="dofus-badge dofus-badge-gold">Niv. {item.level}</span>
+                    <span style={{ flexShrink: 0 }} className="dofus-badge dofus-badge-gold">Niv. {item.level}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
                     {item.curated && (
@@ -310,7 +315,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                         Guide Strat
                       </span>
                     )}
-                    <span style={{ fontSize: 10, color: 'var(--kg-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span style={{ fontSize: 10, color: 'var(--kg-text-muted)', overflowWrap: 'anywhere', lineHeight: 1.32 }}>
                       {item.zone}
                     </span>
                   </div>
@@ -322,7 +327,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
 
         {/* Right Detailed Live Boss Sheet with Cinematic Open Boss Banner */}
         {activeItem && (
-          <div className="dofus-panel anim-fade-up" key={activeItem.key} style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 15, position: 'relative', overflow: 'hidden' }}>
+          <div className="dofus-panel anim-fade-up boss-sheet" key={activeItem.key} style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 15, position: 'relative', overflow: 'hidden' }}>
             {/* Cinematic Radial Boss Watermark Backdrop */}
             <img
               src={bossArtwork}
@@ -344,19 +349,16 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
             />
 
             {/* Open Cinematic Boss Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.055)', position: 'relative', zIndex: 2 }}>
+            <div className="boss-banner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.055)', position: 'relative', zIndex: 2 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div
+                <div className="boss-portrait"
                   style={{
                     width: 74,
                     height: 74,
                     borderRadius: 16,
-                    background: 'radial-gradient(circle at 35% 30%, rgba(225,29,72,0.22), rgba(5,5,9,0.9))',
-                    border: '1.5px solid rgba(225,29,72,0.48)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    boxShadow: '0 10px 28px rgba(225,29,72,0.18)',
                     flexShrink: 0,
                   }}
                 >
@@ -364,7 +366,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                 </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: '#fb7185' }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--kg-accent)' }}>
                       Niv. {activeItem.level} · {activeItem.zone}
                     </span>
                     {activeItem.curated && <span className="dofus-badge dofus-badge-green">Guide Strat</span>}
@@ -382,7 +384,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                     {liveDetail?.keyItem && (
                       <button
                         type="button"
-                        className="dofus-btn"
+                        className="dofus-btn boss-key"
                         style={{ padding: '4px 8px', fontSize: 11 }}
                         onClick={() =>
                           setCraftKeyModal({
@@ -394,12 +396,12 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                         {liveDetail.keyItem.iconUrl && (
                           <img src={liveDetail.keyItem.iconUrl} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
                         )}
-                        <Hammer size={11} /> Craft Clé
+                        <Hammer size={11} /> Fabriquer la clé
                       </button>
                     )}
                     <button
                       type="button"
-                      className="dofus-btn dofus-btn-primary"
+                      className="dofus-btn dofus-btn-primary boss-ai"
                       style={{ padding: '4px 9px', fontSize: 11 }}
                       onClick={() =>
                         onAskAi(
@@ -407,7 +409,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                         )
                       }
                     >
-                      <Sparkles size={11} /> Strat & Délock IA
+                      <Sparkles size={11} /> Stratégie IA
                     </button>
                   </div>
                 </div>
@@ -456,6 +458,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                       return (
                         <div
                           key={r.label}
+                          className="boss-resist"
                           style={{
                             padding: '7px 4px',
                             borderRadius: 8,
@@ -468,7 +471,8 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                             border: isWeak ? '1px solid rgba(34,197,94,0.45)' : '1px solid rgba(255,255,255,0.06)',
                           }}
                         >
-                          <img src={r.iconUrl} alt={r.label} style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                          <img src={r.iconUrl} alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                          <span>{r.label}</span>
                           <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, color: isWeak ? '#86efac' : '#fff' }}>
                             {r.val}%
                           </div>
@@ -484,7 +488,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
             {/* CURATED PRO DELOCK & STRATEGY (if available) */}
             {activeItem.curated && (
               <>
-                <div style={{ padding: 11, borderRadius: 9, background: 'rgba(229,169,60,0.08)', border: '1px solid rgba(229,169,60,0.3)' }}>
+                <div className="boss-tactics" style={{ padding: 11, borderRadius: 9, background: 'rgba(229,169,60,0.08)', border: '1px solid rgba(229,169,60,0.3)' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     <Swords size={14} /> Invulnérabilité & Délock
                   </div>
@@ -535,7 +539,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 6 }}>
                   {liveDetail.boss.drops.map((dr) => (
                     <div
-                      key={dr.itemId}
+                      key={dr.itemId} className="boss-drop"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -550,11 +554,11 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                         <img src={dr.iconUrl} alt="" style={{ width: 24, height: 24, objectFit: 'contain', flexShrink: 0 }} />
                       )}
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', overflowWrap: 'anywhere', lineHeight: 1.35, marginBottom: 3 }}>
                           {dr.name}
                         </div>
                         <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--kg-accent)', fontWeight: 700 }}>
-                          {dr.rate}% base
+                          {dr.rate} % de base
                         </div>
                       </div>
                     </div>
@@ -573,7 +577,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                   ? activeItem.curated.achievements.map((ach) => {
                       const done = completedAch.includes(ach.id);
                       return (
-                        <div
+                        <button type="button" className="boss-achievement" aria-pressed={done}
                           key={ach.id}
                           onClick={() => onToggleAchievement(ach.id)}
                           style={{
@@ -599,7 +603,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                             </div>
                             <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2, lineHeight: 1.4 }}>{ach.tip}</p>
                           </div>
-                        </div>
+                        </button>
                       );
                     })
                   : null}
@@ -608,7 +612,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                   const key = `live-ach-${la.id}`;
                   const done = completedAch.includes(key);
                   return (
-                    <div
+                    <button type="button" className="boss-achievement" aria-pressed={done}
                       key={la.id}
                       onClick={() => onToggleAchievement(key)}
                       style={{
@@ -639,7 +643,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
                           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 1 }}>{la.description}</div>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

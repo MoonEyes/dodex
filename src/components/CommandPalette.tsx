@@ -1,3 +1,7 @@
+import {Desk,Entry,Details,pages,Mode} from './Desk';
+import {Star,PanelsTopLeft,ArrowRight} from 'lucide-react';
+import {searchEquipmentItems,LiveItemDetail} from '../services/dofusdb';
+const norm=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe');
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -20,6 +24,7 @@ import { LiveQuestSummary } from '../types/dofus';
 import { searchQuests } from '../services/dofusdb';
 
 interface CommandPaletteProps {
+  desk:Desk; onPage:(id:string)=>void;
   open: boolean;
   onClose: () => void;
   onTravel: (x: number, y: number, label?: string) => void;
@@ -35,7 +40,7 @@ interface CommandPaletteProps {
   onOpenLiveQuest: (questId: number) => void;
 }
 
-interface PaletteItem {
+interface PaletteItem extends Entry {
   id: string;
   group: string;
   title: string;
@@ -49,7 +54,7 @@ interface PaletteItem {
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
-  open,
+  open,desk,onPage,
   onClose,
   onTravel,
   onSelectGuide,
@@ -77,26 +82,53 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }, [open]);
 
-  // Live debounced DofusDB quest search when typing >= 2 chars
-  useEffect(() => {
-    if (!open || query.trim().length < 2) {
-      setLiveQuests([]);
-      return;
-    }
-    const timer = setTimeout(() => {
+  const [items,setItems]=useState<LiveItemDetail[]>([]);
+  const [offline,setOffline]=useState(false);
+  const {mode}=desk;
+  const q=norm(query.trim());
+  useEffect(()=>{
+    setLiveQuests([]);setItems([]);setSearchingLive(false);setOffline(false);
+    if(!open||mode!=='Recherche'||q.length<2||!/[a-z]/.test(q))return;
+    let stale=false;
+    const timer=setTimeout(()=>{
       setSearchingLive(true);
-      searchQuests({ query: query.trim(), limit: 6 })
-        .then((res) => setLiveQuests(res.quests))
-        .catch(() => setLiveQuests([]))
-        .finally(() => setSearchingLive(false));
-    }, 220);
-    return () => clearTimeout(timer);
-  }, [query, open]);
+      const term=q.split(/\s+/).sort((a,b)=>b.length-a.length)[0];
+      Promise.allSettled([
+        searchQuests({query:query.trim(),limit:8}).then(r=>{if(!stale)setLiveQuests(r.quests)}),
+        searchEquipmentItems(term,undefined,{limit:48}).then(r=>{if(!stale)setItems(r.filter(it=>q.split(/\s+/).every(t=>norm(it.name).includes(t))).slice(0,12))})
+      ]).then(res=>{if(!stale){setSearchingLive(false);setOffline(res.some(x=>x.status==='rejected'))}});
+    },260);
+    return ()=>{stale=true;clearTimeout(timer)};
+  },[query,open,mode]);
 
   const results = useMemo<PaletteItem[]>(() => {
-    const q = query.trim().toLowerCase();
+    if(!open)return [];
     const list: PaletteItem[] = [];
-
+    function revive(e:Entry):PaletteItem{
+      const id=e.id.slice(e.id.indexOf('-')+1);
+      return {...e,onSelect:()=>{
+        if(e.id.startsWith('page-'))onPage(id);
+        else if(e.id.startsWith('boss-'))onSelectBoss(id);
+        else if(e.id.startsWith('stuff-'))onSelectStuff(id);
+        else if(e.id.startsWith('guide-'))onSelectGuide(id);
+        else if(e.id.startsWith('liveq-'))onOpenLiveQuest(+id);
+        else if(e.id.startsWith('wanted-')){
+          const w=WANTED_MONSTERS.find(w=>String(w.id)===id);if(w)onTravel(w.spawnCoord.x,w.spawnCoord.y,w.name);
+        }else if(e.id.startsWith('zaap-')||e.id.startsWith('coord-')){
+          const m=id.match(/^(-?\d+)-(-?\d+)$/);if(m)onTravel(+m[1],+m[2],e.title);
+        }else if(e.id.startsWith('dream-'))onOpenDreams?.();
+        else if(e.id.startsWith('tool-')){
+          const tools:Record<string,(()=>void)|undefined>={'treasure-hunt':onOpenHunt,'ocre-tracker':onOpenOcre,'wanted-jobs':onOpenWanted,dreams:onOpenDreams,beginner:onOpenBeginner,'shopping-cart':onOpenCart};
+          tools[id]?.();
+        }else desk.floating(e);
+        onClose();
+      }};
+    }
+    const matches=(e:Entry)=>norm(e.title+' '+e.subtitle+' '+e.group).includes(q);
+    if(mode!=='Recherche')return (mode==='Favoris'?desk.favorites:desk.history).filter(matches).map(revive);
+    const nav=pages.filter(matches).map(revive);
+    if(!q)list.push(...desk.favorites.slice(0,4).map(revive),...desk.history.slice(0,4).map(revive));
+    if(q)list.push(...nav);
     // 1. Direct coordinate auto-travel detection!
     const coordMatch = query.trim().match(/^\[?\s*(-?\d+)\s*[,; ]\s*(-?\d+)\s*\]?$/);
     if (coordMatch) {
@@ -227,7 +259,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     // 2. Guides (Dofus & Parcours)
     const matchedGuides = (q
-      ? ALL_GUIDES.filter((g) => g.name.toLowerCase().includes(q) || g.subtitle.toLowerCase().includes(q))
+      ? ALL_GUIDES.filter((g) => norm(g.name).includes(q) || norm(g.subtitle).includes(q))
       : ALL_GUIDES.slice(0, 4)
     ).slice(0, 5);
 
@@ -250,9 +282,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const matchedBosses = (q
       ? DUNGEON_BOSSES.filter(
           (b) =>
-            b.name.toLowerCase().includes(q) ||
-            b.zone.toLowerCase().includes(q) ||
-            b.dungeonName.toLowerCase().includes(q)
+            norm(b.name).includes(q) ||
+            norm(b.zone).includes(q) ||
+            norm(b.dungeonName).includes(q)
         )
       : DUNGEON_BOSSES.slice(0, 3)
     ).slice(0, 5);
@@ -276,8 +308,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (q) {
       const matchedStuffs = META_STUFFS.filter(
         (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.element.toLowerCase().includes(q) ||
+          norm(s.name).includes(q) ||
+          norm(s.element).includes(q) ||
           String(s.levelBracket).includes(q)
       ).slice(0, 4);
       for (const s of matchedStuffs) {
@@ -298,9 +330,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       // 4b. Avis de Recherche (Auto-Travel direct vers zone de spawn!)
       const matchedWanted = WANTED_MONSTERS.filter(
         (w) =>
-          w.name.toLowerCase().includes(q) ||
-          w.region.toLowerCase().includes(q) ||
-          w.subarea.toLowerCase().includes(q)
+          norm(w.name).includes(q) ||
+          norm(w.region).includes(q) ||
+          norm(w.subarea).includes(q)
       ).slice(0, 4);
       for (const w of matchedWanted) {
         list.push({
@@ -319,7 +351,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
       // 4c. Modificateurs Songes Infinis
       const matchedDreams = DREAM_MODIFIERS.filter(
-        (m) => m.name.toLowerCase().includes(q) || m.effect.toLowerCase().includes(q)
+        (m) => norm(m.name).includes(q) || norm(m.effect).includes(q)
       ).slice(0, 3);
       for (const m of matchedDreams) {
         list.push({
@@ -340,7 +372,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // 5. Zaaps 1-clic
     const matchedZaaps = (q
       ? DOFUS_ZAAPS.filter(
-          (z) => z.name.toLowerCase().includes(q) || z.region.toLowerCase().includes(q)
+          (z) => norm(z.name).includes(q) || norm(z.region).includes(q)
         )
       : DOFUS_ZAAPS.slice(0, 3)
     ).slice(0, 5);
@@ -376,188 +408,80 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       });
     }
 
-    return list;
-  }, [query, liveQuests, onTravel, onSelectGuide, onSelectBoss, onSelectStuff, onOpenLiveQuest, onClose]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [results.length, query]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((i) => (results.length ? (i + 1) % results.length : 0));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) => (results.length ? (i - 1 + results.length) % results.length : 0));
-      } else if (e.key === 'Enter' && results[activeIndex]) {
-        e.preventDefault();
-        results[activeIndex].onSelect();
+    if(!q)list.push(...nav);
+    if(q.length>=2){
+      for(const it of items)list.push(revive({id:'item-'+it.id,title:it.name,iconUrl:it.iconUrl,group:'Objets & ressources',badge:'Niv. '+it.level,subtitle:'DofusDB · Objet '+it.id,lines:[...it.stats,it.description]}));
+      for(const it of META_STUFFS.flatMap(b=>b.items)){
+        if(norm(it.name).includes(q))list.push(revive({id:'item-'+it.dofusdbId,title:it.name,iconUrl:it.iconUrl,group:'Objets & ressources',badge:'Niv. '+it.level,subtitle:it.slot}));
       }
+      for(const g of ALL_GUIDES)for(const step of g.phases.flatMap(p=>p.quests)){
+        if(norm(step.name).includes(q))list.push(revive({id:'liveq-'+step.dofusdbId,title:step.name,group:'Quêtes des guides',subtitle:g.name,iconUrl:g.iconUrl}));
+      }
+    }
+    const seen=new Set<string>();
+    return list.filter(e=>!seen.has(e.id)&&seen.add(e.id));
+  },[open,query,mode,items,liveQuests,desk,onPage,onClose]);
+
+  const input=React.useRef<HTMLInputElement>(null);
+  const rail=React.useRef<HTMLDivElement>(null);
+  const [confirm,setConfirm]=useState(false);
+  useEffect(()=>{setActiveIndex(0);setConfirm(false);if(open)input.current?.focus()},[mode,open,query]);
+  const index=Math.min(activeIndex,Math.max(0,results.length-1));
+  const selected=results[index];
+  const clean=({onSelect,...entry}:PaletteItem)=>entry;
+  function launch(item:PaletteItem,float=false){
+    const e=clean(item);
+    desk.visit(e);
+    if(float&&!e.id.startsWith('page-')){desk.floating(e);onClose()}
+    else item.onSelect();
+  }
+  useEffect(()=>{
+    if(!open)return;
+    const keys=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();onClose()}
+      if(event.target!==input.current)return;
+      if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+        event.preventDefault();
+        const n=results.length;if(!n)return;
+        const next=(index+(event.key==='ArrowDown'?1:-1)+n)%n;
+        setActiveIndex(next);rail.current?.children[next]?.scrollIntoView({block:'nearest'});
+      }
+      if(event.key==='Enter'&&selected){event.preventDefault();launch(selected,event.shiftKey)}
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, results, activeIndex, onClose]);
-
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="dodex-glass-backdrop"
-      style={{
-        zIndex: 9980,
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
-        paddingTop: '10vh',
-      }}
-      onClick={onClose}
-    >
-      <div
-        className="dodex-glass-sheet"
-        style={{
-          width: 'min(580px, 94vw)',
-          maxHeight: '72vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Search Header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '12px 14px',
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-            background: 'rgba(10,12,18,0.65)',
-          }}
-        >
-          <Search size={16} style={{ color: 'var(--kg-accent)', flexShrink: 0 }} />
-          <input
-            type="text"
-            style={{
-              flex: 1,
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: '#fff',
-              fontSize: 13.5,
-              fontWeight: 500,
-            }}
-            placeholder="Rechercher une quête, un boss, un stuff, un Zaap ou taper -83,-15…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoFocus
-          />
-          {searchingLive && (
-            <Loader2 size={14} style={{ color: 'var(--kg-accent)', animation: 'spin 1s linear infinite' }} />
-          )}
-          <span className="dofus-badge">ESC</span>
-          <button type="button" className="dofus-btn-icon" style={{ width: 24, height: 24 }} onClick={onClose}>
-            <X size={13} />
-          </button>
+    window.addEventListener('keydown',keys);
+    return ()=>window.removeEventListener('keydown',keys);
+  },[open,selected,index,results]);
+  if(!open)return null;
+  return createPortal(<div className="dodex-glass-backdrop ds-back" onClick={onClose}>
+    <section role="dialog" aria-modal="true" aria-label="Recherche universelle" className="ds-search" onClick={e=>e.stopPropagation()}>
+      <header><Search/><input autoFocus ref={input} placeholder={mode==='Recherche'?'Quête, objet, boss, outil, coordonnées…':'Filtrer les résultats…'}
+        value={query} onChange={e=>setQuery(e.target.value)}/>
+        {searchingLive&&<Loader2 style={{animation:'spin 1s linear infinite'}}/>}
+        <button title="Fermer (Échap)" onClick={onClose}><X/></button>
+      </header>
+      <nav>{(['Recherche','Favoris','Historique'] as Mode[]).map(m=>
+        <button key={m} aria-pressed={mode===m} onClick={()=>{desk.show(m);setQuery('')}}>{m} {m==='Favoris'?desk.favorites.length:m==='Historique'?desk.history.length:''}</button>)}
+        {mode==='Historique'&&desk.history.length>0&&<button style={{marginLeft:'auto'}} onClick={()=>{if(confirm)desk.clear();setConfirm(!confirm)}}>{confirm?'Confirmer la suppression':'Effacer'}</button>}
+      </nav>
+      <div className="ds-grid">
+        <div className="ds-rail" ref={rail}>
+         {results.map((r,i)=><div className="ds-row" key={r.id} aria-current={index===i?'true':undefined}
+            onMouseMove={()=>{if(i!==index)setActiveIndex(i)}} onFocus={()=>setActiveIndex(i)}>
+            <button onClick={()=>launch(r)}>
+              {r.iconUrl?<img alt="" src={r.iconUrl}/>:<span className="ds-gem">◇</span>}
+              <span><b>{r.title}</b><small>{r.group}{mode==='Historique'&&r.time?' · '+new Date(r.time).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span>
+            </button>
+            <button title={desk.marked(r)?'Retirer des favoris':'Ajouter aux favoris'} aria-pressed={desk.marked(r)} onClick={()=>desk.star(clean(r))}><Star fill={desk.marked(r)?'currentColor':'none'}/></button>
+            {!r.id.startsWith('page-')&&!r.id.startsWith('tool-')&&<button title="Ouvrir en fenêtre" onClick={()=>launch(r,true)}><PanelsTopLeft/></button>}
+          </div>)}
+          {!results.length&&<p>{searchingLive?'Recherche en cours…':query?'Aucun résultat':mode==='Favoris'?'Clique sur une étoile pour enregistrer un favori.':'Aucune visite enregistrée.'}</p>}
         </div>
-
-        {/* Results */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          {results.length === 0 ? (
-            <div style={{ padding: 28, textAlign: 'center', fontSize: 12, color: 'var(--kg-text-muted)' }}>
-              Aucun résultat trouvé pour « {query} »
-            </div>
-          ) : (
-            results.map((item, idx) => {
-              const showGroupHeader = idx === 0 || results[idx - 1].group !== item.group;
-              const selected = idx === activeIndex;
-              return (
-                <React.Fragment key={item.id}>
-                  {showGroupHeader && (
-                    <div
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: 800,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.07em',
-                        color: 'var(--kg-accent)',
-                        padding: '6px 8px 2px',
-                      }}
-                    >
-                      {item.group}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className={`dofus-picker-option ${selected ? 'selected' : ''}`}
-                    style={{ padding: '7px 9px' }}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={item.onSelect}
-                  >
-                    {item.isCoord ? (
-                      <div
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 7,
-                          background: 'color-mix(in srgb, var(--kg-accent) 25%, rgba(0,0,0,0.5))',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'var(--kg-accent)',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Navigation size={13} />
-                      </div>
-                    ) : item.iconUrl ? (
-                      <img
-                        src={item.iconUrl}
-                        alt=""
-                        style={{ width: 24, height: 24, objectFit: 'contain', borderRadius: 5, flexShrink: 0 }}
-                      />
-                    ) : (
-                      <Compass size={16} style={{ color: 'var(--kg-accent)' }} />
-                    )}
-                    <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {item.title}
-                      </div>
-                      <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {item.subtitle}
-                      </div>
-                    </div>
-                    {item.badge && <span className="dofus-badge dofus-badge-gold">{item.badge}</span>}
-                    <ArrowUpRight size={13} style={{ color: 'var(--kg-text-dim)', flexShrink: 0 }} />
-                  </button>
-                </React.Fragment>
-              );
-            })
-          )}
-        </div>
-
-        {/* Footer Hints */}
-        <div
-          style={{
-            padding: '7px 12px',
-            borderTop: '1px solid rgba(255,255,255,0.07)',
-            background: 'rgba(8,10,16,0.72)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontSize: 10.5,
-            color: 'var(--kg-text-dim)',
-          }}
-        >
-          <span>↑↓ Naviguer • Entrée Ouvrir / Voyager</span>
-          <span>Raccourci : Ctrl+K partout dans DODEX</span>
-        </div>
+        {selected&&<aside>
+          <Details key={selected.id} e={selected}/>
+          <button onClick={()=>launch(selected)}>{/^(coord|wanted|zaap)-/.test(selected.id)?'Envoyer /travel':'Ouvrir'}<ArrowRight/></button>
+        </aside>}
       </div>
-    </div>,
-    document.body
-  );
+      <footer>{offline?'DofusDB partiellement indisponible · résultats locaux':results.length+' résultat(s)'}<span>↑ ↓ Parcourir　 Entrée Ouvrir　 Échap Fermer</span></footer>
+    </section>
+  </div>,document.body);
 };

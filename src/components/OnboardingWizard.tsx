@@ -315,7 +315,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   justifyContent: 'center',
                   fontSize: 9.5,
                   background: step === 1 ? 'var(--kg-accent)' : 'rgba(255,255,255,0.1)',
-                  color: '#fff',
+                  color: step === 1 ? 'var(--kg-on-accent, #08080c)' : '#fff',
                 }}
               >
                 {step > 1 ? <Check size={10} /> : '1'}
@@ -350,7 +350,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   justifyContent: 'center',
                   fontSize: 9.5,
                   background: step === 2 ? 'var(--kg-accent)' : 'rgba(255,255,255,0.1)',
-                  color: '#fff',
+                  color: step === 2 ? 'var(--kg-on-accent, #08080c)' : '#fff',
                 }}
               >
                 2
@@ -666,8 +666,6 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                 <span style={{ color: selectedClass.color, fontWeight: 700 }}>{selectedClass.name}</span>
                 <span>•</span>
-                <span className="tabular-nums">Niv. {level}</span>
-                <span>•</span>
                 <span>{server}</span>
               </div>
             </div>
@@ -686,8 +684,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         >
           {step === 1 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Identity Fields */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1.4fr) minmax(145px, 1fr) minmax(110px, 0.7fr)', gap: 10 }}>
+              {/* Identity Fields (Pseudo + Serveur uniquement — zéro saisie de niveau inutile!) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 1.4fr) minmax(150px, 1fr)', gap: 10 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
                     <label style={{ fontSize: 11, fontWeight: 700, color: '#e6e4ee' }}>
@@ -754,52 +752,6 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     onChange={setServer}
                   />
                 </div>
-
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, color: '#e6e4ee', display: 'block', marginBottom: 5 }}>
-                    Niveau
-                  </label>
-                  <input
-                    type="number"
-                    className="dofus-input tabular-nums"
-                    min={1}
-                    max={200}
-                    value={level}
-                    onChange={(e) => handleLevelChange(Number(e.target.value))}
-                  />
-                </div>
-              </div>
-
-              {/* Quick Level Pills */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: -8 }}>
-                <span style={{ fontSize: 10.5, color: 'var(--kg-text-dim)', marginRight: 2 }}>Palier rapide :</span>
-                {QUICK_LEVELS.map((lvl) => {
-                  const active = level === lvl;
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => handleLevelChange(lvl)}
-                      className="tabular-nums"
-                      style={{
-                        padding: '3px 9px',
-                        borderRadius: 7,
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: active
-                          ? '1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)'
-                          : '1px solid rgba(255,255,255,0.07)',
-                        background: active
-                          ? 'color-mix(in srgb, var(--kg-accent) 20%, rgba(255,255,255,0.04))'
-                          : 'rgba(255,255,255,0.03)',
-                        color: active ? '#fff' : 'var(--kg-text-muted)',
-                      }}
-                    >
-                      Niv. {lvl}
-                    </button>
-                  );
-                })}
               </div>
 
               {/* 20 Official Dofus 3 Unity Classes Grid */}

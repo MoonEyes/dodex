@@ -1,0 +1,99 @@
+/* Release the entry transform so hover can take over. */
+.hub .stagger-grid > * { animation-fill-mode: backwards; }
+
+.hub :is(.card-lift, .dodex-surface-quiet) {
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .25s;
+}
+.hub :is(.card-lift, .dodex-surface-quiet):is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--kg-accent) 46%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff14, 0 8px 18px #0006, 0 0 16px color-mix(in srgb, var(--kg-accent) 9%, transparent);
+  transform: translateY(-2px);
+}
+.hub :is(.hub-stat, .hub-feature, .module-card)::after {
+  content: '';
+  position: absolute;
+  inset: 0 6% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--kg-accent), #fff7dd, var(--kg-accent), transparent);
+  opacity: .32;
+  transform: scaleX(.46);
+  transition: transform .45s, opacity .3s;
+}
+.hub :is(.hub-stat, .hub-feature, .module-card):is(:hover, :focus-within)::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.hub-stat .hub-emblem {
+  position: absolute;
+  right: 0;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(color-mix(in srgb, currentColor 14%, transparent), transparent 75%);
+  transition: transform .35s, filter .35s;
+}
+.hub-emblem::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  border-inline-color: transparent;
+  border-radius: 50%;
+  opacity: .5;
+  transform: rotate(38deg);
+  transition: transform .75s cubic-bezier(.2,.8,.2,1);
+}
+.hub-stat:is(:hover, :focus-visible) .hub-emblem {
+  transform: scale(1.13);
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.hub-stat:is(:hover, :focus-visible) .hub-emblem::before { transform: rotate(218deg); }
+.hub .hub-feature > .hub-compass {
+  position: absolute;
+  pointer-events: none;
+  right: 3%;
+  top: 14%;
+  color: var(--kg-accent);
+  opacity: .09;
+  transition: transform 1.1s cubic-bezier(.2,.8,.2,1), opacity .45s;
+}
+.hub-feature:is(:hover, :focus-within) > .hub-compass {
+  transform: rotate(35deg) scale(1.08);
+  opacity: .2;
+}
+.hub-gear img { transition: transform .25s, filter .25s; }
+.hub-gear:hover img {
+  transform: translateY(-3px) rotate(-6deg) scale(1.22);
+  filter: drop-shadow(0 3px 4px color-mix(in srgb, var(--kg-accent) 65%, transparent));
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub, .hub *, .hub *::before, .hub *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .hub :is(.card-lift, .dodex-surface-quiet, .hub-compass, .hub-emblem, .hub-gear img) {
+    transform: none !important;
+  }
+}
+/* A glint crosses each rim in turn, away from the copy. */
+@keyframes hubGlint {
+  0%, 62% { opacity: 0; transform: translateX(0); }
+  70% { opacity: .9; }
+  84%, 100% { opacity: 0; transform: translateX(400%); }
+}
+.hub .hub-feature > .hub-glint {
+  position: absolute;
+  inset: 0 auto auto 5%;
+  width: 18%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--kg-accent), white, var(--kg-accent), transparent);
+  filter: drop-shadow(0 1px 3px var(--kg-accent));
+  opacity: 0;
+  animation: hubGlint 8s ease-in-out infinite;
+}
+.hub .hub-feature:nth-child(2) > .hub-glint { animation-delay: -4s; }

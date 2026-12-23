@@ -1,3 +1,4 @@
+import { SectionNav } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
@@ -214,7 +215,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
 
           <DofusPicker value={classFilter} options={classOptions} onChange={setClassFilter} />
 
-          <div className="titlebar-pill" style={{ padding: 3, gap: 3 }}>
+          <SectionNav label="Publications">
             <button
               type="button"
               className={`studio-seg-tab ${scope === 'all' ? 'active' : ''}`}
@@ -231,7 +232,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
             >
               <User size={11} /> Mes Builds
             </button>
-          </div>
+          </SectionNav>
         </div>
       </div>
 
@@ -244,7 +245,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
           return (
             <div
               key={b.id}
-              className="dofus-panel card-lift"
+              className="dofus-panel card-lift shared-build"
               style={{
                 padding: 13,
                 display: 'flex',
@@ -271,7 +272,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
                       }}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
                         {b.name}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
@@ -316,7 +317,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
                     const exo = getExoSpec(it.exo);
                     return (
                       <div
-                        key={it.slot}
+                        key={it.slot} className="work-mini"
                         title={`${it.slot}: ${it.name}${exo ? ` (${exo.label})` : ''}`}
                         style={{
                           position: 'relative',

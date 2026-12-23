@@ -1,17 +1,35 @@
+@property --fx-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes fxOrbitBorder {
+  0% {
+    --fx-angle: 0deg;
+  }
+  100% {
+    --fx-angle: 360deg;
+  }
+}
+
 :root {
-  --kg-accent: #a855f7;
-  --kg-secondary: #ec4899;
-  --kg-ambient-1: #a855f7;
-  --kg-ambient-2: #ec4899;
-  --kg-bg-base: #040407;
-  --kg-bg-panel: #09090e;
-  --kg-bg-elevated: #111119;
+  --kg-accent: #5b6cff;
+  --kg-secondary: #3ce3e8;
+  --kg-highlight: #c7d2fe;
+  --kg-on-accent: #ffffff;
+  --kg-ambient-1: #5b6cff;
+  --kg-ambient-2: #3ce3e8;
+  --kg-bg-base: #000000;
+  --kg-bg-panel: #06070b;
+  --kg-bg-elevated: #0d0f18;
   --kg-surface-alpha: 1;
-  --kg-border: rgba(255, 255, 255, 0.048);
-  --kg-border-accent: rgba(168, 85, 247, 0.28);
-  --kg-text: #faf9fd;
-  --kg-text-muted: #a2a1b6;
-  --kg-text-dim: #66657a;
+  --kg-border: rgba(255, 255, 255, 0.068);
+  --kg-border-accent: rgba(91, 108, 255, 0.36);
+  --kg-text: #f8f9fd;
+  --kg-text-muted: #a6aac0;
+  --kg-text-dim: #73778f;
+  --kg-success: #10b981;
   --kg-danger: #f43f5e;
   --kg-scale: 1;
 }
@@ -31,6 +49,7 @@ body,
   background: var(--kg-bg-base);
   color: var(--kg-text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -97,54 +116,91 @@ body,
   overflow: hidden;
 }
 
+/* Seamless Edge-Free Atmospheric Wash (No Visible Rounded Blobs!) */
 .dodex-ambient-orb-primary {
   position: absolute;
-  top: -140px;
-  left: 14%;
-  width: 68%;
-  height: 320px;
-  border-radius: 999px;
-  filter: blur(76px);
-  opacity: 0.22;
-  transition: background 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
-  will-change: background;
+  inset: 0;
+  height: 360px;
+  border-radius: 0;
+  filter: none;
+  opacity: 0.14;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-ambient-1) 62%, transparent) 0%,
+    color-mix(in srgb, var(--kg-ambient-2) 18%, transparent) 44%,
+    transparent 100%
+  ) !important;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
 }
 
 .dodex-ambient-orb-secondary {
-  position: absolute;
-  bottom: -160px;
-  right: -8%;
-  width: 48%;
-  height: 300px;
-  border-radius: 999px;
-  filter: blur(88px);
-  opacity: 0.13;
-  transition: background 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
-  will-change: background;
+  display: none;
 }
 
-/* Razor-thin illuminated specular line along top edge synced to active ambient mood */
+/* Clean Edge-to-Edge Specular Top Hairline (No Abrupt Breathing Bar!) */
 .dofus-shell::after {
   content: '';
   position: absolute;
   top: 0;
-  left: 10%;
-  right: 10%;
+  left: 0;
+  right: 0;
   height: 1px;
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--kg-ambient-1) 80%, white 20%) 36%,
-    color-mix(in srgb, var(--kg-ambient-2) 72%, white 22%) 64%,
-    transparent 100%
+    rgba(255, 255, 255, 0.04) 0%,
+    color-mix(in srgb, var(--kg-accent) 45%, rgba(255, 255, 255, 0.18)) 50%,
+    rgba(255, 255, 255, 0.04) 100%
   );
-  opacity: 0.78;
+  opacity: 0.55;
   pointer-events: none;
   z-index: 30;
-  transition: opacity 0.4s ease;
 }
 
-/* Titlebar draggable — Clean Frosted Obsidian Studio Header */
+@keyframes hintBubblePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.hint-bubble-pop {
+  animation: hintBubblePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Ultra-Subtle Drifting Dark-Space Ambient Dust Motes (60fps GPU-only) */
+@keyframes dustRise {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.48;
+  }
+  80% {
+    opacity: 0.32;
+  }
+  100% {
+    transform: translate3d(18px, -110px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.dodex-fx-dust {
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kg-ambient-1) 70%, white 30%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--kg-ambient-1) 65%, transparent);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: dustRise var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
+}
+
+/* Titlebar draggable — Theme-Reactive Frosted Studio Header */
 .dofus-titlebar {
   -webkit-app-region: drag;
   display: flex;
@@ -152,43 +208,90 @@ body,
   justify-content: space-between;
   gap: 12px;
   padding: 7px 14px;
-  background: linear-gradient(180deg, rgba(10, 10, 15, 0.92) 0%, rgba(6, 6, 9, 0.84) 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-elevated) 86%, transparent) 0%,
+    color-mix(in srgb, var(--kg-bg-panel) 90%, transparent) 100%
+  );
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   position: relative;
   z-index: 10;
   flex-shrink: 0;
+  transition: background 0.35s ease;
 }
 
 .no-drag {
   -webkit-app-region: no-drag;
 }
 
-/* Matte Luxury OLED Card / Panel — Quiet Surface-First Elevation ("Moins de boîtes, plus d'air") */
+/* Sculpted Pitch-Black OLED Panel with Micro-Tinted Specular Top Rim */
 .dofus-panel {
+  position: relative;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--kg-bg-elevated) 78%, rgba(255, 255, 255, 0.02)) 0%,
-    color-mix(in srgb, var(--kg-bg-panel) 92%, #000) 100%
+    color-mix(in srgb, var(--kg-bg-elevated) 58%, var(--kg-bg-panel)) 0%,
+    var(--kg-bg-panel) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 10%, rgba(255, 255, 255, 0.068));
+  border-radius: 13px;
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.055);
-  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+    0 12px 32px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 color-mix(in srgb, var(--kg-highlight, #fff) 10%, rgba(255, 255, 255, 0.05));
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, background 0.25s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dofus-panel-accent {
+  position: relative;
   background:
-    radial-gradient(ellipse 82% 58% at 20% -14%, color-mix(in srgb, var(--kg-ambient-1) 15%, transparent) 0%, transparent 72%),
-    linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-elevated) 84%, rgba(255, 255, 255, 0.025)) 0%, color-mix(in srgb, var(--kg-bg-panel) 95%, #000) 100%);
-  border: 1px solid color-mix(in srgb, var(--kg-ambient-1) 24%, rgba(255, 255, 255, 0.065));
-  border-radius: 16px;
+    radial-gradient(ellipse 70% 48% at 14% -10%, color-mix(in srgb, var(--kg-accent) 16%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 45% at 88% 0%, color-mix(in srgb, var(--kg-secondary) 9%, transparent) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-elevated) 75%, var(--kg-bg-panel)) 0%, var(--kg-bg-panel) 100%);
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 32%, rgba(255, 255, 255, 0.08));
+  border-radius: 14px;
   box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 16px 42px rgba(0, 0, 0, 0.76),
+    inset 0 1px 0 color-mix(in srgb, var(--kg-highlight, #fff) 16%, rgba(255, 255, 255, 0.06));
+}
+
+/* Cursor-Reactive Specular Spotlight Layer on Interactive Cards & Modules */
+.card-lift,
+.dodex-surface-quiet,
+.theme-pill-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-lift::before,
+.dodex-surface-quiet::before,
+.theme-pill-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    260px circle at var(--mx, -200px) var(--my, -200px),
+    color-mix(in srgb, var(--kg-accent) 16%, rgba(255, 255, 255, 0.07)) 0%,
+    transparent 68%
+  );
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card-lift:hover::before,
+.dodex-surface-quiet:hover::before,
+.theme-pill-card:hover::before {
+  opacity: 1;
+}
+
+.card-lift > *,
+.dodex-surface-quiet > *,
+.theme-pill-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* Open Editorial Page Header — ZERO Heavy Outer Box! (Riot Client / Apple Pro Aesthetic) */
@@ -201,15 +304,20 @@ body,
   position: relative;
 }
 
+/* Seamless Full-Width Hairline Divider (No Abrupt 220px Floating Bar!) */
 .dodex-page-header::after {
   content: '';
   position: absolute;
   left: 0;
+  right: 0;
   bottom: -1px;
-  width: 170px;
-  height: 1.5px;
-  background: linear-gradient(90deg, var(--kg-ambient-1), color-mix(in srgb, var(--kg-ambient-2) 60%, transparent), transparent);
-  opacity: 0.85;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kg-accent) 42%, transparent) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
   pointer-events: none;
 }
 
@@ -240,74 +348,143 @@ body,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 12px 30px rgba(0, 0, 0, 0.36);
 }
 
-/* Refined Tactile Buttons */
+/* Sculpted 3D-Bevel Studio Buttons with Cursor-Spotlight & Crystal Sheen FX */
 .dofus-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 11px;
-  border-radius: 8px;
+  padding: 6.5px 12px;
+  border-radius: 9px;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  background: color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-elevated) 94%, rgba(255, 255, 255, 0.05)) 0%,
+    color-mix(in srgb, var(--kg-bg-panel) 96%, #000) 100%
+  );
   color: var(--kg-text);
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, background 0.14s ease, filter 0.14s ease;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.2s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.dofus-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    130px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.12) 0%,
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.dofus-btn:hover::before {
+  opacity: 1;
 }
 
 .dofus-btn:hover {
-  border-color: rgba(255, 255, 255, 0.18);
-  background: color-mix(in srgb, var(--kg-bg-elevated) 100%, white 4%);
+  border-color: color-mix(in srgb, var(--kg-accent) 44%, rgba(255, 255, 255, 0.22));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-elevated) 100%, rgba(255, 255, 255, 0.08)) 0%,
+    color-mix(in srgb, var(--kg-bg-panel) 90%, rgba(255, 255, 255, 0.03)) 100%
+  );
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.65),
+    0 0 14px color-mix(in srgb, var(--kg-accent) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transform: translateY(-1px);
 }
 
-.dofus-btn:active {
-  transform: translateY(0);
+.dofus-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* Flagship Vivid Jewel CTA Button — Bulletproof Specificity so Hover NEVER Turns Black! */
+.dofus-btn.dofus-btn-primary,
 .dofus-btn-primary {
-  position: relative;
-  overflow: hidden;
   background: linear-gradient(
     135deg,
     var(--kg-accent) 0%,
-    color-mix(in srgb, var(--kg-accent) 55%, var(--kg-secondary)) 100%
+    color-mix(in srgb, var(--kg-accent) 48%, var(--kg-secondary)) 100%
   );
-  color: #ffffff;
-  border: 1px solid color-mix(in srgb, var(--kg-accent) 70%, white 28%);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  font-weight: 700;
+  color: var(--kg-on-accent, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--kg-highlight, #ffffff) 52%, var(--kg-accent));
+  text-shadow: none;
+  font-weight: 800;
   box-shadow:
-    0 2px 12px color-mix(in srgb, var(--kg-accent) 28%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    0 4px 16px rgba(0, 0, 0, 0.65),
+    0 4px 20px color-mix(in srgb, var(--kg-accent) 34%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
+.dofus-btn.dofus-btn-primary::after,
+.dofus-btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: translateX(-160%) skewX(-22deg);
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.dofus-btn.dofus-btn-primary:hover::after,
+.dofus-btn-primary:hover::after {
+  transform: translateX(260%) skewX(-22deg);
+}
+
+.dofus-btn.dofus-btn-primary:hover,
 .dofus-btn-primary:hover {
-  filter: brightness(1.08);
-  border-color: color-mix(in srgb, var(--kg-accent) 55%, white 45%);
-}
-
-.dofus-btn-emerald {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--kg-secondary) 86%, white 8%) 0%,
-    color-mix(in srgb, var(--kg-secondary) 72%, var(--kg-accent) 28%) 100%
+    color-mix(in srgb, var(--kg-highlight, #ffffff) 22%, var(--kg-accent)) 0%,
+    var(--kg-secondary) 100%
   );
-  color: #ffffff;
-  border: 1px solid color-mix(in srgb, var(--kg-secondary) 70%, white 26%);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  color: var(--kg-on-accent, #ffffff);
+  border-color: color-mix(in srgb, var(--kg-highlight, #ffffff) 82%, var(--kg-accent));
   box-shadow:
-    0 2px 12px color-mix(in srgb, var(--kg-secondary) 26%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    0 8px 26px rgba(0, 0, 0, 0.72),
+    0 6px 28px color-mix(in srgb, var(--kg-accent) 52%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56);
+  transform: translateY(-1.5px);
+}
+
+/* Sculpted Semantic Emerald Crystal — Bulletproof Hover Specificity! */
+.dofus-btn.dofus-btn-emerald,
+.dofus-btn-emerald {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.24) 0%, rgba(5, 150, 105, 0.14) 100%);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.46);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(16, 185, 129, 0.14),
+    inset 0 1px 0 rgba(167, 243, 208, 0.24);
   font-weight: 700;
 }
 
+.dofus-btn.dofus-btn-emerald:hover,
 .dofus-btn-emerald:hover {
-  filter: brightness(1.08);
-  border-color: color-mix(in srgb, var(--kg-secondary) 55%, white 45%);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.38) 0%, rgba(5, 150, 105, 0.26) 100%);
+  border-color: rgba(52, 211, 153, 0.82);
+  color: #ecfdf5;
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.65),
+    0 0 24px rgba(16, 185, 129, 0.3),
+    inset 0 1px 0 rgba(167, 243, 208, 0.38);
+  transform: translateY(-1.5px);
 }
 
 .dofus-btn-close {
@@ -361,51 +538,39 @@ body,
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2.5px 9px;
+  gap: 5px;
+  padding: 3px 9.5px;
   border-radius: 999px;
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  color: #f8f7fc;
+  color: var(--kg-highlight, #f8f9fd);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--kg-accent) 32%, #13131d) 0%,
-    color-mix(in srgb, var(--kg-secondary) 22%, #0c0c14) 100%
+    color-mix(in srgb, var(--kg-accent) 18%, var(--kg-bg-elevated)) 0%,
+    color-mix(in srgb, var(--kg-secondary) 10%, var(--kg-bg-panel)) 100%
   );
-  border: 1px solid color-mix(in srgb, var(--kg-accent) 62%, rgba(255, 255, 255, 0.16));
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 46%, rgba(255, 255, 255, 0.12));
   box-shadow:
-    0 2px 10px color-mix(in srgb, var(--kg-accent) 22%, rgba(0, 0, 0, 0.55)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
-}
-
-.coord-chip::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
-  animation: coordSheen 5.2s ease-in-out infinite;
-  pointer-events: none;
+    0 2px 10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, filter 0.16s ease, border-color 0.16s ease, color 0.15s ease;
 }
 
 .coord-chip:hover {
   transform: translateY(-1px) scale(1.03);
-  filter: brightness(1.1);
   background: linear-gradient(
     135deg,
     var(--kg-accent) 0%,
     var(--kg-secondary) 100%
   );
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  border-color: rgba(255, 255, 255, 0.55);
+  color: var(--kg-on-accent, #ffffff);
+  text-shadow: none;
+  border-color: color-mix(in srgb, var(--kg-highlight, #ffffff) 60%, transparent);
   box-shadow:
-    0 4px 16px color-mix(in srgb, var(--kg-accent) 46%, transparent),
+    0 4px 18px color-mix(in srgb, var(--kg-accent) 44%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
@@ -432,28 +597,28 @@ body,
   width: 100%;
   padding: 8px 11px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.095);
-  background: rgba(5, 6, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--kg-bg-base) 88%, rgba(255, 255, 255, 0.02));
   color: var(--kg-text);
   font-size: 12.5px;
   outline: none;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
 .dofus-input:focus {
-  border-color: color-mix(in srgb, var(--kg-accent) 75%, white 12%);
-  background: rgba(7, 8, 13, 0.9);
+  border-color: color-mix(in srgb, var(--kg-accent) 72%, white 14%);
+  background: var(--kg-bg-panel);
   box-shadow:
-    0 0 0 2.5px color-mix(in srgb, var(--kg-accent) 22%, transparent),
-    inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    0 0 0 2.5px color-mix(in srgb, var(--kg-accent) 20%, transparent),
+    inset 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .dofus-select {
   padding: 7px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #141720;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: var(--kg-bg-elevated);
   color: var(--kg-text);
   font-size: 12px;
   outline: none;
@@ -474,12 +639,96 @@ body,
   overflow: hidden;
 }
 
+/* Living Progress Bar with Traveling Specular Gleam + Glowing Tip */
+@keyframes progressGleam {
+  0% {
+    background-position: -180% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
 .dofus-progress-fill {
+  position: relative;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--kg-secondary), var(--kg-accent));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--kg-secondary) 55%, transparent);
-  transition: width 0.3s ease;
+  background: linear-gradient(
+    90deg,
+    var(--kg-secondary) 0%,
+    var(--kg-accent) 46%,
+    var(--kg-highlight, #ffffff) 52%,
+    var(--kg-accent) 58%,
+    var(--kg-secondary) 100%
+  );
+  background-size: 240% 100%;
+  animation: progressGleam 4.5s linear infinite;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--kg-accent) 52%, transparent);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Radar Ping Ring for Live Dofus Status & Active Indicators */
+@keyframes liveStatusPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  75%, 100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.fx-live-dot {
+  position: relative;
+  display: inline-flex;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+}
+
+.fx-live-dot.online::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: inherit;
+  animation: liveStatusPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Soft Levitating Dofus Egg / Emblem Showcase FX */
+.fx-egg-levitate {
+  animation: iconFloat 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--kg-accent) 44%, rgba(0, 0, 0, 0.75)));
+}
+
+/* Full-Mode Active Step Card Traveling Aurora Hairline Beacon */
+.quest-step-active-beacon {
+  position: relative;
+  overflow: hidden;
+}
+
+.quest-step-active-beacon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--fx-angle, 0deg),
+    transparent 0deg,
+    color-mix(in srgb, var(--kg-accent) 72%, transparent) 50deg,
+    color-mix(in srgb, var(--kg-highlight, #fff) 62%, transparent) 85deg,
+    color-mix(in srgb, var(--kg-secondary) 52%, transparent) 120deg,
+    transparent 170deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.75;
+  animation: fxOrbitBorder 8.5s linear infinite;
 }
 
 /* Navigation Rail — Sober, Refined, GPU-Smooth Sparkle Active State */
@@ -509,67 +758,344 @@ body,
   }
 }
 
+/* ==========================================
+   BORDERLESS LUMINOUS NAVIGATION + PER-ICON MOTION FX (60fps GPU)
+   ========================================== */
+
+@keyframes iconFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.06);
+  }
+}
+
+@keyframes iconKeyTilt {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  35% {
+    transform: rotate(-14deg) scale(1.08);
+  }
+  70% {
+    transform: rotate(9deg) scale(1.04);
+  }
+}
+
+@keyframes iconShieldPulse {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.1) translateY(-1.5px);
+  }
+}
+
+@keyframes iconDreamOrbit {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(12deg) scale(1.08);
+  }
+}
+
+@keyframes iconChestBounce {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-3px) rotate(-6deg) scale(1.07);
+  }
+  60% {
+    transform: translateY(-1px) rotate(5deg) scale(1.04);
+  }
+}
+
+@keyframes iconCoinGlint {
+  0%, 100% {
+    transform: rotateY(0deg) scale(1);
+  }
+  50% {
+    transform: rotateY(180deg) scale(1.08);
+  }
+}
+
+@keyframes iconOracleGlow {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--kg-accent) 45%, transparent));
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.1);
+    filter: drop-shadow(0 0 11px color-mix(in srgb, var(--kg-secondary) 85%, transparent));
+  }
+}
+
+@keyframes iconGearSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes activePillPulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scaleY(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes crestBreath {
+  0%, 100% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--kg-accent) 45%, transparent)); }
+  50% { filter: drop-shadow(0 0 5px var(--kg-accent)); }
+}
+
+@keyframes railReveal {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.nav-item:focus-visible {
+  outline: 1px solid var(--kg-accent);
+  outline-offset: -2px;
+}
+
+@keyframes crestDiamondPulse {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes crestEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.35) translateX(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1) translateX(0);
+  }
+}
+
 .nav-item {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   width: 100%;
-  padding: 9px 11px;
-  border-radius: 9px;
-  border: 1px solid transparent;
+  padding: 8.5px 4px 8.5px 12px;
+  border-radius: 10px;
+  border: none;
   background: transparent;
   color: var(--kg-text-muted);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease, color 0.18s ease;
   text-align: left;
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.052);
-  color: var(--kg-text);
-  transform: translateX(2px);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(255, 255, 255, 0.018) 65%,
+    transparent 100%
+  );
+  color: #ffffff;
+}
+
+.nav-item:is(:hover, :focus-visible) .nav-icon-wrap {
+  transform: translateY(-1px) scale(1.09);
+}
+
+.nav-item:active .nav-icon-wrap {
+  transform: scale(.94);
+  transition-duration: 85ms;
+}
+
+/* Hover Micro-Diamond Preview on Inactive Items */
+.nav-item:not(.active)::before {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--kg-accent) 70%, #ffffff 30%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--kg-accent) 65%, transparent);
+  transform: translateY(-50%) rotate(45deg) scale(0.2);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.nav-item:not(.active):is(:hover, :focus-visible)::before {
+  opacity: 0.9;
+  transform: translateY(-50%) rotate(45deg) scale(1);
 }
 
 .nav-item .nav-icon-wrap {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
   flex-shrink: 0;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, filter 0.2s ease;
+  background: transparent;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
 }
 
-.nav-item:hover .nav-icon-wrap {
-  transform: scale(1.08);
-  background: rgba(255, 255, 255, 0.06);
+/* Subtle Crisp Active Icon Illumination (Zero Awkward Clipped Circle Halo!) */
+.nav-item .nav-icon-wrap::before {
+  display: none;
 }
 
 .nav-item.active .nav-icon-wrap {
-  background: color-mix(in srgb, var(--kg-accent) 22%, rgba(255, 255, 255, 0.05));
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--kg-accent) 65%, transparent));
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--kg-accent) 65%, transparent));
 }
 
+/* Sculpted Architectural Active Nav Item — Directional Light Fan + Fading Specular Hairlines */
 .nav-item.active {
   background:
-    radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--kg-accent) 22%, transparent) 0%, transparent 72%),
-    linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 14%, rgba(255, 255, 255, 0.04)) 0%, rgba(16, 16, 24, 0.72) 100%);
-  border-color: color-mix(in srgb, var(--kg-accent) 42%, rgba(255, 255, 255, 0.12));
+    radial-gradient(
+      ellipse 88% 135% at 0% 50%,
+      color-mix(in srgb, var(--kg-accent) 22%, transparent) 0%,
+      color-mix(in srgb, var(--kg-secondary) 7%, transparent) 48%,
+      transparent 88%
+    );
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Whisper-thin Top & Bottom Refracted Glass Hairlines radiating from the Diamond Crest */
+.nav-item.active::before,
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  transform-origin: left;
+  animation: railReveal 440ms cubic-bezier(.2,.8,.2,1) both;
+  right: 12%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--kg-highlight, #ffffff) 48%, var(--kg-accent)) 0%,
+    color-mix(in srgb, var(--kg-accent) 26%, transparent) 38%,
+    transparent 100%
+  );
+}
+
+.nav-item.active::before {
+  top: 0;
+  opacity: 0.72;
+}
+
+.nav-item.active::after {
+  animation-delay: 65ms;
+  bottom: 0;
+  opacity: 0.42;
+}
+
+/* Sculpted Crystalline Diamond Spine SVG mounted on the Left Rail */
+.nav-rail-crest {
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  width: 14px;
+  height: 40px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 3;
+  animation:
+    crestEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both,
+    crestBreath 3.2s ease-in-out 0.26s infinite;
+}
+
+.nav-rail-crest-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crestDiamondPulse 3.2s ease-in-out infinite;
+}
+
+/* Per-Icon Characterful Animations (active = living idle motion; hover = instant play!) */
+.nav-item:hover .nav-fx-egg,
+.nav-item.active .nav-fx-egg,
+.hud-tab-btn:hover .nav-fx-egg,
+.hud-tab-btn.active .nav-fx-egg {
+  animation: iconFloat 2.4s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-key,
+.nav-item.active .nav-fx-key,
+.hud-tab-btn:hover .nav-fx-key,
+.hud-tab-btn.active .nav-fx-key {
+  animation: iconKeyTilt 1.9s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-shield,
+.nav-item.active .nav-fx-shield,
+.hud-tab-btn:hover .nav-fx-shield,
+.hud-tab-btn.active .nav-fx-shield {
+  animation: iconShieldPulse 2.1s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-dream,
+.nav-item.active .nav-fx-dream {
+  animation: iconDreamOrbit 2.6s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-chest,
+.nav-item.active .nav-fx-chest,
+.hud-tab-btn:hover .nav-fx-chest,
+.hud-tab-btn.active .nav-fx-chest {
+  animation: iconChestBounce 1.5s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-coin,
+.nav-item.active .nav-fx-coin,
+.hud-tab-btn:hover .nav-fx-coin,
+.hud-tab-btn.active .nav-fx-coin {
+  animation: iconCoinGlint 2.2s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-oracle,
+.nav-item.active .nav-fx-oracle {
+  animation: iconOracleGlow 2.4s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-users,
+.nav-item.active .nav-fx-users {
+  animation: iconShieldPulse 2.2s ease-in-out infinite;
+}
+
+.nav-item:hover .nav-fx-gear {
+  animation: iconGearSpin 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nav-item.active .nav-fx-gear {
+  animation: iconGearSpin 7s linear infinite;
 }
 
 .nav-sparkle {
-  position: absolute;
-  border-radius: 999px;
-  pointer-events: none;
-  will-change: transform, opacity;
-  animation: navSparkleFloat 2.6s ease-in-out infinite;
+  display: none;
 }
 
 .nav-sparkle-1 {
@@ -626,9 +1152,9 @@ body,
 }
 
 .dofus-badge-green {
-  background: color-mix(in srgb, var(--kg-secondary) 18%, transparent);
-  border-color: color-mix(in srgb, var(--kg-secondary) 45%, transparent);
-  color: color-mix(in srgb, var(--kg-secondary) 92%, white 25%);
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
 }
 
 /* Toast Notification */
@@ -645,9 +1171,13 @@ body,
 
 .dofus-toast {
   animation: toastIn 0.2s ease-out;
-  background: linear-gradient(135deg, rgba(22, 26, 36, 0.97), rgba(14, 16, 22, 0.98));
-  border: 1px solid color-mix(in srgb, var(--kg-accent) 65%, transparent);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 18px color-mix(in srgb, var(--kg-accent) 22%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--kg-bg-elevated) 96%, #000 4%) 0%,
+    color-mix(in srgb, var(--kg-bg-base) 98%, #000 2%) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 62%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 22px color-mix(in srgb, var(--kg-accent) 22%, transparent);
   border-radius: 10px;
   padding: 10px 14px;
 }
@@ -656,16 +1186,47 @@ body,
   user-select: text;
 }
 
-/* Living Dofus 3 Unity UI Animations */
+/* Silky Studio View Entrance + Spring Check FX */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(8px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
+}
+
+@keyframes checkSpringPop {
+  0% {
+    transform: scale(0.76);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Interactive Hub / Module Card Micro-FX */
+.module-card .module-arrow {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.module-card:hover .module-arrow {
+  transform: translateX(4px);
+  color: #ffffff !important;
+}
+
+.module-card .module-icon-well {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.module-card:hover .module-icon-well {
+  transform: scale(1.07);
+  box-shadow: 0 0 18px var(--mod-glow, rgba(255, 255, 255, 0.15));
 }
 
 @keyframes orbFloat {
@@ -804,7 +1365,7 @@ body,
 
 .dodex-egg-svg {
   animation: dodexEggBob 3.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 9px rgba(168, 85, 247, 0.48)) drop-shadow(0 0 4px rgba(229, 180, 84, 0.32));
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--kg-accent) 48%, transparent)) drop-shadow(0 0 4px color-mix(in srgb, var(--kg-secondary) 32%, transparent));
 }
 
 .dodex-egg-aura {
@@ -843,13 +1404,17 @@ body,
   font-size: 11px;
   line-height: 1.42;
   color: var(--kg-text);
-  background: linear-gradient(160deg, rgba(24, 28, 39, 0.97) 0%, rgba(12, 14, 20, 0.98) 100%);
-  border: 1px solid color-mix(in srgb, var(--kg-accent) 58%, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--kg-bg-elevated) 96%, #000 4%) 0%,
+    color-mix(in srgb, var(--kg-bg-base) 98%, #000 2%) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 55%, rgba(255, 255, 255, 0.12));
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.72),
-    0 0 18px color-mix(in srgb, var(--kg-accent) 18%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(12px);
+    0 14px 36px rgba(0, 0, 0, 0.82),
+    0 0 20px color-mix(in srgb, var(--kg-accent) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(14px);
 }
 
 /* Custom DofusPicker (Replaces ugly native HTML select) */
@@ -1168,7 +1733,11 @@ body,
   width: 196px;
   flex-shrink: 0;
   border-right: 1px solid var(--kg-border);
-  background: rgba(5, 5, 8, 0.88);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-panel) 96%, #000) 0%,
+    color-mix(in srgb, var(--kg-bg-base) 98%, #000) 100%
+  );
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
@@ -1267,7 +1836,10 @@ body,
   .dodex-sidebar {
     width: 64px !important;
     padding: 10px 7px !important;
-    overflow: hidden;
+    overflow: visible !important;
+  }
+  .dodex-sidebar::before {
+    left: 7px;
   }
   .dodex-sidebar .sidebar-label,
   .dodex-sidebar .sidebar-expanded-only,
@@ -1277,7 +1849,18 @@ body,
   }
   .dodex-sidebar .nav-item {
     justify-content: center;
-    padding: 8px 6px;
+    padding: 8px 6px 8px 8px;
+  }
+  .dodex-sidebar .nav-rail-crest {
+    left: -4px;
+  }
+  .dodex-sidebar .nav-item.active::before,
+  .dodex-sidebar .nav-item.active::after {
+    left: 5px;
+    right: 6px;
+  }
+  .dodex-sidebar .nav-item:not(.active)::before {
+    left: -1px;
   }
   .catalog-filter-bar {
     grid-template-columns: 1fr;
@@ -1364,13 +1947,39 @@ body,
    ========================================== */
 
 .dodex-sidebar {
-  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease;
+  position: relative;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.045);
+}
+
+/* Precision Machined Vertical Track Hairline behind the Sculpted Active Crest */
+.dodex-sidebar::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 40px;
+  bottom: 18px;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.055) 14%,
+    color-mix(in srgb, var(--kg-accent) 16%, rgba(255, 255, 255, 0.045)) 50%,
+    rgba(255, 255, 255, 0.055) 86%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 0;
 }
 
 .dodex-sidebar.collapsed {
-  width: 62px !important;
+  width: 64px !important;
   padding: 10px 7px !important;
-  overflow: hidden;
+  overflow: visible;
+}
+
+.dodex-sidebar.collapsed::before {
+  left: 7px;
 }
 
 .dodex-sidebar.collapsed .sidebar-label,
@@ -1381,7 +1990,102 @@ body,
 
 .dodex-sidebar.collapsed .nav-item {
   justify-content: center;
-  padding: 8px 6px;
+  padding: 8px 6px 8px 8px;
+}
+
+.dodex-sidebar.collapsed .nav-rail-crest {
+  left: -4px;
+}
+
+.dodex-sidebar.collapsed .nav-item.active::before,
+.dodex-sidebar.collapsed .nav-item.active::after {
+  left: 5px;
+  right: 6px;
+}
+
+.dodex-sidebar.collapsed .nav-item:not(.active)::before {
+  left: -1px;
+}
+
+/* Sculpted Collapsed Section Divider with Tiny Center Diamond */
+.sidebar-rail-divider {
+  position: relative;
+  height: 1px;
+  margin: 5px 6px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.11) 50%, transparent 100%);
+}
+
+.sidebar-rail-divider::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  background: color-mix(in srgb, var(--kg-accent) 52%, rgba(255, 255, 255, 0.35));
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* Sculpted Obsidian Titlebar Command Search Pill */
+.dodex-cmd-pill {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-base) 92%, #000) 0%,
+    color-mix(in srgb, var(--kg-bg-panel) 96%, #000) 100%
+  );
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+  color: var(--kg-text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.2s ease, color 0.16s ease;
+}
+
+.dodex-cmd-pill:hover {
+  border-color: color-mix(in srgb, var(--kg-accent) 44%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.72),
+    0 0 16px color-mix(in srgb, var(--kg-accent) 14%, transparent);
+  color: #ffffff;
+}
+
+/* Active Mission Breadcrumb Pill */
+.dodex-mission-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3.5px 10px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 36%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-accent) 14%, var(--kg-bg-elevated)) 0%,
+    color-mix(in srgb, var(--kg-bg-base) 92%, transparent) 100%
+  );
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 240px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.15s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dodex-mission-pill:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--kg-accent) 68%, #fff 14%);
+  box-shadow:
+    0 4px 14px color-mix(in srgb, var(--kg-accent) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .sidebar-section-title {
@@ -1404,7 +2108,7 @@ body,
   font-family: 'JetBrains Mono', monospace;
 }
 
-.nav-item:hover .sidebar-kbd {
+.nav-item:is(:hover, :focus-visible) .sidebar-kbd {
   opacity: 0.78;
 }
 
@@ -1466,11 +2170,16 @@ body,
   width: 342px;
   flex-shrink: 0;
   border-left: 1px solid rgba(255, 255, 255, 0.075);
-  background: linear-gradient(180deg, rgba(10, 10, 15, 0.96) 0%, rgba(6, 6, 9, 0.98) 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--kg-bg-panel) 96%, transparent) 0%,
+    color-mix(in srgb, var(--kg-bg-base) 98%, transparent) 100%
+  );
   display: flex;
   flex-direction: column;
   min-height: 0;
   animation: splitSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: background 0.35s ease;
 }
 
 @media (max-width: 980px) {
@@ -1521,9 +2230,10 @@ body,
 }
 
 .studio-seg-tab.active {
-  color: #fff;
-  background: linear-gradient(135deg, var(--kg-accent) 0%, var(--kg-secondary) 100%);
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--kg-accent) 36%, transparent);
+  color: #ffffff;
+  background: color-mix(in srgb, var(--kg-accent) 24%, var(--kg-bg-elevated));
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 /* ==========================================
@@ -1553,13 +2263,13 @@ body,
   animation: glassSheetIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   background:
     radial-gradient(ellipse 80% 45% at 50% -10%, color-mix(in srgb, var(--kg-ambient-1) 14%, transparent) 0%, transparent 72%),
-    rgba(11, 11, 17, 0.86);
+    color-mix(in srgb, var(--kg-bg-elevated) 92%, rgba(4, 4, 8, 0.92));
   backdrop-filter: blur(26px) saturate(150%);
   -webkit-backdrop-filter: blur(26px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
   box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.85),
+    0 24px 64px rgba(0, 0, 0, 0.8),
     0 0 0 1px rgba(255, 255, 255, 0.04) inset,
     0 1px 0 rgba(255, 255, 255, 0.14) inset;
 }
@@ -1747,9 +2457,525 @@ select:focus-visible {
   outline-offset: 1px;
 }
 
+/* ==========================================
+   GAME-INTEGRATED COMPACT HUD & MICRO OVERLAY (v2.8 AAA POLISH)
+   ========================================== */
+
+.hud-game-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background:
+    radial-gradient(ellipse 110% 38% at 50% -14%, color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 18%, transparent) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-panel) 96%, #000) 0%, color-mix(in srgb, var(--kg-bg-base) 99%, #000) 100%);
+  border: 1px solid color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 28%, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition: background 0.35s ease;
+}
+
+.hud-game-shell::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 90%, white 18%) 50%,
+    transparent 100%
+  );
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* Unified Hero Quest Header — Quiet Obsidian Surface (Zero Heavy Colored Frame!) */
+.hud-quest-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  padding: 9px 11px 10px;
+  background:
+    radial-gradient(ellipse 80% 90% at 8% 0%, color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 14%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* RPG Active Step Focus Card — Living Aurora Traveling Edge Light (Subtle & Premium!) */
+.hud-step-focus-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  background:
+    radial-gradient(ellipse 90% 55% at 10% 0%, color-mix(in srgb, var(--kg-accent) 11%, transparent) 0%, transparent 72%),
+    linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.085);
+}
+
+.hud-step-focus-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--fx-angle, 0deg),
+    transparent 0deg,
+    color-mix(in srgb, var(--kg-accent) 68%, transparent) 55deg,
+    color-mix(in srgb, var(--kg-secondary) 55%, transparent) 95deg,
+    transparent 155deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.72;
+  animation: fxOrbitBorder 8s linear infinite;
+}
+
+/* Harmonized HUD Primary CTA (Matches Active Dofus/Series Accent, Zero Color Clash!) */
+.hud-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 10.8px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  color: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 65%, white 28%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 92%, white 6%) 0%,
+    color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 72%, #000 28%) 100%
+  );
+  box-shadow:
+    0 3px 14px color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.hud-cta-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.hud-cta-btn:active {
+  transform: translateY(0);
+}
+
+.hud-cta-btn.emerald {
+  border-color: rgba(52, 211, 153, 0.7);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  box-shadow:
+    0 3px 14px rgba(16, 185, 129, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Calm Tonal Callout Line inside Step Card */
+.hud-tip-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-left: 2px solid var(--tip-color, var(--hud-accent, var(--kg-accent)));
+  font-size: 10.3px;
+  line-height: 1.4;
+}
+
+/* Quiet Upcoming Step Timeline Row */
+.hud-timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.hud-timeline-row:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.hud-timeline-row.active {
+  background: color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 13%, rgba(255, 255, 255, 0.02));
+  border-color: color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 36%, transparent);
+}
+
+.hud-size-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1.5px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.hud-size-btn {
+  border: none;
+  background: transparent;
+  color: var(--kg-text-dim);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5.5px;
+  border-radius: 5px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: all 0.14s ease;
+}
+
+.hud-size-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.hud-size-btn.active {
+  color: #fff;
+  background: color-mix(in srgb, var(--hud-accent, var(--kg-accent)) 45%, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Sleek Borderless Underline Tab Strip (Zero Heavy Box!) */
+.hud-tab-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  padding: 3px 6px 0;
+  background: rgba(5, 6, 10, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  position: relative;
+  z-index: 2;
+}
+
+.hud-tab-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  padding: 5px 1px 6px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--kg-text-dim);
+  font-size: 8.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  min-width: 0;
+}
+
+.hud-tab-btn:hover {
+  color: var(--kg-text);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.hud-tab-btn.active {
+  color: #ffffff;
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.hud-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--kg-accent), var(--kg-secondary));
+  box-shadow: 0 0 10px var(--kg-accent);
+}
+
+.hud-tab-btn.active img {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--kg-accent) 65%, transparent));
+}
+
+@media (max-width: 285px) {
+  .hud-tab-label {
+    display: none;
+  }
+  .hud-tab-btn {
+    padding: 5px 1px;
+  }
+}
+
+/* ==========================================
+   UNIFIED GUIDES HUB & CONTEXT BREADCRUMB BAR
+   ========================================== */
+
+.dodex-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 18px;
+  background: color-mix(in srgb, var(--kg-bg-panel) 84%, transparent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 6;
+  transition: background 0.35s ease;
+}
+
+.guides-subnav-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 5px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--kg-bg-panel) 88%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Compact Studio Theme Swatch Pills */
+.theme-pill-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  min-width: 0;
+}
+
+.theme-pill-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.theme-mini-chip {
+  width: 28px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.guides-cockpit-grid {
+  display: grid;
+  grid-template-columns: minmax(235px, 285px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.guides-chain-sticky {
+  position: sticky;
+  top: 10px;
+  max-height: calc(100vh - 190px);
+}
+
+.step-num-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.055);
+  color: #e2e8f0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.step-num-badge:hover {
+  border-color: color-mix(in srgb, var(--kg-accent) 55%, white 15%);
+  color: #fff;
+}
+
+.step-num-badge.active {
+  background: color-mix(in srgb, var(--kg-accent) 24%, rgba(16, 16, 26, 0.9));
+  border-color: var(--kg-accent);
+  color: #fff;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--kg-accent) 32%, transparent);
+}
+
+.step-num-badge.done {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.58);
+  color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.26);
+  animation: checkSpringPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dungeons-master-grid {
+  display: grid;
+  grid-template-columns: minmax(245px, 305px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.hunt-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(238px, 278px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+/* Museum-Grade 14-Dofus Gallery Showcase FX */
+.dofus-gallery-card .dofus-gallery-pedestal {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.24s ease;
+}
+
+.dofus-gallery-card .dofus-gallery-egg {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+}
+
+.dofus-gallery-card .dofus-gallery-watermark {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.dofus-gallery-card:hover .dofus-gallery-pedestal {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px var(--dofus-glow, rgba(255, 255, 255, 0.16));
+}
+
+.dofus-gallery-card:hover .dofus-gallery-egg {
+  transform: translateY(-3px) scale(1.1);
+  filter: drop-shadow(0 6px 12px var(--dofus-glow, rgba(255, 255, 255, 0.24)));
+}
+
+.dofus-gallery-card:hover .dofus-gallery-watermark {
+  transform: scale(1.1) rotate(-5deg);
+  opacity: 0.15 !important;
+}
+
+/* Sculpted Obsidian Treasure Hunt Compass Instrument */
+.hunt-compass-well {
+  position: relative;
+  padding: 10px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--kg-accent) 10%, transparent) 0%, transparent 66%),
+    linear-gradient(160deg, rgba(8, 8, 10, 0.92) 0%, rgba(2, 2, 4, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.hunt-compass-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--kg-accent) 16%, rgba(12, 12, 14, 0.96)), rgba(3, 3, 5, 0.98));
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 34%, rgba(255, 255, 255, 0.08));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 14px color-mix(in srgb, var(--kg-accent) 12%, transparent);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.hunt-dir-key {
+  justify-content: center !important;
+  padding: 0 !important;
+  font-weight: 800 !important;
+  border-radius: 10px !important;
+}
+
+/* Ocre Archimonstre Card Portrait Micro-FX */
+.ocre-card .ocre-portrait-btn {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.ocre-card:hover .ocre-portrait-btn {
+  transform: scale(1.06);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+
+/* Character Profile Trophy Egg & Hero Silhouette Micro-FX */
+.profile-card .profile-hero-silhouette {
+  transition: opacity 0.28s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-card:hover .profile-hero-silhouette {
+  opacity: 0.24 !important;
+  transform: scale(1.04) translateX(-3px);
+}
+
+.trophy-egg-slot {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.2s ease;
+}
+
+.trophy-egg-slot:hover {
+  transform: translateY(-2px) scale(1.12);
+  opacity: 1 !important;
+  z-index: 2;
+}
+
+@media (max-width: 860px) {
+  .guides-cockpit-grid,
+  .dungeons-master-grid,
+  .hunt-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .guides-chain-sticky {
+    position: static;
+    max-height: 300px;
+  }
+}
 
 
 
 
 
 
+
+
+@media (prefers-reduced-motion: reduce) {
+  .dodex-sidebar .nav-item,
+  .dodex-sidebar .nav-item *,
+  .dodex-sidebar .nav-item::before,
+  .dodex-sidebar .nav-item::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .dodex-sidebar .nav-item:hover { transform: none; }
+}

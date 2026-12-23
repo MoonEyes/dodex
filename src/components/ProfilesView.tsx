@@ -209,7 +209,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       <img
                         src={gender === 'male' ? c.maleHeadUrl : c.femaleHeadUrl}
                         alt={c.name}
-                        style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover', background: '#11131a' }}
+                        style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover', background: 'var(--kg-bg-base)' }}
                       />
                       <img
                         src={c.symbolUrl}
@@ -221,7 +221,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                           width: 18,
                           height: 18,
                           borderRadius: 999,
-                          background: '#12141b',
+                          background: 'var(--kg-bg-elevated)',
                           border: `1px solid ${c.color}`,
                         }}
                       />
@@ -256,20 +256,6 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                 value={server}
                 options={DOFUS_SERVERS.map((s) => ({ value: s, label: s }))}
                 onChange={setServer}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
-                Niveau (1 – 200)
-              </label>
-              <input
-                type="number"
-                className="dofus-input"
-                min={1}
-                max={200}
-                value={level}
-                onChange={(e) => setLevel(Number(e.target.value))}
               />
             </div>
           </div>
@@ -345,9 +331,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           return (
             <div
               key={p.id}
-              className={`${isActive ? 'dofus-panel-accent' : 'dofus-panel'} card-lift`}
+              className={`${isActive ? 'dofus-panel-accent' : 'dofus-panel'} card-lift profile-card`}
               style={{
-                padding: 14,
+                padding: 15,
                 cursor: 'pointer',
                 borderColor: isActive ? cls.color : undefined,
                 position: 'relative',
@@ -359,12 +345,13 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                 src={cls.unityAvatarUrl}
                 alt=""
                 aria-hidden="true"
+                className="profile-hero-silhouette"
                 style={{
                   position: 'absolute',
                   right: 0,
                   top: 0,
                   height: '100%',
-                  width: 150,
+                  width: 156,
                   objectFit: 'cover',
                   objectPosition: 'center 20%',
                   opacity: 0.16,
@@ -373,7 +360,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,0.9) 0%, transparent 100%)',
                 }}
               />
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, position: 'relative', zIndex: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                   <div style={{ position: 'relative' }}>
                     <img
@@ -384,7 +371,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         height: 52,
                         borderRadius: 11,
                         border: `2px solid ${cls.color}`,
-                        background: '#0f1117',
+                        background: 'var(--kg-bg-base)',
+                        boxShadow: isActive ? `0 0 16px ${cls.color}44` : 'none',
                       }}
                     />
                     <img
@@ -397,7 +385,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         width: 22,
                         height: 22,
                         borderRadius: 999,
-                        background: '#12141b',
+                        background: 'var(--kg-bg-elevated)',
                         border: `1.5px solid ${cls.color}`,
                       }}
                     />
@@ -410,7 +398,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       {isActive && <span className="dofus-badge dofus-badge-green">Actif</span>}
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-                      {cls.name} • Niv. {p.level} • {p.server}
+                      {cls.name} · {p.server}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--kg-accent)', marginTop: 3, fontWeight: 600, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       <span>{p.completedQuestIds.length} quêtes</span>
@@ -473,21 +461,23 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   return (
                     <div
                       key={rm.id}
+                      className="trophy-egg-slot"
                       title={`${rm.name} : ${done}/${allQ.length} quêtes`}
                       style={{
                         width: 28,
                         height: 28,
                         borderRadius: 7,
-                        background: unlocked ? `${rm.bannerAccent}2c` : 'rgba(0,0,0,0.35)',
+                        background: unlocked ? `${rm.bannerAccent}2c` : 'rgba(0,0,0,0.48)',
                         border: unlocked
                           ? `1px solid ${rm.bannerAccent}`
                           : inProgress
-                            ? '1px dashed rgba(229,169,60,0.5)'
-                            : '1px solid rgba(255,255,255,0.06)',
+                            ? '1px dashed color-mix(in srgb, var(--kg-accent) 60%, transparent)'
+                            : '1px solid rgba(255,255,255,0.065)',
+                        boxShadow: unlocked ? `0 0 10px ${rm.bannerAccent}38` : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        opacity: unlocked ? 1 : inProgress ? 0.72 : 0.25,
+                        opacity: unlocked ? 1 : inProgress ? 0.76 : 0.28,
                       }}
                     >
                       <img src={rm.iconUrl} alt={rm.name} style={{ width: 20, height: 20, objectFit: 'contain' }} />

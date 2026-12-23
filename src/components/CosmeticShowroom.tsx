@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
 import {
   Award,
@@ -728,7 +729,7 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
               ] as const
             ).map(([key, label]) => (
               <div
-                key={key}
+                key={key} className="palette-swatch"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -837,23 +838,9 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
             </div>
           </div>
 
-          {/* All 14 Dofus 3.0 Cosmetic Category Tabs */}
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            {allCategoryTabs.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`dofus-btn ${cosCategory === cat.id ? 'dofus-btn-primary' : ''}`}
-                style={{ padding: '3.5px 7.5px', fontSize: 10, whiteSpace: 'nowrap' }}
-                onClick={() => {
-                  setCosCategory(cat.id);
-                  setVisibleCount(48);
-                }}
-              >
-                {cat.label} <span style={{ opacity: 0.72 }}>({cat.count})</span>
-              </button>
-            ))}
-          </div>
+          <ChoicePanel label="Catégorie d’apparat" value={cosCategory} columns={3}
+            options={allCategoryTabs.map(cat => ({id:cat.id,label:cat.label,badge:cat.count}))}
+            onSelect={id => {setCosCategory(id); setVisibleCount(48);}}/>
 
           {cosCategory === 'ornament' ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 6, maxHeight: 375, overflowY: 'auto', paddingRight: 3 }}>
@@ -991,7 +978,7 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
                   <button
                     key={`${item.category}-${item.skinId}-${item.itemId || 0}`}
                     type="button"
-                    className={`cosmetic-tile ${isEquipped ? 'selected' : ''}`}
+                    aria-pressed={isEquipped} className={`cosmetic-tile ${isEquipped ? 'selected' : ''}`}
                     onClick={() =>
                       onChangeCosmetics({
                         ...cosmetics,
@@ -1032,7 +1019,7 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
                         maxWidth: '100%',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.25,
                         padding: '0 2px',
                       }}
                     >

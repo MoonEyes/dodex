@@ -176,6 +176,7 @@ export const DofusUnityCanvas: React.FC<DofusUnityCanvasProps> = ({
         );
         if (!cancelled) setLoading(false);
       } catch (primaryErr) {
+        if (cancelled) return;
         try {
           await playback.renderLook(
             look,
@@ -238,12 +239,13 @@ export const DofusUnityCanvas: React.FC<DofusUnityCanvasProps> = ({
         </div>
       )}
 
-      {errorMsg ? (
+      {errorMsg && (
         <div style={{ fontSize: 11, color: '#fca5a5', textAlign: 'center', padding: 16 }}>
           {errorMsg}
         </div>
-      ) : (
+      )}
         <canvas
+          hidden={!!errorMsg}
           ref={canvasRef}
           data-dodex-unity="1"
           style={{
@@ -267,7 +269,6 @@ export const DofusUnityCanvas: React.FC<DofusUnityCanvasProps> = ({
             filter: 'drop-shadow(0 16px 26px rgba(0,0,0,0.82))',
           }}
         />
-      )}
     </div>
   );
 };

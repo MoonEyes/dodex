@@ -1,8 +1,37 @@
-import { defineConfig } from 'vite';
+import { defineConfig, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'module';
+import path from 'path';
+
+const require = createRequire(import.meta.url);
+
+function dplnDevProxyPlugin(): Plugin {
+  return {
+    name: 'dodex-dpln-dev-proxy',
+    configureServer(server) {
+      const { fetchDplnQuestGuide } = require('./electron/dplnScraper.cjs');
+      const cacheDir = path.resolve(process.cwd(), '.dpln-dev-cache');
+      server.middlewares.use('/api/dpln-guide', async (req, res) => {
+        try {
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          const questName = urlObj.searchParams.get('name') || '';
+          const dplnSlug = urlObj.searchParams.get('slug') || '';
+          const data = await fetchDplnQuestGuide(questName, dplnSlug, cacheDir);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: Boolean(data), data: data || null }));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, data: null }));
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), dplnDevProxyPlugin()],
   base: './',
   server: {
     port: 5173,

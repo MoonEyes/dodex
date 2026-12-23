@@ -1,3 +1,7 @@
+import { Inspection } from './Inspection';
+import { ChoicePanel, SectionNav } from './EclipseNav';
+import { workshop } from './NavigationItems';
+import './Equipment.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
@@ -66,18 +70,21 @@ import { CommunityBuild, CommunityCatalog, SEED_COMMUNITY_BUILDS } from './Commu
 import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './CosmeticShowroom';
 import { DamageSimulator } from './DamageSimulator';
 import { ForgemagieView } from './ForgemagieView';
+import { StuffCatalogBrowser } from './StuffCatalogBrowser';
 import { exportCharacterShowcasePng } from '../utils/exportShowcaseCard';
 import { resolveBuildUnityPreview } from '../utils/buildUnityPreview';
 import { fetchCloudCommunityBuilds, publishCloudCommunityBuild } from '../services/cloudSync';
 
 interface StuffsViewProps {
   profile: CharacterProfile;
+  studioTab: StudioTab;
+  setStudioTab: (tab: StudioTab) => void;
   initialStuffId?: string | null;
   onAskAi: (prompt: string) => void;
   onOpenExternal: (url: string) => void;
 }
 
-type StudioTab = 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch' | 'fm';
+export type StudioTab = 'browse' | 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch' | 'fm';
 
 interface PersistedPlayerLook {
   classId: number;
@@ -106,8 +113,8 @@ const ARMORY_STAT_FILTERS: { id: number | null; label: string }[] = [
   { id: 25, label: 'Puiss' },
 ];
 
-export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId, onAskAi, onOpenExternal }) => {
-  const [studioTab, setStudioTab] = useState<StudioTab>('meta');
+export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab, profile, initialStuffId, onAskAi, onOpenExternal }) => {
+
 
   const loadLookForProfile = (p: CharacterProfile): PersistedPlayerLook | null => {
     try {
@@ -151,6 +158,15 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
       setCosmetics({});
     }
   }, [profile.id, profile.classId, profile.gender]);
+  const [inspect, setInspect] = useState(false);
+  const [hiddenSlots, hideSlots] = useState<string[]>([]);
+  const modelKey = 'dodex.models.' + profile.id;
+  const [models, setModels] = useState<Record<number,number>>({});
+  useEffect(() => {
+    hideSlots([]);
+    try { setModels(JSON.parse(localStorage.getItem(modelKey) || '{}') ?? {}); }
+    catch { setModels({}); }
+  }, [modelKey]);
   const [paperdollLookMode, setPaperdollLookMode] = useState<'stuff' | 'apparat' | 'base'>('stuff');
   const [direction, setDirection] = useState<number>(1);
   const [animPaused, setAnimPaused] = useState<boolean>(false);
@@ -228,6 +244,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
   const [copiedBuild, setCopiedBuild] = useState(false);
   const [showImportBar, setShowImportBar] = useState(false);
   const [showActionsMenu, setShowActionsMenu] = useState(false);
+  useEffect(() => setShowActionsMenu(false), [studioTab]);
   const [importCode, setImportCode] = useState('');
   const [importError, setImportError] = useState('');
   const [importingBuild, setImportingBuild] = useState(false);
@@ -256,7 +273,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
 
   useEffect(() => {
     if (initialStuffId) {
-      setStudioTab('meta');
+
       setSelectedId(initialStuffId);
       setLevelFilter('0');
       setElementFilter('Tous');
@@ -895,6 +912,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
     () =>
       resolveBuildUnityPreview(
         getSlotItem,
+        (id) => models[id] || (itemDetailsMap.get(id)?.appearanceId ?? 0),
         (id, fallback) => itemDetailsMap.get(id)?.iconUrl || fallback
       ),
     [
@@ -904,7 +922,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
       lowCostMode,
       lowCostVariant,
       activeMetaStuff,
-      itemDetailsMap,
+      itemDetailsMap, models,
     ]
   );
 
@@ -912,8 +930,8 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
     if (paperdollLookMode === 'base') return [];
     if (paperdollLookMode === 'apparat') return getWearableUnitySkins(cosmetics);
     // 'stuff' mode: project active build's Unity gear (Coiffe, Cape, Bouclier, Arme)
-    return buildUnityPreview.extraSkins;
-  }, [paperdollLookMode, cosmetics, buildUnityPreview]);
+    return buildUnityPreview.projectedSlots.filter(x => !hiddenSlots.includes(x.slot)).map(x => x.skinId);
+  }, [paperdollLookMode, cosmetics, buildUnityPreview, hiddenSlots]);
 
   const classPickerOptions: PickerOption[] = DOFUS_CLASSES.map((c) => ({
     value: String(c.id),
@@ -944,7 +962,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
     'Farm',
   ].map((el) => ({ value: el, label: el === 'Tous' ? 'Tous éléments' : el }));
 
-  const levelOptions: PickerOption[] = [0, 30, 60, 100, 110, 125, 150, 165, 180, 199, 200].map((lvl) => ({
+  const levelOptions: PickerOption[] = [0, 30, 60, 80, 100, 110, 125, 150, 165, 180, 199, 200].map((lvl) => ({
     value: String(lvl),
     label: lvl === 0 ? 'Tous niveaux' : `Niveau ${lvl}`,
   }));
@@ -985,7 +1003,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
         <div style={{ position: 'relative' }}>
           <button
             type="button"
-            className={`jewel-slot ${isSelected ? 'selected' : ''}`}
+            aria-pressed={isSelected} aria-label={item ? `${slot} · ${item.name}` : `${slot} vide`} className={`jewel-slot ${isSelected ? 'selected' : ''}`}
             style={{
               borderStyle: item ? 'solid' : 'dashed',
               borderColor: isSelected
@@ -1079,7 +1097,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
   const activeExoSpec = getExoSpec(inspectedItem?.exo);
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+    <div data-workshop={studioTab} className="anim-fade-up equipment-view" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
       {/* OPEN EDITORIAL STUDIO HEADER (Zero Heavy Box!) */}
       <div className="dodex-page-header" style={{ gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -1091,41 +1109,18 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
               </h2>
             </div>
 
-            {/* Clean 7-Tab Studio Switcher (sliding OLED pill styling + official Dofus icons) */}
-            <div className="studio-seg-track">
-              {(
-                [
-                  { id: 'meta', label: 'Builds Méta', icon: Flame, img: '' },
-                  { id: 'creator', label: 'Créateur', icon: Wand2, img: '' },
-                  { id: 'showroom', label: 'Showroom', icon: Shirt, img: '' },
-                  { id: 'catalog', label: `Catalogue (${communityBuilds.length})`, icon: Users, img: '' },
-                  { id: 'compare', label: 'Comparateur', icon: Scale, img: '' },
-                  { id: 'poutch', label: 'Poutch DPS', icon: Crosshair, img: DOFUS_UI_ICONS.poutchIngball },
-                  { id: 'fm', label: 'Forgemagie', icon: Wrench, img: DOFUS_UI_ICONS.runeGaPa },
-                ] as const
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const active = studioTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`studio-seg-tab ${active ? 'active' : ''}`}
-                    onClick={() => {
-                      setStudioTab(tab.id);
-                      setShowActionsMenu(false);
-                    }}
-                  >
-                    {tab.img ? (
-                      <img src={tab.img} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
-                    ) : (
-                      <Icon size={12} />
-                    )}{' '}
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SectionNav label="Atelier Équipements">
+              {workshop.slice(0,4).map(tab => (
+                <button key={tab.id} type="button" aria-pressed={studioTab === tab.id}
+                  className={studioTab === tab.id ? 'active' : ''}
+                  onClick={() => {setStudioTab(tab.id); setShowActionsMenu(false);}}>
+                  {tab.icon}{tab.label}
+                  {tab.id === 'catalog' && <b>{communityBuilds.length}</b>}
+                </button>
+              ))}
+              <ChoicePanel label="Outils" value={studioTab} options={workshop.slice(4)} mode="tools"
+                onSelect={tab => {setStudioTab(tab); setShowActionsMenu(false);}} />
+            </SectionNav>
           </div>
 
           {/* Zen Decluttered Primary Actions + Secondary Actions Menu */}
@@ -1338,6 +1333,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
               type="button"
               className="dofus-btn"
               style={{ padding: '6px 9px', fontSize: 11, color: '#fca5a5' }}
+              disabled={!Object.keys(creatorItems).length && !creatorDofus.some(Boolean)}
               title="Vider tous les emplacements pour partir de zéro"
               onClick={() => {
                 setCreatorItems({});
@@ -1509,6 +1505,24 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
         )}
       </div>
 
+      {/* TAB: CATALOGUE STUFFS (TOUTES CLASSES & TOUTES TRANCHES 30 -> 200) */}
+      {studioTab === 'browse' && (
+        <StuffCatalogBrowser
+          selectedClassId={classId}
+          onSelectClass={handleClassChange}
+          onOpenBuildInStudio={(stuffId, lowCost) => {
+            setLevelFilter('0');
+            setElementFilter('Tous');
+            setSelectedId(stuffId);
+            setLowCostMode(Boolean(lowCost));
+            setMetaOverrides({});
+            setMetaDofusOverrides({});
+            setStudioTab('meta');
+          }}
+          onAskAi={onAskAi}
+        />
+      )}
+
       {/* TAB: SHOWROOM COSMÉTIQUE UNITY */}
       {studioTab === 'showroom' && (
         <CosmeticShowroom
@@ -1642,6 +1656,21 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <button type="button" className="dofus-btn" style={{padding:'5px 9px',fontSize:11}} onClick={()=>setInspect(true)}>Inspection</button>
+                  {inspect && <Inspection
+                    close={()=>setInspect(false)} getItem={getSlotItem}
+                    actual={id=>itemDetailsMap.get(id)?.appearanceId ?? 0}
+                    models={models} assign={(id,value)=>{
+                      const next={...models};
+                      if(value) next[id]=value; else delete next[id];
+                      localStorage.setItem(modelKey,JSON.stringify(next));
+                      setModels(next);
+                    }}
+                    hidden={hiddenSlots} hide={hideSlots}
+                    mode={paperdollLookMode} change={setPaperdollLookMode}
+                    avatar={{classId,gender,faceIndex,direction,colors:charColors,extraSkins:extraUnitySkins,hasWings:paperdollLookMode==='apparat' && !!cosmetics.wing}}
+                    turn={setDirection} paused={animPaused} pause={setAnimPaused}
+                  />}
                   {/* 3-Mode Unity Paperdoll Switcher: Stuff équipé / Apparat Showroom / Modèle Nu */}
                   <div
                     className="titlebar-pill"
@@ -1783,7 +1812,8 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                     </span>
                   )}
 
-                  <DofusUnityCanvas
+                  {!inspect && <DofusUnityCanvas
+                    key={paperdollLookMode}
                     classId={classId}
                     gender={gender}
                     faceIndex={faceIndex}
@@ -1793,7 +1823,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                     hasWings={Boolean(paperdollLookMode === 'apparat' && cosmetics.wing)}
                     scale={2.45}
                     paused={animPaused}
-                  />
+                  />}
 
                   {/* Live Equipped Familier / Montilier Companion Badge in Stuff Preview Mode */}
                   {paperdollLookMode === 'stuff' && buildUnityPreview.companion && (
@@ -1892,7 +1922,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                         <button
                           type="button"
                           onClick={() => setInspectedTarget({ kind: 'dofus', index: idx })}
-                          className={`paperdoll-dofus-slot ${isSel ? 'selected' : ''}`}
+                          aria-pressed={isSel} className={`paperdoll-dofus-slot ${isSel ? 'selected' : ''}`}
                         >
                           {d ? (
                             <>
@@ -1990,7 +2020,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                     { label: 'Crit', val: `${computedStats.crit}%`, iconUrl: DOFUS_STAT_ICONS.crit, color: '#c084fc', bg: 'rgba(168,85,247,0.13)' },
                   ].map((g) => (
                     <div
-                      key={g.label}
+                      key={g.label} className="work-stat"
                       style={{
                         padding: '8px 6px',
                         borderRadius: 10,
@@ -2062,7 +2092,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                     return (
                       <div
                         key={row.label}
-                        className="dodex-surface-quiet"
+                        className="dodex-surface-quiet work-stat-line"
                         style={{
                           position: 'relative',
                           overflow: 'hidden',
@@ -2440,20 +2470,9 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                 />
               </div>
 
-              {/* Quick Stat Filter Pills */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {ARMORY_STAT_FILTERS.map((sf) => (
-                  <button
-                    key={sf.label}
-                    type="button"
-                    className={`dofus-btn ${armoryStatId === sf.id ? 'dofus-btn-primary' : ''}`}
-                    style={{ padding: '3px 8px', fontSize: 10 }}
-                    onClick={() => setArmoryStatId(sf.id)}
-                  >
-                    {sf.label}
-                  </button>
-                ))}
-              </div>
+              <ChoicePanel label="Caractéristique" value={armoryStatId ?? 'all'} columns={3}
+                options={ARMORY_STAT_FILTERS.map(sf => ({id:sf.id ?? 'all' as const,label:sf.label}))}
+                onSelect={id => setArmoryStatId(id === 'all' ? null : id)}/>
 
               {searchingSwap ? (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7 }}>
@@ -2474,7 +2493,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ profile, initialStuffId,
                       key={res.id}
                       type="button"
                       onClick={() => handleEquipSwap(res)}
-                      className="dodex-surface-quiet"
+                      className="dodex-surface-quiet armory-result"
                       style={{
                         display: 'flex',
                         alignItems: 'center',

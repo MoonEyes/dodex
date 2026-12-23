@@ -1,3 +1,7 @@
+import { DofusUnityCanvas, getOfficialUnityColors } from './DofusUnityCanvas';
+import { getWearableUnitySkins } from './CosmeticShowroom';
+import { SectionNav } from './EclipseNav';
+import './HubView.css';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -8,16 +12,19 @@ import {
   Flame,
   PanelRight,
   Pin,
+  Egg,
+  ScrollText,
   Shield,
+  Swords,
   Sparkles,
 } from 'lucide-react';
-import { CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
+import { ActiveGuideFocus, CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
 import { getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
 import { META_STUFFS } from '../data/metaStuffs';
-import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
@@ -25,11 +32,16 @@ import { PortalsWidget } from './PortalsWidget';
 import { addItemsToShoppingList } from '../services/shoppingList';
 
 interface HubViewProps {
+  lite: boolean;
+  onStudio: () => void;
   profile: CharacterProfile;
   activeRoadmap: DofusRoadmap;
+  guideFocus: ActiveGuideFocus;
   dofusWindows: DofusWindowInfo[];
   onNavigate: (tab: 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
+  onResumeActiveGuide: () => void;
+  onFollowInHud: (focus: ActiveGuideFocus) => void;
   onOpenLiveQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onEnterHud: () => void;
@@ -37,22 +49,33 @@ interface HubViewProps {
 }
 
 export const HubView: React.FC<HubViewProps> = ({
-  profile,
+  profile, lite, onStudio,
   activeRoadmap,
+  guideFocus,
   dofusWindows,
   onNavigate,
   onSelectRoadmap,
+  onResumeActiveGuide,
+  onFollowInHud,
   onOpenLiveQuest,
   onTravel,
   onEnterHud,
   onOpenExternal,
 }) => {
+  const [routineTab, setRoutineTab] = useState<'almanax' | 'dailies' | 'portals' | 'zaaps'>('almanax');
+  const [angle, turn] = useState(1);
+  const look = React.useMemo(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('dodex_player_look_'+profile.id) || 'null');
+      return saved?.classId === profile.classId && saved.gender === profile.gender ? saved : null;
+    } catch { return null; }
+  }, [profile.id, profile.classId, profile.gender]);
   const cls = getClassById(profile.classId);
   const allActiveQuests = activeRoadmap.phases.flatMap((p) => p.quests);
   const doneActive = allActiveQuests.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length;
   const pctActive = allActiveQuests.length ? Math.round((doneActive / allActiveQuests.length) * 100) : 0;
   const nextQuest =
-    allActiveQuests.find((q) => !profile.completedQuestIds.includes(q.dofusdbId)) || allActiveQuests[0];
+    allActiveQuests.find((q) => !profile.completedQuestIds.includes(q.dofusdbId));
   const nextCoord = nextQuest?.steps[0]?.coords?.[0];
 
   const unlockedDofusCount = DOFUS_ROADMAPS.filter((rm) => {
@@ -63,9 +86,11 @@ export const HubView: React.FC<HubViewProps> = ({
   const doneAchCount = (profile.completedAchievements || []).length;
   const totalAchCount = DUNGEON_BOSSES.reduce((acc, b) => acc + b.achievements.length, 0);
 
-  const recommendedStuff =
-    META_STUFFS.find((s) => s.recommendedClassIds.includes(profile.classId) && s.levelBracket <= profile.level + 20) ||
-    META_STUFFS[0];
+  const eligible = META_STUFFS.filter(s => s.levelBracket <= profile.level);
+  const preferred = eligible.filter(s => s.recommendedClassIds.includes(profile.classId));
+  const recommendedStuff = (preferred.length ? preferred : eligible)
+    .sort((a,b) => b.levelBracket-a.levelBracket)[0] ??
+    [...META_STUFFS].sort((a,b)=>a.levelBracket-b.levelBracket)[0];
 
   // Live Daily + 7-Day Upcoming Almanax (with per-day "Acheté / Préparé" monocompte checklist!)
   const [almanax, setAlmanax] = useState<DailyAlmanax | null>(null);
@@ -116,7 +141,7 @@ export const HubView: React.FC<HubViewProps> = ({
   };
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 26 }}>
+    <div className="anim-fade-up hub" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingBottom: 26 }}>
       {/* OPEN CINEMATIC RIOT/APPLE HERO STAGE (Zero Heavy Box!) */}
       <div
         className="dodex-page-header"
@@ -127,151 +152,60 @@ export const HubView: React.FC<HubViewProps> = ({
           gap: 16,
         }}
       >
-        {/* Official Ankama Dofus 3 Unity Hero Silhouette fading seamlessly into open OLED space */}
-        <img
-          src={cls.unityAvatarUrl}
-          alt=""
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: -10,
-            top: -12,
-            height: '125%',
-            width: 310,
-            objectFit: 'cover',
-            objectPosition: 'center 20%',
-            opacity: 0.2,
-            pointerEvents: 'none',
-            maskImage: 'radial-gradient(ellipse 85% 95% at 75% 45%, rgba(0,0,0,0.95) 0%, transparent 80%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 85% 95% at 75% 45%, rgba(0,0,0,0.95) 0%, transparent 80%)',
-          }}
-        />
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, position: 'relative', zIndex: 2 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
-            <div
-              style={{
-                width: 68,
-                height: 68,
-                borderRadius: 16,
-                padding: 3,
-                background: `radial-gradient(circle at top, ${cls.color}36, rgba(8,8,12,0.9))`,
-                border: `1.5px solid ${cls.color}aa`,
-                boxShadow: `0 10px 26px ${cls.color}28`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative',
-              }}
-            >
-              <img
-                src={profile.gender === 'male' ? cls.maleHeadUrl : cls.femaleHeadUrl}
-                alt={cls.name}
-                style={{ width: '100%', height: '100%', borderRadius: 12, objectFit: 'contain' }}
-              />
-              <img
-                src={cls.symbolUrl}
-                alt=""
-                style={{
-                  position: 'absolute',
-                  right: -6,
-                  bottom: -6,
-                  width: 22,
-                  height: 22,
-                  borderRadius: 999,
-                  background: '#09090e',
-                  border: `1.5px solid ${cls.color}`,
-                }}
-              />
-            </div>
-
+        <section className="ec-hero">
+          <div className="ec-orbit">
+            <div className="ec-disc" aria-hidden="true"/>
+            <DofusUnityCanvas classId={profile.classId} gender={profile.gender} faceIndex={look?.faceIndex ?? 0}
+              colors={look?.colors ?? getOfficialUnityColors(profile.classId,profile.gender)}
+              extraSkins={getWearableUnitySkins(look?.cosmetics ?? {})} direction={angle}
+              paused={lite || matchMedia('(prefers-reduced-motion: reduce)').matches}/>
+            {[-1,1].map(d=><button key={d} aria-label={d<0?'Rotation gauche':'Rotation droite'} onClick={()=>turn(a=>(a+d+8)%8)}>{d<0?'‹':'›'}</button>)}
+          </div>
+          <div className="ec-intro">
+            <small>{cls.name} · Niv. {profile.level} · {profile.server}</small>
+            <h1 className="font-dofus">Bienvenue, {profile.name}</h1>
+            <p>{dofusWindows.length ? 'Dofus ouvert' : 'Dofus hors ligne'} · {profile.pinnedQuestIds.length === 0 ? 'Aucune quête épinglée' : profile.pinnedQuestIds.length === 1 ? '1 quête épinglée' : profile.pinnedQuestIds.length + ' quêtes épinglées'}</p>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 800,
-                    letterSpacing: '0.1em',
-                    textTransform: 'uppercase',
-                    color: cls.color,
-                  }}
-                >
-                  {cls.name} · Niv. {profile.level} · {profile.server}
-                </span>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: dofusWindows.length > 0 ? '#6ee7b7' : 'var(--kg-text-dim)',
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 99,
-                      background: dofusWindows.length > 0 ? '#22c55e' : '#52525b',
-                      boxShadow: dofusWindows.length > 0 ? '0 0 8px #22c55e' : 'none',
-                    }}
-                  />
-                  {dofusWindows.length > 0 ? dofusWindows[0].MainWindowTitle.split(' - ')[0] : 'Dofus hors-ligne'}
-                </span>
-              </div>
-              <h1 className="font-dofus" style={{ fontSize: 25, fontWeight: 800, color: '#faf9fd', marginTop: 3, letterSpacing: '-0.03em' }}>
-                Bienvenue, {profile.name}
-              </h1>
+              <button className="dofus-btn dofus-btn-primary" onClick={onStudio}><Shield size={14}/> Studio 3D</button>
+              <button className="dofus-btn" onClick={onEnterHud}><PanelRight size={14}/> Mode HUD</button>
             </div>
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-            <button type="button" className="dofus-btn dofus-btn-primary" onClick={onEnterHud}>
-              <PanelRight size={13} /> HUD In-Game
-            </button>
-            <button type="button" className="dofus-btn" onClick={() => onNavigate('beginner')}>
-              <img src={DOFUS_UI_ICONS.beginnerManual} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Débutant
-            </button>
-            <button type="button" className="dofus-btn" onClick={() => onNavigate('hunt')}>
-              <img src={DOFUS_UI_ICONS.treasureChest} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Chasse
-            </button>
-            <button type="button" className="dofus-btn" onClick={() => onNavigate('ocre')}>
-              <img src={DOFUS_UI_ICONS.dofusOcre} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} /> Ocre
-            </button>
-            <button type="button" className="dofus-btn" onClick={() => onNavigate('ai')}>
-              <Sparkles size={13} style={{ color: 'var(--kg-accent)' }} /> Oracle
-            </button>
+          <div className="ec-agenda">
+            <small>Journal du jour</small>
+            <button onClick={onResumeActiveGuide}><Compass size={17}/><span>Reprendre le guide<b>{guideFocus.kind==='category'?guideFocus.categoryName:nextQuest?.name ?? 'Parcours terminé'}</b></span><ArrowRight size={15}/></button>
+            <button aria-pressed={almanaxDone} onClick={toggleAlmanaxDone}>{almanaxDone?<CheckCircle2 size={17}/>:<Circle size={17}/>}<span>Offrande de l’Almanax<b>{almanaxDone?'Validée aujourd’hui':'Marquer comme faite'}</b></span></button>
           </div>
-        </div>
+        </section>
 
         {/* QUIET BORDERLESS TONAL KPI STRIP (Staggered Entrance!) */}
-        <div className="stagger-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, position: 'relative', zIndex: 2 }}>
+        <div className="stagger-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10, position: 'relative', zIndex: 2 }}>
           {[
-            { label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: '#faf9fd', target: 'quests' as const },
-            { label: 'Dofus complétés', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', target: 'dofus' as const },
-            { label: 'Succès Boss', value: `${doneAchCount} / ${totalAchCount}`, sub: 'Donjons & Délocks', color: 'var(--kg-secondary)', target: 'dungeons' as const },
-            { label: 'Auto-Travel', value: '~0.3s', sub: 'Win32 Direct Unity', color: '#4ade80', target: 'hunt' as const },
+            { icon: ScrollText, label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: '#faf9fd', onClick: () => onNavigate('quests') },
+            { icon: Egg, label: 'Dofus complétés', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', onClick: () => onNavigate('dofus') },
+            { icon: Swords, label: 'Succès Boss', value: `${doneAchCount} / ${totalAchCount}`, sub: 'Donjons & Délocks', color: 'var(--kg-secondary)', onClick: () => onNavigate('dungeons') },
+            { icon: Flame, label: 'Série en cours', value: `${pctActive}%`, sub: `${doneActive}/${allActiveQuests.length} · ${activeRoadmap.name}`, color: '#4ade80', onClick: onResumeActiveGuide },
           ].map((kpi) => (
             <button
               key={kpi.label}
               type="button"
-              onClick={() => onNavigate(kpi.target)}
-              className="dodex-surface-quiet"
+              onClick={kpi.onClick}
+              className="dodex-surface-quiet hub-stat"
               style={{
-                padding: '11px 13px',
+                padding: '12px 14px',
                 textAlign: 'left',
                 cursor: 'pointer',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 600, color: 'var(--kg-text-muted)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: 'var(--kg-text-muted)' }}>
                 <span>{kpi.label}</span>
-                <span style={{ width: 6, height: 6, borderRadius: 99, background: kpi.color, opacity: 0.9 }} />
+                <span className="hub-emblem" style={{ color: kpi.color }} aria-hidden="true">
+                  <kpi.icon size={16} strokeWidth={1.65} />
+                </span>
               </div>
-              <div className="font-dofus tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: kpi.color, marginTop: 4, letterSpacing: '-0.02em' }}>
+              <div className="font-dofus tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: kpi.color, marginTop: 4, letterSpacing: '-0.02em' }}>
                 {kpi.value}
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--kg-text-dim)', marginTop: 1 }}>{kpi.sub}</div>
+              <div style={{ fontSize: 11, color: 'var(--kg-text-dim)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{kpi.sub}</div>
             </button>
           ))}
         </div>
@@ -279,19 +213,20 @@ export const HubView: React.FC<HubViewProps> = ({
 
       {/* RESUME ACTIVE GUIDE + RECOMMENDED META STUFF */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 12 }}>
-        {/* Resume Card */}
+        {/* Resume Card — Harmonized Obsidian Surface (Zero Clashing Outer Frame!) */}
         <div
-          className="dofus-panel card-lift"
+          className="dofus-panel card-lift hub-feature"
           style={{
             padding: 15,
-            background: `linear-gradient(145deg, ${activeRoadmap.bannerAccent}1c 0%, rgba(16,18,25,0.95) 65%)`,
-            borderColor: `${activeRoadmap.bannerAccent}55`,
+            background: `radial-gradient(ellipse 60% 70% at 10% 35%, color-mix(in srgb, var(--kg-accent) 12%, transparent) 0%, transparent 72%), linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-elevated) 62%, var(--kg-bg-panel)) 0%, var(--kg-bg-panel) 100%)`,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
             gap: 11,
           }}
         >
+          <span className="hub-glint" aria-hidden="true" />
+          <Compass className="hub-compass" size={112} strokeWidth={0.65} aria-hidden="true" />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="dofus-badge dofus-badge-gold">
@@ -302,16 +237,27 @@ export const HubView: React.FC<HubViewProps> = ({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginTop: 10 }}>
               <img
-                src={activeRoadmap.iconUrl}
+                src={
+                  guideFocus.kind === 'category'
+                    ? getOfficialQuestCategoryIcon(guideFocus.categoryName)
+                    : activeRoadmap.iconUrl
+                }
                 alt={activeRoadmap.name}
-                style={{ width: 44, height: 44, objectFit: 'contain' }}
+                className="fx-egg-levitate"
+                style={{ width: 46, height: 46, objectFit: 'contain' }}
               />
               <div>
                 <h3 className="font-dofus" style={{ fontSize: 16, color: '#fff' }}>
-                  {activeRoadmap.name}
+                  {guideFocus.kind === 'category' ? guideFocus.categoryName : activeRoadmap.name}
                 </h3>
                 <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
-                  Prochaine étape : <strong style={{ color: '#fff' }}>{nextQuest?.name || 'Terminé !'}</strong>
+                  {guideFocus.kind === 'category'
+                    ? 'Série officielle DofusDB · Synchronisée avec le HUD'
+                    : (
+                      <>
+                        Prochaine étape : <strong style={{ color: '#fff' }}>{nextQuest?.name || 'Terminé !'}</strong>
+                      </>
+                    )}
                 </div>
               </div>
             </div>
@@ -322,25 +268,31 @@ export const HubView: React.FC<HubViewProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            {nextCoord && (
+            {nextCoord && guideFocus.kind === 'roadmap' && (
               <CoordChip x={nextCoord.x} y={nextCoord.y} label={nextCoord.label || 'Prochaine map'} onTravel={onTravel} />
             )}
-            <button
-              type="button"
-              className="dofus-btn"
-              onClick={() => {
-                onSelectRoadmap(activeRoadmap.id);
-                onNavigate('dofus');
-              }}
-            >
-              Ouvrir le guide <ArrowRight size={13} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
+              <button
+                type="button"
+                className="dofus-btn dofus-btn-primary"
+                onClick={() => onFollowInHud(guideFocus)}
+              >
+                <PanelRight size={13} /> HUD Compact
+              </button>
+              <button
+                type="button"
+                className="dofus-btn"
+                onClick={onResumeActiveGuide}
+              >
+                Suivi Actif <ArrowRight size={13} />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Meta Stuff Quick Peek */}
         <div
-          className="dofus-panel card-lift"
+          className="dofus-panel card-lift hub-feature"
           style={{
             padding: 15,
             display: 'flex',
@@ -349,10 +301,11 @@ export const HubView: React.FC<HubViewProps> = ({
             gap: 11,
           }}
         >
+          <span className="hub-glint" aria-hidden="true" />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="dofus-badge dofus-badge-green">
-                <Shield size={10} /> Stuff Meta ATM ({cls.name})
+                <Shield size={10} /> {recommendedStuff.levelBracket > profile.level ? 'Prochain palier' : 'Équipement conseillé'}
               </span>
               <span className="dofus-badge">
                 {recommendedStuff.statsSummary.pa}/{recommendedStuff.statsSummary.pm} • Niv. {recommendedStuff.levelBracket}
@@ -368,6 +321,7 @@ export const HubView: React.FC<HubViewProps> = ({
               {recommendedStuff.items.slice(0, 7).map((it) => (
                 <div
                   key={it.slot}
+                  className="hub-gear"
                   title={`${it.slot} : ${it.name}`}
                   style={{
                     width: 34,
@@ -387,238 +341,299 @@ export const HubView: React.FC<HubViewProps> = ({
           </div>
 
           <button type="button" className="dofus-btn" onClick={() => onNavigate('stuffs')}>
-            Voir tous les Meilleurs Stuffs ATM <ArrowRight size={13} />
+            Ouvrir le Catalogue Stuffs (30 → 200) <ArrowRight size={13} />
           </button>
         </div>
       </div>
 
-      {/* LIVE DAILY + 7-DAY UPCOMING ALMANAX PLANNER (MONOCOMPTE HDV ANTICIPATION) */}
-      {(almanax || upcomingAlmanax.length > 0) && (
-        <div
-          className="dofus-panel"
-          style={{
-            padding: '13px 15px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 11,
-            borderColor: almanaxDone
-              ? 'color-mix(in srgb, var(--kg-secondary) 44%, transparent)'
-              : 'color-mix(in srgb, var(--kg-accent) 26%, rgba(255,255,255,0.06))',
-          }}
-        >
-          {almanax && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11, flex: 1, minWidth: 240 }}>
-                <div className="paperdoll-icon-box" style={{ width: 46, height: 46 }}>
-                  {almanax.itemIconUrl && (
-                    <img
-                      src={almanax.itemIconUrl}
-                      alt={almanax.itemName}
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      style={{ width: 36, height: 36, objectFit: 'contain' }}
-                    />
-                  )}
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                    <span className="dofus-badge dofus-badge-gold">
-                      <Calendar size={10} /> Almanax du Jour
-                    </span>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fff' }}>
-                      Offrande : <span style={{ color: 'var(--kg-accent)' }}>{almanax.quantity}× {almanax.itemName}</span>
-                    </span>
-                  </div>
-                  <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 3, lineHeight: 1.4 }}>
-                    <strong style={{ color: '#e2e8f0' }}>{almanax.bonusTitle} :</strong> {almanax.bonusDesc}
-                  </p>
-                </div>
-              </div>
+      {/* UNIFIED DAILY ROUTINE & WORLD TOOLS PANEL (Replaces 4 stacked vertical walls!) */}
+      <div className="dofus-panel" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <Compass size={14} style={{ color: 'var(--kg-accent)' }} />
+            <span className="font-dofus" style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>
+              Routine & Monde des Douze
+            </span>
+          </div>
+          <SectionNav label="Routine">
+            {(
+              [
+                { id: 'almanax' as const, label: 'Almanax 7j', icon: DOFUS_UI_ICONS.roseDesSables },
+                { id: 'dailies' as const, label: 'Quotidiennes', icon: DOFUS_UI_ICONS.questsScroll },
+                { id: 'portals' as const, label: 'Portails', icon: DOFUS_UI_ICONS.orichor },
+                { id: 'zaaps' as const, label: 'Zaaps Favoris', icon: DOFUS_UI_ICONS.zaapPortal },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`studio-seg-tab ${routineTab === t.id ? 'active' : ''}`}
+                style={{ padding: '4.5px 9px', fontSize: 10.5 }}
+                onClick={() => setRoutineTab(t.id)}
+              >
+                <img src={t.icon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} />
+                {t.label}
+              </button>
+            ))}
+          </SectionNav>
+        </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <CoordChip x={-4} y={-24} label="Sanctuaire Almanax" onTravel={onTravel} compact />
-                <button
-                  type="button"
-                  className={`dofus-btn ${almanaxDone ? 'dofus-btn-emerald' : ''}`}
-                  style={{ padding: '4.5px 10px', fontSize: 11 }}
-                  onClick={toggleAlmanaxDone}
-                >
-                  {almanaxDone ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                  {almanaxDone ? 'Fait' : 'Valider'}
-                </button>
-                {upcomingAlmanax.length > 1 && (
+        {/* SUBTAB 1: ALMANAX 7J */}
+        {routineTab === 'almanax' && (almanax || upcomingAlmanax.length > 0) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            {almanax && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 11, flex: 1, minWidth: 240 }}>
+                  <div className="paperdoll-icon-box" style={{ width: 44, height: 44 }}>
+                    {almanax.itemIconUrl && (
+                      <img
+                        src={almanax.itemIconUrl}
+                        alt={almanax.itemName}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        style={{ width: 34, height: 34, objectFit: 'contain' }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                      <span className="dofus-badge dofus-badge-gold">
+                        <Calendar size={10} /> Aujourd'hui
+                      </span>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fff' }}>
+                        Offrande : <span style={{ color: 'var(--kg-accent)' }}>{almanax.quantity}× {almanax.itemName}</span>
+                      </span>
+                    </div>
+                    <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 3, lineHeight: 1.4 }}>
+                      <strong style={{ color: '#e2e8f0' }}>{almanax.bonusTitle} :</strong> {almanax.bonusDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                  <CoordChip x={-4} y={-24} label="Sanctuaire Almanax" onTravel={onTravel} compact />
                   <button
                     type="button"
-                    className="dofus-btn"
-                    style={{ padding: '4.5px 9px', fontSize: 10.5 }}
-                    onClick={() => setShowWeekAlmanax((v) => !v)}
+                    className={`dofus-btn ${almanaxDone ? 'dofus-btn-emerald' : ''}`}
+                    style={{ padding: '4.5px 10px', fontSize: 11 }}
+                    onClick={toggleAlmanaxDone}
                   >
-                    {showWeekAlmanax ? 'Masquer 7j' : 'Prévoir 7j'}
+                    {almanaxDone ? <CheckCircle2 size={13} /> : <Circle size={13} />}
+                    {almanaxDone ? 'Fait' : 'Valider'}
                   </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 7-Day Upcoming HDV Anticipation Strip */}
-          {showWeekAlmanax && upcomingAlmanax.length > 1 && (
-            <div style={{ paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.055)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--kg-text-dim)' }}>
-                  Offrandes des 7 prochains jours · Anticipation HDV (clique pour cocher acheté)
-                </span>
-                <button
-                  type="button"
-                  className={`dofus-btn ${almanaxCartSent ? 'dofus-btn-emerald' : ''}`}
-                  style={{ padding: '2.5px 8px', fontSize: 10 }}
-                  onClick={() => {
-                    const pending = upcomingAlmanax
-                      .slice(0, 7)
-                      .filter((d) => !boughtDates.includes(d.date));
-                    if (!pending.length) return;
-                    addItemsToShoppingList(
-                      profile.id,
-                      pending.map((d) => ({ name: d.itemName, qty: d.quantity, iconUrl: d.itemIconUrl })),
-                      'Almanax 7j'
-                    );
-                    setAlmanaxCartSent(true);
-                    setTimeout(() => setAlmanaxCartSent(false), 2200);
-                  }}
-                >
-                  {almanaxCartSent ? '✓ Envoyé au Panier HDV' : '+ Panier HDV (7j)'}
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 7 }}>
-                {upcomingAlmanax.slice(1, 7).map((day) => {
-                  const bought = boughtDates.includes(day.date);
-                  const dObj = new Date(`${day.date}T12:00:00`);
-                  const dayLabel = Number.isNaN(dObj.getTime())
-                    ? day.date
-                    : dObj.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-                  return (
+                  {upcomingAlmanax.length > 1 && (
                     <button
-                      key={day.date}
                       type="button"
-                      onClick={() => toggleBoughtDate(day.date)}
-                      className="dodex-surface-quiet"
-                      title={`${day.bonusTitle} : ${day.bonusDesc}`}
-                      style={{
-                        padding: '8px 9px',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 5,
-                        minWidth: 0,
-                        width: '100%',
-                        overflow: 'hidden',
-                        borderColor: bought ? 'rgba(16,185,129,0.42)' : undefined,
-                        background: bought ? 'rgba(16,185,129,0.08)' : undefined,
-                      }}
+                      className="dofus-btn"
+                      style={{ padding: '4.5px 9px', fontSize: 10.5 }}
+                      onClick={() => setShowWeekAlmanax((v) => !v)}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, width: '100%' }}>
-                        <span style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', color: bought ? '#6ee7b7' : 'var(--kg-accent)' }}>
-                          {dayLabel}
-                        </span>
-                        {bought ? (
-                          <CheckCircle2 size={12} style={{ color: '#10b981', flexShrink: 0 }} />
-                        ) : (
-                          <Circle size={12} style={{ color: 'var(--kg-text-dim)', flexShrink: 0 }} />
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, width: '100%' }}>
-                        {day.itemIconUrl && (
-                          <img
-                            src={day.itemIconUrl}
-                            alt=""
-                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }}
-                          />
-                        )}
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#faf9fd', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: bought ? 'line-through' : 'none' }}>
-                            {day.quantity}× {day.itemName}
-                          </div>
-                          <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {day.bonusTitle}
+                      {showWeekAlmanax ? 'Masquer 7j' : 'Prévoir 7j'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {showWeekAlmanax && upcomingAlmanax.length > 1 && (
+              <div style={{ paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.055)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--kg-text-dim)' }}>
+                    Anticipation HDV 7 jours (clique pour cocher acheté)
+                  </span>
+                  <button
+                    type="button"
+                    className={`dofus-btn ${almanaxCartSent ? 'dofus-btn-emerald' : ''}`}
+                    style={{ padding: '2.5px 8px', fontSize: 10 }}
+                    onClick={() => {
+                      const pending = upcomingAlmanax
+                        .slice(0, 7)
+                        .filter((d) => !boughtDates.includes(d.date));
+                      if (!pending.length) return;
+                      addItemsToShoppingList(
+                        profile.id,
+                        pending.map((d) => ({ name: d.itemName, qty: d.quantity, iconUrl: d.itemIconUrl })),
+                        'Almanax 7j'
+                      );
+                      setAlmanaxCartSent(true);
+                      setTimeout(() => setAlmanaxCartSent(false), 2200);
+                    }}
+                  >
+                    {almanaxCartSent ? '✓ Envoyé au Panier HDV' : '+ Panier HDV (7j)'}
+                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 7 }}>
+                  {upcomingAlmanax.slice(1, 7).map((day) => {
+                    const bought = boughtDates.includes(day.date);
+                    const dObj = new Date(`${day.date}T12:00:00`);
+                    const dayLabel = Number.isNaN(dObj.getTime())
+                      ? day.date
+                      : dObj.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        onClick={() => toggleBoughtDate(day.date)}
+                        className="dodex-surface-quiet"
+                        title={`${day.bonusTitle} : ${day.bonusDesc}`}
+                        style={{
+                          padding: '8px 9px',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 5,
+                          minWidth: 0,
+                          width: '100%',
+                          overflow: 'hidden',
+                          borderColor: bought ? 'rgba(16,185,129,0.42)' : undefined,
+                          background: bought ? 'rgba(16,185,129,0.08)' : undefined,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, width: '100%' }}>
+                          <span style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', color: bought ? '#6ee7b7' : 'var(--kg-accent)' }}>
+                            {dayLabel}
+                          </span>
+                          {bought ? (
+                            <CheckCircle2 size={12} style={{ color: '#10b981', flexShrink: 0 }} />
+                          ) : (
+                            <Circle size={12} style={{ color: 'var(--kg-text-dim)', flexShrink: 0 }} />
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, width: '100%' }}>
+                          {day.itemIconUrl && (
+                            <img
+                              src={day.itemIconUrl}
+                              alt=""
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }}
+                            />
+                          )}
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#faf9fd', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: bought ? 'line-through' : 'none' }}>
+                              {day.quantity}× {day.itemName}
+                            </div>
+                            <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {day.bonusTitle}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
 
-      {/* QUICK ACCESS MODULES GRID WITH OFFICIAL DOFUS ICONS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
+        {/* SUBTAB 2: QUOTIDIENNES */}
+        {routineTab === 'dailies' && <DailiesTracker profileId={profile.id} onTravel={onTravel} />}
+
+        {/* SUBTAB 3: PORTAILS DIMENSIONNELS */}
+        {routineTab === 'portals' && (
+          <PortalsWidget server={profile.server} onTravel={onTravel} onOpenExternal={onOpenExternal} />
+        )}
+
+        {/* SUBTAB 4: ZAAPS FAVORIS */}
+        {routineTab === 'zaaps' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <CoordChip x={5} y={-18} label="Astrub" onTravel={onTravel} />
+              <CoordChip x={-32} y={-56} label="Bonta" onTravel={onTravel} />
+              <CoordChip x={-26} y={35} label="Brâkmar" onTravel={onTravel} />
+              <CoordChip x={-78} y={-41} label="Frigost" onTravel={onTravel} />
+              <CoordChip x={20} y={-29} label="Pandala" onTravel={onTravel} />
+              <CoordChip x={-46} y={18} label="Otomaï" onTravel={onTravel} />
+              <CoordChip x={-83} y={-15} label="Crocuzko" onTravel={onTravel} />
+              <CoordChip x={25} y={-4} label="Wabbits" onTravel={onTravel} />
+              <CoordChip x={35} y={12} label="Moon" onTravel={onTravel} />
+              <CoordChip x={13} y={26} label="Sufokia" onTravel={onTravel} />
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('wanted')}>
+                <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Avis & Brisage
+              </button>
+              <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('dreams')}>
+                <img src={DOFUS_UI_ICONS.songesInfinis} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Songes 200
+              </button>
+              <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('hunt')}>
+                <img src={DOFUS_UI_ICONS.treasureChest} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Chasse au Trésor
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4-PILLAR QUICK ACCESS DIRECTORY (Responsive & Mirrors Sidebar Rubriques!) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
         {[
           {
-            title: 'Guides & Dofus',
-            desc: `${DOFUS_ROADMAPS.length} Dofus + ${PROGRESSION_GUIDES.length} Parcours 1→200, Frigost, Pandala, Alignement`,
+            title: 'Guides & Quêtes',
+            desc: 'Suivi actif, 14 Dofus, séries par zone, 1 998 quêtes & débutant',
             img: DOFUS_UI_ICONS.guidesDofus,
             accent: '#E5A93C',
             tab: 'dofus' as const,
           },
           {
-            title: 'Donjons & Boss (147)',
-            desc: `100% des donjons officiels live : résistances, drops, clés craftables & ${DUNGEON_BOSSES.length} strats Pro`,
+            title: 'Donjons & Boss',
+            desc: `147 donjons live, délocks, succès & ${DUNGEON_BOSSES.length} strats Pro`,
             img: DOFUS_UI_ICONS.dungeonKey,
             accent: '#EF4444',
             tab: 'dungeons' as const,
           },
           {
-            title: 'Atelier Équipements',
-            desc: `Portraits Dofus 3 Unity + ${META_STUFFS.length} builds (Niv. 30 → 200), icônes stats & Craft HDV`,
+            title: 'Équipements',
+            desc: `Studio Unity 3D, ${META_STUFFS.length} builds meta & Forgemagie`,
             img: DOFUS_UI_ICONS.equipmentShield,
             accent: '#A855F7',
             tab: 'stuffs' as const,
           },
           {
-            title: 'Quêtes (1 998 Live)',
-            desc: 'Base officielle DofusDB avec PNJ, objets & captures de maps',
-            img: DOFUS_UI_ICONS.questsScroll,
-            accent: '#38BDF8',
-            tab: 'quests' as const,
+            title: 'Farm & Ocre',
+            desc: 'Chasse au Trésor, 286 Archis Ocre, Avis & Songes 200',
+            img: DOFUS_UI_ICONS.dofusOcre,
+            accent: '#F59E0B',
+            tab: 'ocre' as const,
           },
         ].map((card) => (
           <button
             key={card.title}
             type="button"
-            className="dofus-panel card-lift"
+            className="dofus-panel card-lift module-card"
             onClick={() => onNavigate(card.tab)}
             style={{
-              padding: 13,
+              padding: 14,
               textAlign: 'left',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
-              gap: 7,
+              gap: 8,
+              ['--mod-glow' as string]: `${card.accent}44`,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div
+                className="module-icon-well"
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 9,
-                  background: `${card.accent}1f`,
-                  border: `1px solid ${card.accent}55`,
+                  borderRadius: 10,
+                  background: `linear-gradient(180deg, ${card.accent}24 0%, ${card.accent}0c 100%)`,
+                  border: `1px solid ${card.accent}52`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  boxShadow: `inset 0 1px 0 rgba(255,255,255,0.16)`,
                 }}
               >
-                <img src={card.img} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} />
+                <img src={card.img} alt="" style={{ width: 26, height: 26, objectFit: 'contain' }} />
               </div>
-              <ArrowRight size={14} style={{ color: 'var(--kg-text-dim)' }} />
+              <ArrowRight size={14} className="module-arrow" style={{ color: 'var(--kg-text-dim)' }} />
             </div>
-            <div className="font-dofus" style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>
+            <div className="font-dofus" style={{ fontSize: 13.2, fontWeight: 800, color: '#fff' }}>
               {card.title}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
+            <div style={{ fontSize: 10.8, color: 'var(--kg-text-muted)', lineHeight: 1.42 }}>
               {card.desc}
             </div>
           </button>
@@ -752,49 +767,6 @@ export const HubView: React.FC<HubViewProps> = ({
           })}
         </div>
       </div>
-
-      {/* FAVORITE ZAAPS 1-CLICK AUTO-TRAVEL STRIP + MONOCOMPTE TOOLS */}
-      <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
-            Zaaps Favoris · Auto-Travel 1-Clic
-          </span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              type="button"
-              className="dofus-btn"
-              style={{ padding: '3.5px 9px', fontSize: 10.5 }}
-              onClick={() => onNavigate('wanted')}
-            >
-              <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Avis & Brisage
-            </button>
-            <button
-              type="button"
-              className="dofus-btn"
-              style={{ padding: '3.5px 9px', fontSize: 10.5 }}
-              onClick={() => onNavigate('dreams')}
-            >
-              <img src={DOFUS_UI_ICONS.songesInfinis} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Songes 200
-            </button>
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <CoordChip x={5} y={-18} label="Astrub" onTravel={onTravel} />
-          <CoordChip x={-32} y={-56} label="Bonta" onTravel={onTravel} />
-          <CoordChip x={-26} y={35} label="Brâkmar" onTravel={onTravel} />
-          <CoordChip x={-78} y={-41} label="Frigost" onTravel={onTravel} />
-          <CoordChip x={20} y={-29} label="Pandala" onTravel={onTravel} />
-          <CoordChip x={-46} y={18} label="Otomaï" onTravel={onTravel} />
-          <CoordChip x={-83} y={-15} label="Crocuzko" onTravel={onTravel} />
-        </div>
-      </div>
-
-      {/* DIMENSIONAL PORTALS TRACKER */}
-      <PortalsWidget server={profile.server} onTravel={onTravel} onOpenExternal={onOpenExternal} />
-
-      {/* DAILY QUESTS & ROUTINE PLANNER */}
-      <DailiesTracker profileId={profile.id} onTravel={onTravel} />
 
       {/* QUICK FEATURED GUIDES STRIP */}
       <div className="dofus-panel" style={{ padding: 13 }}>

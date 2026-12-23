@@ -297,7 +297,7 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
   ];
 
   const renderGearStrip = (b: ComparableBuild, accent: string, setNames: string[]) => (
-    <div className="dofus-panel" style={{ padding: 11, borderColor: `${accent}44` }}>
+    <div className="dofus-panel" style={{ padding: 11, borderColor: `color-mix(in srgb, ${accent} 38%, transparent)` }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
         {Object.values(b.items)
           .filter((x): x is StuffItem => Boolean(x))
@@ -305,7 +305,7 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
             const exo = getExoSpec(it.exo);
             return (
               <div
-                key={it.slot}
+                key={it.slot} className="work-mini"
                 title={`${it.slot}: ${it.name}${exo ? ` (${exo.label})` : ''}`}
                 style={{
                   position: 'relative',
@@ -352,10 +352,10 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
             <Scale size={16} style={{ color: 'var(--kg-ambient-1)' }} />
             <div>
               <span className="font-dofus" style={{ fontSize: 16, fontWeight: 800, color: '#faf9fd', letterSpacing: '-0.02em' }}>
-                Comparateur de Builds Live
+                Comparateur de builds
               </span>
               <span style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginLeft: 8 }}>
-                Jets DofusDB · Bonus Panoplies · Exos
+                Écart central = A − B · Vert si A est supérieur, rouge si B est supérieur
               </span>
             </div>
           </div>
@@ -413,12 +413,12 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
             return (
               <div
                 key={r.label}
-                className="dodex-surface-quiet"
+                className="dodex-surface-quiet compare-line"
                 style={{
                   position: 'relative',
                   overflow: 'hidden',
                   display: 'grid',
-                  gridTemplateColumns: '1fr 62px 68px 62px',
+                  gridTemplateColumns: 'minmax(0, 1fr) 16% 23% 16%',
                   alignItems: 'center',
                   padding: '7px 10px 8px',
                   fontSize: 11.5,
@@ -458,11 +458,11 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
                         position: 'absolute',
                         top: 0,
                         bottom: 0,
-                        left: diff > 0 ? '50%' : `${50 - barPct / 2}%`,
+                        left: diff > 0 ? '50%' : `${50 - Math.max(4, barPct / 2)}%`,
                         width: `${Math.max(4, barPct / 2)}%`,
                         background: diffColor,
                         opacity: 0.78,
-                        transition: 'width 0.3s ease',
+                        transition: 'width .3s ease, left .3s ease',
                       }}
                     />
                   </div>

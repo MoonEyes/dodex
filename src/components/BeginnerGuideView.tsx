@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -227,7 +228,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
   const progressPct = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * 100) : 0;
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 28 }}>
+    <div className="anim-fade-up academy-view" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 28 }}>
       {/* OPEN EDITORIAL HEADER */}
       <div
         className="dodex-page-header"
@@ -252,7 +253,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
         </div>
 
         {/* Mode Switcher */}
-        <div className="studio-seg-track">
+        <SectionNav label="Académie">
           <button
             type="button"
             className={`studio-seg-tab ${mode === 'learn' ? 'active' : ''}`}
@@ -267,19 +268,20 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
           >
             <Map size={12} /> Faire le jeu 1 → 200 ({progressPct}%)
           </button>
-        </div>
+        </SectionNav>
       </div>
 
       {/* ================= TAB 1: ILLUSTRATED BEGINNER LESSONS ================= */}
       {mode === 'learn' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* 6 Lesson Selector Pills with Official Icons */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+          <div className="lesson-grid stagger-grid">
             {BEGINNER_LESSONS.map((lesson) => {
               const active = lesson.id === activeLesson.id;
               return (
                 <button
                   key={lesson.id}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => setActiveLessonId(lesson.id)}
                   className="dodex-surface-quiet"
@@ -291,7 +293,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
                     textAlign: 'left',
                     cursor: 'pointer',
                     background: active
-                      ? `linear-gradient(135deg, ${lesson.accent}24, rgba(16,16,24,0.92))`
+                      ? `linear-gradient(135deg, ${lesson.accent}24, color-mix(in srgb, var(--kg-bg-elevated) 94%, transparent))`
                       : undefined,
                     borderColor: active ? `${lesson.accent}70` : undefined,
                   }}
@@ -307,9 +309,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
                         fontSize: 12,
                         fontWeight: 800,
                         color: active ? '#fff' : '#d4d4e4',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        overflowWrap: 'anywhere',
                       }}
                     >
                       {lesson.shortTitle}
@@ -325,7 +325,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
 
           {/* Active Lesson Hero Panel */}
           <div
-            className="dofus-panel-accent"
+            key={activeLesson.id} className="dofus-panel-accent lesson-content"
             style={{
               padding: 18,
               borderColor: `${activeLesson.accent}45`,
@@ -557,7 +557,7 @@ export const BeginnerGuideView: React.FC<BeginnerGuideViewProps> = ({
               return (
                 <div
                   key={stage.id}
-                  className="dofus-panel"
+                  className="dofus-panel academy-stage"
                   style={{
                     padding: 15,
                     borderColor: isAllDone ? 'rgba(52, 211, 153, 0.35)' : `${stage.accent}30`,

@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import { SectionNav, ChoicePanel } from './EclipseNav';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Clock,
   ExternalLink,
@@ -9,8 +12,11 @@ import {
   Info,
   Layers,
   Lightbulb,
+  Loader2,
+  PanelRight,
   Pin,
   Plus,
+  Search,
   Shield,
   ShoppingBag,
   Sparkles,
@@ -19,11 +25,14 @@ import {
   Trophy,
   Upload,
 } from 'lucide-react';
-import { CharacterProfile, CustomGuide, DofusRoadmap } from '../types/dofus';
+import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusCategory, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
-import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
+import { fetchQuestCategories, fetchQuestsByCategory } from '../services/dofusdb';
+import { sortCategoryQuests } from '../services/questGuideEngine';
 import { CoordChip } from './CoordChip';
+import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { addItemsToShoppingList } from '../services/shoppingList';
 
 const ALL_GUIDES: DofusRoadmap[] = [...PROGRESSION_GUIDES, ...DOFUS_ROADMAPS];
@@ -35,11 +44,16 @@ interface DofusRoadmapsViewProps {
   onDeleteCustomGuide?: (id: string) => void;
   selectedRoadmapId: string | null;
   onSelectRoadmap: (id: string | null) => void;
+  activeCategorySeries?: { id: number; name: string } | null;
+  onSelectCategorySeries?: (cat: { id: number; name: string } | null) => void;
   onToggleQuest: (questId: number) => void;
+  onSetQuestsCompleted?: (questIds: number[], completed: boolean) => void;
   onToggleStep: (stepId: string) => void;
+  onSetStepsCompleted?: (stepIds: string[], completed: boolean) => void;
   onTogglePin: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onOpenLiveQuest: (questId: number, dplnSlug?: string) => void;
+  onFollowInHud?: (focus: ActiveGuideFocus) => void;
   onAskAi: (prompt: string) => void;
   onOpenExternal: (url: string) => void;
   isHudMode?: boolean;
@@ -52,11 +66,16 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
   onDeleteCustomGuide,
   selectedRoadmapId,
   onSelectRoadmap,
+  activeCategorySeries = null,
+  onSelectCategorySeries,
   onToggleQuest,
+  onSetQuestsCompleted,
   onToggleStep,
+  onSetStepsCompleted,
   onTogglePin,
   onTravel,
   onOpenLiveQuest,
+  onFollowInHud,
   onAskAi,
   onOpenExternal,
   isHudMode = false,
@@ -66,6 +85,42 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
   const [showCreateGuide, setShowCreateGuide] = useState(false);
   const [newGuideName, setNewGuideName] = useState('');
   const [newGuideStepsText, setNewGuideStepsText] = useState('');
+  const [expandedLiveQuestId, setExpandedLiveQuestId] = useState<number | null>(null);
+  const [dofusCategories, setDofusCategories] = useState<DofusCategory[]>([]);
+  const [seriesSearch, setSeriesSearch] = useState('');
+  const [catSeriesQuests, setCatSeriesQuests] = useState<LiveQuestSummary[]>([]);
+  const [loadingCatSeries, setLoadingCatSeries] = useState(false);
+
+  useEffect(() => {
+    fetchQuestCategories().then(setDofusCategories).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!activeCategorySeries) {
+      setCatSeriesQuests([]);
+      return;
+    }
+    let mounted = true;
+    setLoadingCatSeries(true);
+    fetchQuestsByCategory(activeCategorySeries.id)
+      .then((list) => {
+        if (mounted) {
+          const sorted = sortCategoryQuests(list);
+          setCatSeriesQuests(sorted);
+          const firstTodo = sorted.find((q) => !profile.completedQuestIds.includes(q.id)) || sorted[0];
+          setExpandedLiveQuestId(firstTodo ? firstTodo.id : null);
+        }
+      })
+      .catch(() => {
+        if (mounted) setCatSeriesQuests([]);
+      })
+      .finally(() => {
+        if (mounted) setLoadingCatSeries(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeCategorySeries?.id]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +205,220 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
     return { done, total: allQuests.length, pct };
   };
 
+  // Live Official DofusDB Quest Series View (e.g. Incarnam, Astrub, Frigost, Pandala, Dimensions...)
+  if (activeCategorySeries) {
+    const doneCount = catSeriesQuests.filter((q) => profile.completedQuestIds.includes(q.id)).length;
+    const seriesPct = catSeriesQuests.length ? Math.round((doneCount / catSeriesQuests.length) * 100) : 0;
+    const catIcon = getOfficialQuestCategoryIcon(activeCategorySeries.name);
+    const visibleQuests = hideCompleted
+      ? catSeriesQuests.filter((q) => !profile.completedQuestIds.includes(q.id))
+      : catSeriesQuests;
+
+    return (
+      <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 22 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <button
+            type="button"
+            className="dofus-btn"
+            onClick={() => onSelectCategorySeries?.(null)}
+          >
+            <ArrowLeft size={14} /> Tous les Guides & Séries
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--kg-text-muted)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={hideCompleted}
+                onChange={(e) => setHideCompleted(e.target.checked)}
+                style={{ accentColor: 'var(--kg-accent)' }}
+              />
+              Masquer terminées
+            </label>
+            {onFollowInHud && (
+              <button
+                type="button"
+                className="dofus-btn dofus-btn-primary"
+                onClick={() =>
+                  onFollowInHud({
+                    kind: 'category',
+                    categoryId: activeCategorySeries.id,
+                    categoryName: activeCategorySeries.name,
+                    questId: expandedLiveQuestId || undefined,
+                  })
+                }
+              >
+                <PanelRight size={13} /> Suivre en HUD Compact
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Series Hero Banner */}
+        <div
+          className="dodex-cinematic-banner"
+          style={{
+            padding: '18px 20px',
+            background:
+              'radial-gradient(ellipse 65% 110% at 88% 35%, color-mix(in srgb, var(--kg-accent) 20%, transparent) 0%, transparent 72%), linear-gradient(145deg, color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent), color-mix(in srgb, var(--kg-bg-base) 96%, transparent))',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 14,
+                  background: 'rgba(5,5,9,0.85)',
+                  border: '1.5px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <img src={catIcon} alt="" style={{ width: 42, height: 42, objectFit: 'contain' }} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--kg-accent)' }}>
+                  Série de Quêtes Officielle · DofusDB Live
+                </span>
+                <h2 className="font-dofus" style={{ fontSize: 21, fontWeight: 800, color: '#fff', marginTop: 2 }}>
+                  {activeCategorySeries.name}
+                </h2>
+                <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 3 }}>
+                  Clique sur une quête pour ouvrir son guide pas-à-pas complet (Zaap optimal, coordonnées, objets HDV, maps & validation par étape).
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <span className="tabular-nums" style={{ fontSize: 18, fontWeight: 800, color: '#fff' }}>
+                {seriesPct}%
+              </span>
+              <span className="tabular-nums" style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>
+                {doneCount} / {catSeriesQuests.length} quêtes validées
+              </span>
+            </div>
+          </div>
+          <div className="dofus-progress-track" style={{ height: 4, marginTop: 12 }}>
+            <div className="dofus-progress-fill shimmer-bar" style={{ width: `${seriesPct}%` }} />
+          </div>
+        </div>
+
+        {loadingCatSeries ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 36, color: 'var(--kg-text-muted)', fontSize: 12 }}>
+            <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> Chargement de la série de quêtes DofusDB…
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {visibleQuests.map((q, idx) => {
+              const isDone = profile.completedQuestIds.includes(q.id);
+              const isExpanded = expandedLiveQuestId === q.id;
+              return (
+                <div
+                  key={q.id}
+                  className="dofus-panel"
+                  style={{
+                    padding: 12,
+                    borderColor: isExpanded
+                      ? 'color-mix(in srgb, var(--kg-accent) 45%, transparent)'
+                      : isDone
+                        ? 'color-mix(in srgb, var(--kg-secondary) 42%, transparent)'
+                        : undefined,
+                    opacity: isDone && !isExpanded ? 0.68 : 1,
+                  }}
+                >
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer', flexWrap: 'wrap' }}
+                    onClick={() => setExpandedLiveQuestId(isExpanded ? null : q.id)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+                      <button
+                        type="button"
+                        className="dofus-btn-icon"
+                        style={{ color: isDone ? 'var(--kg-secondary)' : 'var(--kg-text-muted)' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleQuest(q.id);
+                        }}
+                        title={isDone ? 'Marquer comme non terminée' : 'Valider cette quête'}
+                      >
+                        {isDone ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+                      </button>
+                      <img
+                        src={q.isDungeonQuest ? DOFUS_UI_ICONS.dungeonKey : catIcon}
+                        alt=""
+                        style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', textDecoration: isDone ? 'line-through' : 'none' }}>
+                            {idx + 1}. {q.name}
+                          </span>
+                          <span className="dofus-badge">Niv. {q.levelMin}</span>
+                          {q.isDungeonQuest && <span className="dofus-badge dofus-badge-gold">Donjon</span>}
+                          {q.isPartyQuest && <span className="dofus-badge">Groupe</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {onFollowInHud && (
+                        <button
+                          type="button"
+                          className="dofus-btn"
+                          style={{ padding: '4px 8px', fontSize: 10.5 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onFollowInHud({
+                              kind: 'category',
+                              categoryId: activeCategorySeries.id,
+                              categoryName: activeCategorySeries.name,
+                              questId: q.id,
+                            });
+                          }}
+                          title="Suivre cette quête dans la fenêtre HUD Compacte"
+                        >
+                          <PanelRight size={11} /> HUD
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`dofus-btn ${isExpanded ? 'dofus-btn-primary' : ''}`}
+                        style={{ padding: '4px 9px', fontSize: 10.5 }}
+                      >
+                        {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                        {isExpanded ? 'Masquer guide' : 'Guide pas-à-pas'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div style={{ marginTop: 11, paddingTop: 11, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                      <QuestStepGuidePanel
+                        questId={q.id}
+                        profile={profile}
+                        mode="full"
+                        onToggleStep={onToggleStep}
+                        onSetStepsCompleted={onSetStepsCompleted}
+                        onToggleQuest={onToggleQuest}
+                        onTravel={onTravel}
+                        onSelectPrerequisiteQuest={(pid) => setExpandedLiveQuestId(pid)}
+                        onOpenExternal={onOpenExternal}
+                        onAskAi={onAskAi}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (selectedRoadmap) {
     const stats = getRoadmapStats(selectedRoadmap);
 
@@ -158,9 +427,9 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
         {/* Back bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <button type="button" className="dofus-btn" onClick={() => onSelectRoadmap(null)}>
-            <ArrowLeft size={14} /> Tous les Dofus
+            <ArrowLeft size={14} /> Tous les Guides & Séries
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <label
               style={{
                 display: 'inline-flex',
@@ -179,6 +448,22 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
               />
               Masquer terminées
             </label>
+            {onFollowInHud && (
+              <button
+                type="button"
+                className="dofus-btn dofus-btn-emerald"
+                onClick={() =>
+                  onFollowInHud({
+                    kind: 'roadmap',
+                    roadmapId: selectedRoadmap.id,
+                    questId: expandedLiveQuestId || undefined,
+                  })
+                }
+                title="Ouvrir cette série en fenêtre HUD Compacte par-dessus Dofus"
+              >
+                <PanelRight size={13} /> Suivre en HUD Compact
+              </button>
+            )}
             <button
               type="button"
               className="dofus-btn dofus-btn-primary"
@@ -198,8 +483,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
           className="dodex-cinematic-banner"
           style={{
             padding: isHudMode ? 14 : '20px 22px',
-            borderColor: `${selectedRoadmap.bannerAccent}38`,
-            background: `radial-gradient(ellipse 65% 110% at 88% 35%, ${selectedRoadmap.bannerAccent}24 0%, transparent 72%), linear-gradient(135deg, ${selectedRoadmap.bannerAccent}14 0%, rgba(10,10,16,0.84) 64%)`,
+            borderColor: `${selectedRoadmap.bannerAccent}3c`,
+            background: `radial-gradient(ellipse 65% 115% at 88% 32%, ${selectedRoadmap.bannerAccent}24 0%, transparent 72%), linear-gradient(145deg, color-mix(in srgb, var(--kg-bg-elevated) 94%, ${selectedRoadmap.bannerAccent} 6%) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 72%)`,
           }}
         >
           {/* Ambient watermark artwork */}
@@ -226,7 +511,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                 width: isHudMode ? 52 : 70,
                 height: isHudMode ? 52 : 70,
                 borderRadius: 16,
-                background: `radial-gradient(circle at 35% 30%, ${selectedRoadmap.bannerAccent}28, rgba(5,5,9,0.85))`,
+                background: `radial-gradient(circle at 35% 30%, ${selectedRoadmap.bannerAccent}28, rgba(3,3,5,0.94))`,
                 border: `1.5px solid ${selectedRoadmap.bannerAccent}70`,
                 display: 'flex',
                 alignItems: 'center',
@@ -238,6 +523,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
               <img
                 src={selectedRoadmap.iconUrl}
                 alt={selectedRoadmap.name}
+                className="dofus-egg-float"
                 style={{ width: isHudMode ? 40 : 54, height: isHudMode ? 40 : 54, objectFit: 'contain' }}
               />
             </div>
@@ -378,10 +664,13 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                       className="dofus-btn"
                       style={{ padding: '3px 8px', fontSize: 10 }}
                       onClick={() => {
-                        for (const q of phase.quests) {
-                          if (!profile.completedQuestIds.includes(q.dofusdbId)) {
-                            onToggleQuest(q.dofusdbId);
-                          }
+                        const pendingIds = phase.quests
+                          .filter((q) => !profile.completedQuestIds.includes(q.dofusdbId))
+                          .map((q) => q.dofusdbId);
+                        if (onSetQuestsCompleted) {
+                          onSetQuestsCompleted(pendingIds, true);
+                        } else {
+                          for (const qid of pendingIds) onToggleQuest(qid);
                         }
                       }}
                       title="Marquer toutes les quêtes de cette phase comme déjà terminées"
@@ -417,6 +706,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
               {visibleQuests.map((quest) => {
                 const isDone = profile.completedQuestIds.includes(quest.dofusdbId);
                 const isPinned = profile.pinnedQuestIds.includes(quest.dofusdbId);
+                const isLiveExpanded = expandedLiveQuestId === quest.dofusdbId;
 
                 return (
                   <div
@@ -424,10 +714,12 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                     className="dofus-panel"
                     style={{
                       padding: isHudMode ? 10 : 13,
-                      borderColor: isDone
-                        ? 'color-mix(in srgb, var(--kg-secondary) 45%, transparent)'
-                        : undefined,
-                      opacity: isDone ? 0.68 : 1,
+                      borderColor: isLiveExpanded
+                        ? 'color-mix(in srgb, var(--kg-accent) 48%, transparent)'
+                        : isDone
+                          ? 'color-mix(in srgb, var(--kg-secondary) 45%, transparent)'
+                          : undefined,
+                      opacity: isDone && !isLiveExpanded ? 0.68 : 1,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -444,6 +736,11 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                         >
                           {isDone ? <CheckCircle2 size={17} /> : <Circle size={17} />}
                         </button>
+                        <img
+                          src={quest.combatDifficulty === 'Donjon' ? DOFUS_UI_ICONS.dungeonKey : selectedRoadmap.iconUrl}
+                          alt=""
+                          style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0, marginTop: 1 }}
+                        />
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                             <span
@@ -470,131 +767,172 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           className={`dofus-btn-icon ${isPinned ? 'active' : ''}`}
                           onClick={() => onTogglePin(quest.dofusdbId)}
-                          title="Épingler dans le HUD rapide"
+                          title="Épingler"
                         >
                           <Pin size={13} />
                         </button>
-                        <button
-                          type="button"
-                          className="dofus-btn"
-                          style={{ padding: '5px 9px', fontSize: 11 }}
-                          onClick={() => onOpenLiveQuest(quest.dofusdbId, quest.dplnSlug)}
-                        >
-                          <Layers size={12} /> Étapes DofusDB & Maps
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Items to prepare */}
-                    {quest.itemsToPrepare && quest.itemsToPrepare.length > 0 && (
-                      <div style={{ marginTop: 8, paddingLeft: 36, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                        {quest.itemsToPrepare.map((it, idx) => (
-                          <span key={idx} className="dofus-badge dofus-badge-gold">
-                            Préparer : {it.qty}x {it.name}
-                          </span>
-                        ))}
-                        <button
-                          type="button"
-                          className="dofus-btn"
-                          style={{ padding: '2.5px 8px', fontSize: 10 }}
-                          onClick={() => {
-                            addItemsToShoppingList(
-                              profile.id,
-                              (quest.itemsToPrepare || []).map((i) => ({ name: i.name, qty: i.qty, iconUrl: i.iconUrl })),
-                              quest.name
-                            );
-                          }}
-                          title="Envoyer ces ressources au Panier HDV global"
-                        >
-                          <ShoppingBag size={10.5} /> + Panier HDV
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Optimized Steps */}
-                    <div style={{ marginTop: 10, paddingLeft: isHudMode ? 4 : 36, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {quest.steps.map((step) => {
-                        const stepDone = profile.completedStepIds.includes(step.id);
-                        return (
-                          <div
-                            key={step.id}
-                            style={{
-                              padding: '8px 10px',
-                              borderRadius: 8,
-                              background: 'rgba(0,0,0,0.28)',
-                              border: '1px solid rgba(255,255,255,0.06)',
-                              opacity: stepDone ? 0.6 : 1,
-                            }}
+                        {onFollowInHud && (
+                          <button
+                            type="button"
+                            className="dofus-btn"
+                            style={{ padding: '5px 8px', fontSize: 11 }}
+                            onClick={() =>
+                              onFollowInHud({
+                                kind: 'roadmap',
+                                roadmapId: selectedRoadmap.id,
+                                questId: quest.dofusdbId,
+                              })
+                            }
+                            title="Suivre cette quête dans le HUD Compact par-dessus Dofus"
                           >
-                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7, flex: 1 }}>
-                                <button
-                                  type="button"
-                                  onClick={() => onToggleStep(step.id)}
-                                  style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    color: stepDone ? 'var(--kg-secondary)' : 'var(--kg-text-dim)',
-                                    marginTop: 2,
-                                  }}
-                                >
-                                  {stepDone ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-                                </button>
-                                <div>
-                                  <div
-                                    style={{
-                                      fontSize: 12,
-                                      fontWeight: 600,
-                                      color: 'var(--kg-text)',
-                                      textDecoration: stepDone ? 'line-through' : 'none',
-                                    }}
-                                  >
-                                    {step.title}
-                                  </div>
-                                  <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2, lineHeight: 1.45 }}>
-                                    {step.description}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {step.coords && step.coords.length > 0 && (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                                  {step.coords.map((c, ci) => (
-                                    <CoordChip
-                                      key={ci}
-                                      x={c.x}
-                                      y={c.y}
-                                      label={c.label}
-                                      onTravel={onTravel}
-                                      compact={isHudMode}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
-                            {step.combatTip && (
-                              <div style={{ marginTop: 6, paddingLeft: 22, fontSize: 11, color: '#fca5a5', display: 'flex', alignItems: 'flex-start', gap: 5 }}>
-                                <Swords size={12} style={{ marginTop: 2, flexShrink: 0 }} />
-                                <span><strong>Combat :</strong> {step.combatTip}</span>
-                              </div>
-                            )}
-                            {step.proTip && (
-                              <div style={{ marginTop: 4, paddingLeft: 22, fontSize: 11, color: '#a7f3d0', display: 'flex', alignItems: 'flex-start', gap: 5 }}>
-                                <Lightbulb size={12} style={{ marginTop: 2, flexShrink: 0 }} />
-                                <span><strong>Astuce :</strong> {step.proTip}</span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                            <PanelRight size={12} /> HUD
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={`dofus-btn ${isLiveExpanded ? 'dofus-btn-primary' : ''}`}
+                          style={{ padding: '5px 9px', fontSize: 11 }}
+                          onClick={() =>
+                            setExpandedLiveQuestId(isLiveExpanded ? null : quest.dofusdbId)
+                          }
+                        >
+                          <Layers size={12} />
+                          {isLiveExpanded ? 'Masquer Guide Live' : 'Guide Pas-à-Pas Live'}
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Inline Real Live Step-by-Step Walkthrough (DofusDB + Pro Tips + Zaap + Validation) */}
+                    {isLiveExpanded ? (
+                      <div style={{ marginTop: 11, paddingTop: 11, borderTop: '1px solid rgba(255,255,255,0.065)' }}>
+                        <QuestStepGuidePanel
+                          questId={quest.dofusdbId}
+                          profile={profile}
+                          curatedQuest={quest}
+                          mode="full"
+                          onToggleStep={onToggleStep}
+                          onSetStepsCompleted={onSetStepsCompleted}
+                          onToggleQuest={onToggleQuest}
+                          onTravel={onTravel}
+                          onSelectPrerequisiteQuest={(pid) => onOpenLiveQuest(pid)}
+                          onOpenExternal={onOpenExternal}
+                          onAskAi={onAskAi}
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        {/* Items to prepare */}
+                        {quest.itemsToPrepare && quest.itemsToPrepare.length > 0 && (
+                          <div style={{ marginTop: 8, paddingLeft: 36, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                            {quest.itemsToPrepare.map((it, idx) => (
+                              <span key={idx} className="dofus-badge dofus-badge-gold">
+                                Préparer : {it.qty}x {it.name}
+                              </span>
+                            ))}
+                            <button
+                              type="button"
+                              className="dofus-btn"
+                              style={{ padding: '2.5px 8px', fontSize: 10 }}
+                              onClick={() => {
+                                addItemsToShoppingList(
+                                  profile.id,
+                                  (quest.itemsToPrepare || []).map((i) => ({ name: i.name, qty: i.qty, iconUrl: i.iconUrl })),
+                                  quest.name
+                                );
+                              }}
+                              title="Envoyer ces ressources au Panier HDV global"
+                            >
+                              <ShoppingBag size={10.5} /> + Panier HDV
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Quick Curated Steps */}
+                        <div style={{ marginTop: 10, paddingLeft: isHudMode ? 4 : 36, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                          {quest.steps.map((step) => {
+                            const stepDone = profile.completedStepIds.includes(step.id);
+                            return (
+                              <div
+                                key={step.id}
+                                style={{
+                                  padding: '8px 10px',
+                                  borderRadius: 8,
+                                  background: 'rgba(0,0,0,0.28)',
+                                  border: '1px solid rgba(255,255,255,0.06)',
+                                  opacity: stepDone ? 0.6 : 1,
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7, flex: 1 }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleStep(step.id)}
+                                      style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        color: stepDone ? 'var(--kg-secondary)' : 'var(--kg-text-dim)',
+                                        marginTop: 2,
+                                      }}
+                                    >
+                                      {stepDone ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                                    </button>
+                                    <div>
+                                      <div
+                                        style={{
+                                          fontSize: 12,
+                                          fontWeight: 600,
+                                          color: 'var(--kg-text)',
+                                          textDecoration: stepDone ? 'line-through' : 'none',
+                                        }}
+                                      >
+                                        {step.title}
+                                      </div>
+                                      <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2, lineHeight: 1.45 }}>
+                                        {step.description}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {step.coords && step.coords.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                                      {step.coords.map((c, ci) => (
+                                        <CoordChip
+                                          key={ci}
+                                          x={c.x}
+                                          y={c.y}
+                                          label={c.label}
+                                          onTravel={onTravel}
+                                          compact={isHudMode}
+                                        />
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {step.combatTip && (
+                                  <div style={{ marginTop: 6, paddingLeft: 22, fontSize: 11, color: '#fca5a5', display: 'flex', alignItems: 'flex-start', gap: 5 }}>
+                                    <Swords size={12} style={{ marginTop: 2, flexShrink: 0 }} />
+                                    <span><strong>Combat :</strong> {step.combatTip}</span>
+                                  </div>
+                                )}
+                                {step.proTip && (
+                                  <div style={{ marginTop: 4, paddingLeft: 22, fontSize: 11, color: '#a7f3d0', display: 'flex', alignItems: 'flex-start', gap: 5 }}>
+                                    <Lightbulb size={12} style={{ marginTop: 2, flexShrink: 0 }} />
+                                    <span><strong>Astuce :</strong> {step.proTip}</span>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
                   </div>
                 );
               })}
@@ -606,13 +944,18 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
   }
 
   // Roadmap Grid Overview
-  const categories = ['Tous', 'Progression & Zones', 'Primordial', 'Majeur', 'Secondaire', 'Endgame'];
+  const categories = ['Tous', 'Séries DofusDB', 'Progression & Zones', 'Primordial', 'Majeur', 'Secondaire', 'Endgame'];
   const filteredRoadmaps =
     categoryFilter === 'Tous'
       ? ALL_GUIDES
       : categoryFilter === 'Progression & Zones'
         ? PROGRESSION_GUIDES
-        : DOFUS_ROADMAPS.filter((r) => r.category === categoryFilter);
+        : categoryFilter === 'Séries DofusDB'
+          ? []
+          : DOFUS_ROADMAPS.filter((r) => r.category === categoryFilter);
+  const filteredDofusSeries = dofusCategories.filter(
+    (c) => !seriesSearch.trim() || c.name.toLowerCase().includes(seriesSearch.trim().toLowerCase())
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 22 }}>
@@ -635,17 +978,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
             </p>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className={`dofus-btn ${categoryFilter === cat ? 'dofus-btn-primary' : ''}`}
-                style={{ padding: '5px 10px', fontSize: 11.5 }}
-                onClick={() => setCategoryFilter(cat)}
-              >
-                {cat}
-              </button>
-            ))}
+            <ChoicePanel label="Catégorie" value={categoryFilter} onSelect={setCategoryFilter}
+              options={categories.map(cat => ({id:cat,label:cat}))}/>
             {onAddCustomGuide && (
               <>
                 <button
@@ -713,16 +1047,28 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                     </div>
                   </div>
                 </div>
-                {onDeleteCustomGuide && (
-                  <button
-                    type="button"
-                    className="dofus-btn-icon"
-                    style={{ color: '#f87171' }}
-                    onClick={() => onDeleteCustomGuide(cg.id)}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {onFollowInHud && (
+                    <button
+                      type="button"
+                      className="dofus-btn"
+                      style={{ padding: '4px 8px', fontSize: 10.5 }}
+                      onClick={() => onFollowInHud({ kind: 'custom', customGuideId: cg.id })}
+                    >
+                      <PanelRight size={11} /> HUD
+                    </button>
+                  )}
+                  {onDeleteCustomGuide && (
+                    <button
+                      type="button"
+                      className="dofus-btn-icon"
+                      style={{ color: '#f87171' }}
+                      onClick={() => onDeleteCustomGuide(cg.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {cg.steps.map((st) => {
@@ -769,39 +1115,116 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
         </div>
       )}
 
+      {/* Live Official DofusDB Quest Series Browser */}
+      {categoryFilter === 'Séries DofusDB' && (
+        <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ position: 'relative', maxWidth: 360 }}>
+            <Search
+              size={13}
+              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-muted)' }}
+            />
+            <input
+              type="text"
+              className="dofus-input"
+              style={{ paddingLeft: 31, fontSize: 12 }}
+              placeholder="Filtrer une série (Incarnam, Astrub, Frigost, Pandala, Dimensions...)"
+              value={seriesSearch}
+              onChange={(e) => setSeriesSearch(e.target.value)}
+            />
+          </div>
+          <div
+            className="stagger-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))',
+              gap: 10,
+            }}
+          >
+            {filteredDofusSeries.map((cat) => (
+              <div
+                key={cat.id}
+                className="dofus-panel card-lift"
+                style={{
+                  padding: '11px 12px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 9,
+                }}
+                onClick={() => onSelectCategorySeries?.({ id: cat.id, name: cat.name })}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <img
+                    src={getOfficialQuestCategoryIcon(cat.name)}
+                    alt=""
+                    style={{ width: 28, height: 28, objectFit: 'contain', flexShrink: 0 }}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {cat.name}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>Série officielle DofusDB</div>
+                  </div>
+                </div>
+                {onFollowInHud && (
+                  <button
+                    type="button"
+                    className="dofus-btn-icon"
+                    style={{ width: 26, height: 26, flexShrink: 0 }}
+                    title="Suivre cette série en HUD Compact"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFollowInHud({ kind: 'category', categoryId: cat.id, categoryName: cat.name });
+                    }}
+                  >
+                    <PanelRight size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Showcase Collection Cards Grid (Staggered Motion + Giant Watermark + Bottom Luminous Bar) */}
-      <div
-        className="stagger-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: isHudMode ? '1fr' : 'repeat(auto-fill, minmax(295px, 1fr))',
-          gap: 12,
-        }}
-      >
+      {filteredRoadmaps.length > 0 && (
+        <div
+          className="stagger-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: isHudMode ? '1fr' : 'repeat(auto-fill, minmax(295px, 1fr))',
+            gap: 12,
+          }}
+        >
         {filteredRoadmaps.map((roadmap) => {
           const stats = getRoadmapStats(roadmap);
           const isComplete = stats.total > 0 && stats.done === stats.total;
           return (
             <div
               key={roadmap.id}
-              className="dofus-panel card-lift"
+              className="dofus-panel card-lift dofus-gallery-card"
               onClick={() => onSelectRoadmap(roadmap.id)}
-              style={{
-                padding: '14px 14px 16px',
-                cursor: 'pointer',
-                position: 'relative',
-                overflow: 'hidden',
-                borderColor: isComplete
-                  ? 'color-mix(in srgb, var(--kg-secondary) 48%, transparent)'
-                  : `${roadmap.bannerAccent}26`,
-                background: `radial-gradient(ellipse 75% 85% at 96% 18%, ${roadmap.bannerAccent}1a 0%, transparent 65%), linear-gradient(160deg, rgba(16,16,24,0.82) 0%, rgba(8,8,13,0.92) 100%)`,
-              }}
+              style={
+                {
+                  padding: '14px 14px 16px',
+                  cursor: 'pointer',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  borderColor: isComplete
+                    ? 'color-mix(in srgb, var(--kg-secondary) 48%, transparent)'
+                    : `${roadmap.bannerAccent}2c`,
+                  background: `radial-gradient(ellipse 75% 88% at 96% 16%, ${roadmap.bannerAccent}1c 0%, transparent 66%), linear-gradient(160deg, color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 100%)`,
+                  '--dofus-glow': `${roadmap.bannerAccent}45`,
+                } as React.CSSProperties
+              }
             >
               {/* Subtle Giant Egg Watermark */}
               <img
                 src={roadmap.iconUrl}
                 alt=""
                 aria-hidden="true"
+                className="dofus-gallery-watermark"
                 style={{
                   position: 'absolute',
                   right: -12,
@@ -816,11 +1239,12 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative', zIndex: 2 }}>
                 <div
+                  className="dofus-gallery-pedestal"
                   style={{
                     width: 48,
                     height: 48,
                     borderRadius: 12,
-                    background: `radial-gradient(circle at 35% 30%, ${roadmap.bannerAccent}28, rgba(5,5,9,0.88))`,
+                    background: `radial-gradient(circle at 35% 30%, ${roadmap.bannerAccent}2a, rgba(3,3,5,0.94))`,
                     border: `1px solid ${roadmap.bannerAccent}58`,
                     boxShadow: `0 6px 18px ${roadmap.bannerAccent}20`,
                     display: 'flex',
@@ -831,26 +1255,43 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                 >
                   <img
                     src={roadmap.iconUrl}
-                    alt={roadmap.name}
+                    alt=""
+                    className="dofus-gallery-egg"
                     style={{ width: 36, height: 36, objectFit: 'contain' }}
                   />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                    <h3 className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#faf9fd', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {roadmap.name}
+                    <h3 className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#faf9fd', lineHeight: 1.24, overflowWrap: 'anywhere' }}>
+                      <button type="button" className="route-name">{roadmap.name}</button>
                     </h3>
                     <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: isComplete ? '#4ade80' : roadmap.bannerAccent, flexShrink: 0 }}>
                       {stats.pct}%
                     </span>
                   </div>
-                  <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <p title={roadmap.subtitle} className="route-summary" style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2, lineHeight: 1.4 }}>
                     {roadmap.subtitle}
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 10, color: 'var(--kg-text-dim)' }}>
-                    <span style={{ color: roadmap.bannerAccent, fontWeight: 700 }}>{roadmap.category}</span>
-                    <span>· Niv. {roadmap.level}</span>
-                    <span>· {stats.done}/{stats.total} quêtes</span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6, fontSize: 10, color: 'var(--kg-text-dim)' }}>
+                    <div className="route-meta">
+                      <span style={{ color: roadmap.bannerAccent, fontWeight: 700 }}>{roadmap.category}</span>
+                      <span>Niv. {roadmap.level}</span>
+                      <span>{stats.done}/{stats.total} quêtes</span>
+                    </div>
+                    {onFollowInHud && (
+                      <button
+                        type="button"
+                        className="dofus-btn"
+                        style={{ padding: '2px 7px', fontSize: 9.5, borderRadius: 6 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onFollowInHud({ kind: 'roadmap', roadmapId: roadmap.id });
+                        }}
+                        title="Lancer cette série en HUD Compact"
+                      >
+                        <PanelRight size={10} /> HUD
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -870,7 +1311,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

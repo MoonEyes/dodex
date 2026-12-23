@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -177,28 +178,8 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {(['Tous', 'Rêve', 'Paradoxe', 'Cauchemar'] as const).map((t) => {
-              const active = tierFilter === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTierFilter(t)}
-                  style={{
-                    padding: '4px 9px',
-                    borderRadius: 7,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: active ? '1px solid var(--kg-accent)' : '1px solid rgba(255,255,255,0.07)',
-                    background: active ? 'color-mix(in srgb, var(--kg-accent) 20%, rgba(255,255,255,0.03))' : 'rgba(255,255,255,0.025)',
-                    color: active ? '#fff' : 'var(--kg-text-muted)',
-                  }}
-                >
-                  {t}
-                </button>
-              );
-            })}
+            <ChoicePanel label="Palier" value={tierFilter} onSelect={setTierFilter}
+              options={(['Tous','Rêve','Paradoxe','Cauchemar'] as const).map(id => ({id,label:id}))}/>
             <div style={{ position: 'relative', width: 200 }}>
               <Search size={12} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-dim)' }} />
               <input
@@ -265,25 +246,8 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
               Choix des Boss en Songes
             </span>
             <div style={{ display: 'flex', gap: 4 }}>
-              {(['Tous', 'Free Loot', 'Gérable', 'À éviter 300+'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setBossFilter(f)}
-                  style={{
-                    padding: '3px 7px',
-                    borderRadius: 6,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: bossFilter === f ? '1px solid var(--kg-accent)' : '1px solid rgba(255,255,255,0.07)',
-                    background: bossFilter === f ? 'color-mix(in srgb, var(--kg-accent) 20%, transparent)' : 'transparent',
-                    color: bossFilter === f ? '#fff' : 'var(--kg-text-muted)',
-                  }}
-                >
-                  {f}
-                </button>
-              ))}
+              <ChoicePanel label="Difficulté" value={bossFilter} onSelect={setBossFilter}
+                options={(['Tous','Free Loot','Gérable','À éviter 300+'] as const).map(id => ({id,label:id}))}/>
             </div>
           </div>
 
@@ -332,7 +296,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
               <Shield size={15} style={{ color: 'var(--kg-accent)' }} />
               Priorités d'achat des Bonus
             </span>
-            <div className="titlebar-pill" style={{ padding: 2 }}>
+            <div className="studio-seg-track" style={{ padding: 2 }}>
               {(
                 [
                   { id: 'distance', label: 'Distance' },
@@ -344,16 +308,8 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
                   key={a.id}
                   type="button"
                   onClick={() => setArchetype(a.id)}
-                  style={{
-                    padding: '3.5px 9px',
-                    borderRadius: 6,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    background: archetype === a.id ? 'var(--kg-accent)' : 'transparent',
-                    color: archetype === a.id ? '#fff' : 'var(--kg-text-muted)',
-                  }}
+                  className={`studio-seg-tab ${archetype === a.id ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: 10.5 }}
                 >
                   {a.label}
                 </button>

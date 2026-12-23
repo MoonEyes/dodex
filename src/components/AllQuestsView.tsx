@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Compass, Pin, Search, Layers } from 'lucide-react';
-import { CharacterProfile, DofusCategory, LiveQuestSummary } from '../types/dofus';
+import { CheckCircle2, Circle, PanelRight, Pin, Search, Layers } from 'lucide-react';
+import { ActiveGuideFocus, CharacterProfile, DofusCategory, LiveQuestSummary } from '../types/dofus';
 import { fetchQuestCategories, searchQuests } from '../services/dofusdb';
-import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DofusPicker } from './DofusPicker';
 
 interface AllQuestsViewProps {
@@ -10,6 +10,7 @@ interface AllQuestsViewProps {
   onToggleQuest: (questId: number) => void;
   onTogglePin: (questId: number) => void;
   onOpenLiveQuest: (questId: number) => void;
+  onFollowInHud?: (focus: ActiveGuideFocus) => void;
 }
 
 export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
@@ -17,6 +18,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
   onToggleQuest,
   onTogglePin,
   onOpenLiveQuest,
+  onFollowInHud,
 }) => {
   const [categories, setCategories] = useState<DofusCategory[]>([]);
   const [selectedCat, setSelectedCat] = useState<number | null>(null);
@@ -63,7 +65,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
     : quests;
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 15, paddingBottom: 22 }}>
+    <div className="anim-fade-up quest-library" style={{ display: 'flex', flexDirection: 'column', gap: 15, paddingBottom: 22 }}>
       <div className="dodex-page-header" style={{ padding: '2px 2px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
@@ -73,7 +75,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
                 Quêtes — DofusDB Live
               </h2>
               <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-                {total.toLocaleString('fr-FR')} quêtes synchronisées en direct — étapes, PNJ, objets & captures de maps.
+                {loading ? 'Synchronisation des quêtes…' : `${total.toLocaleString('fr-FR')} quêtes · Étapes, PNJ, objets et captures de cartes`}
               </p>
             </div>
           </div>
@@ -114,7 +116,11 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
               value={selectedCat ? String(selectedCat) : ''}
               options={[
                 { value: '', label: `Toutes les zones (${categories.length})`, iconUrl: DOFUS_UI_ICONS.questsScroll },
-                ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+                ...categories.map((c) => ({
+                  value: String(c.id),
+                  label: c.name,
+                  iconUrl: getOfficialQuestCategoryIcon(c.name),
+                })),
               ]}
               onChange={(val) => {
                 setPage(0);
@@ -143,7 +149,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
           </div>
         </div>
 
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--kg-text-muted)', cursor: 'pointer' }}>
             <input
               type="checkbox"
@@ -153,9 +159,27 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
             />
             Masquer les quêtes déjà complétées sur {profile.name}
           </label>
-          <span style={{ fontSize: 11, color: 'var(--kg-text-dim)' }}>
-            Page {page + 1} / {Math.max(1, Math.ceil(total / LIMIT))}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {selectedCat && onFollowInHud && (
+              <button
+                type="button"
+                className="dofus-btn dofus-btn-primary"
+                style={{ padding: '4px 9px', fontSize: 11 }}
+                onClick={() =>
+                  onFollowInHud({
+                    kind: 'category',
+                    categoryId: selectedCat,
+                    categoryName: catName(selectedCat),
+                  })
+                }
+              >
+                <PanelRight size={12} /> Suivre la série « {catName(selectedCat)} » en HUD
+              </button>
+            )}
+            <span style={{ fontSize: 11, color: 'var(--kg-text-dim)' }}>
+              Page {page + 1} / {Math.max(1, Math.ceil(total / LIMIT))}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -179,7 +203,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
             return (
               <div
                 key={q.id}
-                className="dofus-panel"
+                className="dofus-panel library-row"
                 style={{
                   padding: '9px 12px',
                   display: 'flex',
@@ -205,6 +229,11 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
                   >
                     {done ? <CheckCircle2 size={16} /> : <Circle size={16} />}
                   </button>
+                  <img
+                    src={q.isDungeonQuest ? DOFUS_UI_ICONS.dungeonKey : getOfficialQuestCategoryIcon(catName(q.categoryId))}
+                    alt=""
+                    style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }}
+                  />
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
@@ -212,9 +241,7 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
                         fontWeight: 600,
                         color: '#fff',
                         textDecoration: done ? 'line-through' : 'none',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        overflowWrap: 'anywhere',
                       }}
                     >
                       {q.name}
@@ -241,9 +268,28 @@ export const AllQuestsView: React.FC<AllQuestsViewProps> = ({
                   >
                     <Pin size={13} />
                   </button>
+                  {onFollowInHud && (
+                    <button
+                      type="button"
+                      className="dofus-btn"
+                      style={{ padding: '5px 8px', fontSize: 11 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFollowInHud({
+                          kind: 'category',
+                          categoryId: q.categoryId,
+                          categoryName: catName(q.categoryId),
+                          questId: q.id,
+                        });
+                      }}
+                      title="Suivre cette quête et sa série en HUD Compact"
+                    >
+                      <PanelRight size={12} /> HUD
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="dofus-btn"
+                    className="dofus-btn library-open"
                     style={{ padding: '5px 9px', fontSize: 11 }}
                     onClick={(e) => {
                       e.stopPropagation();

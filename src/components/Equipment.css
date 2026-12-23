@@ -1,0 +1,238 @@
+.equipment-view {
+  --gear-glow: color-mix(in srgb, var(--kg-accent) 15%, transparent);
+  --gear-rim: color-mix(in srgb, var(--kg-accent) 58%, transparent);
+}
+.equipment-view .equipment-tabs { padding: 4px; border-radius: 12px; }
+.equipment-view .equipment-tabs button { min-height: 31px; }
+.equipment-tabs button[aria-pressed=true] {
+  box-shadow: inset 0 -2px var(--kg-accent), 0 0 14px var(--gear-glow);
+}
+.equipment-view :is(button,input):focus-visible {
+  outline: 1px solid var(--kg-accent);
+  outline-offset: -2px;
+}
+.gear-catalog .gear-class { min-height: 34px; }
+.gear-catalog .gear-class[aria-pressed=true] {
+  border-color: var(--gear-rim) !important;
+  box-shadow: inset 3px 0 var(--kg-accent), 0 0 12px var(--gear-glow) !important;
+}
+.gear-filters button { min-height: 28px; }
+.gear-filters .dofus-input { min-height: 30px; }
+.gear-filters button[aria-pressed=true] { box-shadow: inset 0 -2px var(--gear-rim); }
+.gear-catalog :is(.gear-class,.gear-filters button):hover {
+  border-color: var(--gear-rim) !important;
+  box-shadow: inset 0 0 16px var(--gear-glow) !important;
+}
+.gear-catalog .gear-build {
+  animation-fill-mode: backwards;
+  transition: box-shadow .25s, border-color .25s, transform .25s;
+}
+.gear-build::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0 5% auto;
+  height: 1px;
+  opacity: .35;
+  transform: scaleX(.35);
+  background: linear-gradient(90deg, transparent, var(--kg-accent), #fffce5, var(--kg-accent), transparent);
+  transition: transform .48s ease-out, opacity .28s;
+}
+.gear-build:is(:hover,:focus-within)::after { transform: scaleX(1); opacity: 1; }
+.gear-catalog .gear-build:is(:hover,:focus-within) {
+  border-color: var(--gear-rim) !important;
+  box-shadow: inset 0 12px 32px var(--gear-glow), 0 7px 16px #0006;
+}
+.gear-title {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: color .2s;
+}
+.gear-title:hover { color: var(--kg-accent); }
+.gear-build :is(.gear-open,.gear-budget) { min-height: 35px; }
+.gear-build .gear-open:is(:hover,:focus-visible) {
+  background: linear-gradient(110deg,var(--kg-accent),color-mix(in srgb,var(--kg-accent) 70%,white)) !important;
+  color: var(--kg-on-accent,#171005) !important;
+  box-shadow: 0 3px 15px var(--gear-glow);
+}
+.gear-rack { position: relative; }
+.gear-icon { display: flex; position: relative; }
+.gear-piece {
+  cursor: help;
+  transition: box-shadow .2s, border-color .2s;
+}
+.gear-piece:hover {
+  border-color: var(--kg-accent) !important;
+  box-shadow: inset 0 0 12px var(--gear-glow),0 0 10px var(--gear-glow);
+}
+.gear-piece:hover::after {
+  content: attr(data-description);
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 7px 10px;
+  color: var(--kg-accent);
+  border: 1px solid var(--gear-rim);
+  border-radius: 8px;
+  background: var(--kg-bg-panel);
+  box-shadow: 0 4px 12px #0009;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+@keyframes gearDetail {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .equipment-view :is(.equipment-tabs button,.gear-class,.gear-profile,.gear-piece,.gear-open,.gear-budget,.gear-filters button,.jewel-slot) :is(img,svg) {
+    transition: transform .28s cubic-bezier(.2,.8,.2,1), filter .24s;
+  }
+  .equipment-view :is(.equipment-tabs button,.gear-class,.gear-filters button,.gear-piece,.jewel-slot):hover :is(img,svg) {
+    transform: translateY(-2px) scale(1.15) rotate(-5deg);
+    filter: drop-shadow(0 2px 4px var(--gear-rim));
+  }
+  .gear-profile:hover img { transform: scale(1.06); }
+  .gear-piece:hover::after { animation: gearDetail .14s ease-out; }
+  .gear-open:hover svg { transform: translateX(4px); }
+  .gear-budget:hover svg { transform: rotate(22deg) scale(1.15); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gear-catalog *, .gear-catalog *::before, .gear-catalog *::after, .equipment-tabs button {
+    animation: none !important;
+    transition: none !important;
+  }
+  .gear-catalog .gear-build:hover { transform:none; }
+}
+
+/* Atelier — common controls and feedback, excluding the catalogue. */
+.equipment-view:not([data-workshop=browse]) {
+  container: workshop / inline-size;
+}
+.equipment-view:not([data-workshop=browse]) :is(.dofus-btn,.dofus-btn-icon) {
+  min-height: 29px;
+}
+.equipment-view:not([data-workshop=browse]) .dofus-btn-icon { min-width: 29px; }
+.equipment-view:not([data-workshop=browse]) :is(.dofus-input,.stuffs-creator-bar input):focus {
+  border-color: var(--kg-accent);
+  box-shadow: 0 0 0 3px var(--gear-glow);
+}
+.equipment-view:not([data-workshop=browse]) button:disabled { opacity:.48; cursor:default; }
+.equipment-view :is(.shared-build,.work-mini,.work-stat,.work-stat-line,.armory-result,.palette-swatch,.compare-line,.combo-hit,.forge-item,.forge-rune,.spell-choice) {
+  transition: box-shadow .22s, border-color .22s, transform .22s;
+}
+.equipment-view :is(.shared-build,.work-mini,.work-stat,.work-stat-line,.armory-result,.palette-swatch,.compare-line,.combo-hit,.forge-item,.forge-rune,.spell-choice:enabled):is(:hover,:focus-within) {
+  border-color:var(--gear-rim) !important;
+  box-shadow:inset 0 1px var(--gear-rim),inset 0 8px 26px var(--gear-glow),0 4px 12px #0004;
+}
+
+/* Studio, creator and showroom */
+.equipment-view :is(.jewel-slot,.paperdoll-dofus-slot,.cosmetic-tile).selected {
+  box-shadow: inset 0 0 14px var(--gear-glow),0 0 0 1px var(--gear-rim),0 0 14px var(--gear-glow);
+}
+.equipment-view[data-workshop=creator] .jewel-slot:not(:has(img)):hover {
+  color:var(--kg-accent); background:var(--gear-glow);
+  border-style:solid !important;
+}
+.equipment-view .stuffs-creator-bar .dofus-badge { min-height:23px; padding-inline:9px; }
+.equipment-view .armory-result { min-height:48px; }
+.showroom-layout-grid .cosmetic-tile:hover {
+  box-shadow:inset 0 -2px var(--kg-accent),inset 0 0 24px var(--gear-glow);
+}
+.showroom-layout-grid .cosmetic-tile[aria-pressed] > span:last-child { font-size:10.5px !important; }
+.showroom-layout-grid .palette-swatch:focus-within { outline:1px solid var(--kg-accent); }
+
+/* Community and comparator */
+.equipment-view .shared-build { animation-fill-mode:backwards; }
+.equipment-view .shared-build:is(:hover,:focus-within) .dofus-btn-primary {
+  box-shadow:0 0 16px var(--gear-glow);
+}
+.equipment-view .compare-line { min-height:36px; }
+.equipment-view .compare-line:hover > span:first-child { color:var(--kg-accent) !important; }
+.equipment-view .compare-line .tabular-nums { white-space:nowrap; }
+
+/* Poutch and forge */
+.equipment-view :is(.combo-total,.forge-meter) {
+  box-shadow:inset 0 1px var(--gear-rim),inset 0 12px 32px var(--gear-glow);
+}
+.equipment-view .forge-rune { min-height:39px; }
+.forge-rune[data-covered=true] { box-shadow:inset 2px 0 #34d399; }
+.equipment-view .spell-choice:disabled { transform:none; box-shadow:none; }
+@container workshop (width < 720px) {
+  .equipment-view .forge-layout { grid-template-columns:minmax(0,1fr) !important; }
+}
+@keyframes workshopPop {
+  0% { opacity:.52; transform:translateY(3px); }
+  100% { opacity:1; transform:none; }
+}
+@keyframes workshopBar { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@media (prefers-reduced-motion:no-preference) {
+  .equipment-view :is(.work-mini,.work-stat,.work-stat-line,.armory-result,.paperdoll-dofus-slot,.cosmetic-tile,.forge-item,.compare-line) img,
+  .equipment-view:not([data-workshop=browse]) :is(.dofus-btn,.dofus-btn-icon) svg:not(.anim-spin) {
+    transition:transform .28s, filter .28s;
+  }
+  .equipment-view :is(.work-mini,.work-stat,.work-stat-line,.armory-result,.paperdoll-dofus-slot,.cosmetic-tile:enabled,.forge-item,.compare-line):hover img {
+    transform: translateY(-2px) scale(1.13);
+    filter:drop-shadow(0 3px 5px var(--gear-rim));
+  }
+  .equipment-view:not([data-workshop=browse]) :is(.dofus-btn,.dofus-btn-icon):enabled:hover svg:not(.anim-spin) {
+    transform:scale(1.14) rotate(-6deg);
+  }
+  .equipment-view :is(.work-stat,.work-mini,.forge-rune,.spell-choice:enabled):hover { transform:translateY(-2px); }
+  .equipment-view :is(.forge-rune,.spell-choice:enabled):active { transform:scale(.97); }
+  .work-stat-line > div:last-child > div { transform-origin:left; animation:workshopBar .46s ease-out; }
+  .combo-total > .tabular-nums,.forge-meter .tabular-nums,.combo-hit,.compare-line { animation:workshopPop .25s ease-out; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .equipment-view:not([data-workshop=browse]) :is(button,.shared-build,.dodex-surface-quiet,.cosmetic-tile,.anim-fade-up) {
+    animation:none !important; transition:none !important;
+  }
+}
+.equipment-view .char-pedestal-ring {
+  width:min(78%, 215px);
+  bottom:calc(50% - 135px);
+  border-radius:50%;
+  border-color:var(--gear-rim);
+  filter:none;
+  box-shadow:inset 0 0 18px var(--gear-glow),0 0 16px var(--gear-glow);
+}
+.equipment-view .char-pedestal-ring::before {
+  content:'';
+  position:absolute;
+  inset:-6px -15px;
+  border:1px solid var(--gear-rim);
+  border-block-color:transparent;
+  border-radius:inherit;
+}
+.equipment-view .char-pedestal-ring::after {
+  content:'';
+  position:absolute;
+  bottom:-4px;
+  left:calc(50% - 4px);
+  width:8px;
+  height:8px;
+  transform:rotate(45deg);
+  background:var(--kg-accent);
+  box-shadow:0 0 9px var(--kg-accent);
+}
+.equipment-view .char-pedestal:hover .char-pedestal-ring {
+  border-color:var(--kg-accent);
+  box-shadow:inset 0 0 26px var(--gear-glow),0 0 24px var(--gear-glow);
+}
+.combo-warning {
+  color:#fda4af;
+  font-size:11px;
+  font-weight:700;
+  margin-top:3px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .equipment-view .char-pedestal-ring { transition:box-shadow .3s,border-color .3s; }
+  .equipment-view .char-pedestal-ring::before { transition:transform .55s; }
+  .equipment-view .char-pedestal:hover .char-pedestal-ring::before { transform:scaleX(1.09); }
+}

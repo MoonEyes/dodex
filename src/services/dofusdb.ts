@@ -1,10 +1,15 @@
-import { DofusCategory, LiveQuestDetail, LiveQuestSummary, LiveStep } from '../types/dofus';
+import { Coord, DofusCategory, LiveQuestDetail, LiveQuestSummary, LiveStep, QuestActionKind } from '../types/dofus';
 
 const BASE = 'https://api.dofusdb.fr';
 const npcCache = new Map<number, string>();
 const itemCache = new Map<number, { name: string; iconUrl?: string }>();
 const monsterCache = new Map<number, string>();
+const monsterSubareaCache = new Map<number, number | null>();
+const mapCoordCache = new Map<number, { x: number; y: number; subAreaName?: string } | null>();
+const dungeonCoordCache = new Map<number, { x: number; y: number; name?: string } | null>();
 const questDetailCache = new Map<number, LiveQuestDetail>();
+const questSummaryCache = new Map<number, LiveQuestSummary>();
+const categoryQuestsCache = new Map<number, LiveQuestSummary[]>();
 let categoriesCache: DofusCategory[] | null = null;
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -134,12 +139,58 @@ async function resolveItemInfo(id: number): Promise<{ name: string; iconUrl?: st
 async function resolveMonsterName(id: number): Promise<string> {
   if (monsterCache.has(id)) return monsterCache.get(id)!;
   try {
-    const data = await fetchJson<{ name?: { fr?: string } }>(`${BASE}/monsters/${id}`);
+    const data = await fetchJson<{ name?: { fr?: string }; subareas?: number[] }>(`${BASE}/monsters/${id}`);
     const name = data.name?.fr || `Monstre #${id}`;
     monsterCache.set(id, name);
+    const firstSa = Array.isArray(data.subareas) && data.subareas.length > 0 ? Number(data.subareas[0]) : null;
+    monsterSubareaCache.set(id, firstSa && firstSa > 0 ? firstSa : null);
     return name;
   } catch {
     return `Monstre #${id}`;
+  }
+}
+
+async function resolveMapCoord(mapId: number): Promise<{ x: number; y: number; subAreaName?: string } | null> {
+  if (!mapId || mapId <= 0) return null;
+  if (mapCoordCache.has(mapId)) return mapCoordCache.get(mapId) || null;
+  try {
+    const m = await fetchJson<any>(`${BASE}/map-positions/${mapId}`);
+    if (typeof m?.posX === 'number' && typeof m?.posY === 'number') {
+      const res = {
+        x: Number(m.posX),
+        y: Number(m.posY),
+        subAreaName: m.subArea?.name?.fr || undefined,
+      };
+      mapCoordCache.set(mapId, res);
+      return res;
+    }
+    mapCoordCache.set(mapId, null);
+    return null;
+  } catch {
+    mapCoordCache.set(mapId, null);
+    return null;
+  }
+}
+
+async function resolveDungeonEntranceCoord(dungeonId: number): Promise<{ x: number; y: number; name?: string } | null> {
+  if (!dungeonId || dungeonId <= 0) return null;
+  if (dungeonCoordCache.has(dungeonId)) return dungeonCoordCache.get(dungeonId) || null;
+  try {
+    const d = await fetchJson<any>(`${BASE}/dungeons/${dungeonId}`);
+    const mapId = Number(d?.entranceMapId || 0);
+    if (mapId > 0) {
+      const coord = await resolveMapCoord(mapId);
+      if (coord) {
+        const res = { x: coord.x, y: coord.y, name: d?.name?.fr || undefined };
+        dungeonCoordCache.set(dungeonId, res);
+        return res;
+      }
+    }
+    dungeonCoordCache.set(dungeonId, null);
+    return null;
+  } catch {
+    dungeonCoordCache.set(dungeonId, null);
+    return null;
   }
 }
 
@@ -185,10 +236,169 @@ function parsePrereqQuestIds(criterion?: string): number[] {
   return Array.from(new Set(matches.map((m) => Number(m[1]))));
 }
 
+function extractCoordsFromText(text: string): Coord[] {
+  if (!text) return [];
+  const seen = new Set<string>();
+  const coords: Coord[] = [];
+  for (const m of text.matchAll(/\[(-?\d+)\s*,\s*(-?\d+)\]/g)) {
+    const x = Number(m[1]);
+    const y = Number(m[2]);
+    const key = `${x},${y}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      coords.push({ x, y });
+    }
+  }
+  return coords;
+}
+
+function classifyObjectiveAction(
+  text: string,
+  obj: any,
+  hasItems: boolean,
+  hasMonsters: boolean,
+  hasDungeon: boolean,
+  hasNpc: boolean
+): QuestActionKind {
+  const low = text.toLowerCase();
+  const typeId = Number(obj?.typeId || 0);
+  if (hasDungeon || /\b(donjon|vaincre le boss|gardien du donjon|salle du boss|sortir du donjon)\b/i.test(low)) {
+    return 'dungeon';
+  }
+  if (
+    hasMonsters ||
+    typeId === 6 ||
+    typeId === 7 ||
+    /\b(vaincre|combattre|tuer|affronter|battre|éliminer|eliminer|repousser|triompher|défaire|defaire)\b/i.test(low)
+  ) {
+    return 'fight';
+  }
+  if (/\b(fabriquer|confectionner|crafter|forger|préparer la recette)\b/i.test(low) || typeId === 10) {
+    return 'craft';
+  }
+  if (
+    hasItems ||
+    typeId === 2 ||
+    typeId === 3 ||
+    /\b(ramener|rapporter|apporter|donner|montrer|récupérer|recuperer|récolter|recolter|acheter|obtenir)\b/i.test(low)
+  ) {
+    return 'bring_item';
+  }
+  if (/\b(escorter|amener|conduire|accompagner)\b/i.test(low) || typeId === 11) {
+    return 'escort';
+  }
+  if (/\b(découvrir|decouvrir|explorer|atteindre|se rendre|aller en|rejoindre|entrer dans|sortir de)\b/i.test(low) || typeId === 4 || typeId === 5) {
+    return 'discover';
+  }
+  if (/\b(cliquer|examiner|inspecter|utiliser|activer|lire|fouiller|interagir|observer)\b/i.test(low) || typeId === 8 || typeId === 9) {
+    return 'interact';
+  }
+  if (hasNpc || typeId === 1 || /\b(parler|discuter|interroger|questionner|revoir|consulter|demander|annoncer|informer)\b/i.test(low)) {
+    return 'talk';
+  }
+  if (typeof (obj?.map?.posX ?? obj?.coords?.x) === 'number') {
+    return 'travel';
+  }
+  return 'other';
+}
+
+export async function fetchQuestsByIds(ids: number[]): Promise<LiveQuestSummary[]> {
+  const unique = Array.from(new Set(ids.filter((id) => id > 0)));
+  if (unique.length === 0) return [];
+  const missing = unique.filter((id) => !questSummaryCache.has(id));
+  if (missing.length > 0) {
+    const qs = new URLSearchParams();
+    qs.set('$limit', String(Math.min(50, missing.length)));
+    qs.append('$select[]', 'id');
+    qs.append('$select[]', 'name');
+    qs.append('$select[]', 'categoryId');
+    qs.append('$select[]', 'levelMin');
+    qs.append('$select[]', 'levelMax');
+    qs.append('$select[]', 'isDungeonQuest');
+    qs.append('$select[]', 'isPartyQuest');
+    for (const id of missing.slice(0, 50)) {
+      qs.append('id[$in][]', String(id));
+    }
+    try {
+      const res = await fetchJson<{ data: any[] }>(`${BASE}/quests?${qs.toString()}`);
+      for (const q of res.data || []) {
+        const sum: LiveQuestSummary = {
+          id: Number(q.id),
+          name: q.name?.fr || `Quête #${q.id}`,
+          categoryId: Number(q.categoryId || 0),
+          levelMin: Number(q.levelMin ?? 1),
+          levelMax: Number(q.levelMax ?? 200),
+          isDungeonQuest: Boolean(q.isDungeonQuest),
+          isPartyQuest: Boolean(q.isPartyQuest),
+        };
+        questSummaryCache.set(sum.id, sum);
+      }
+    } catch {
+      // ignore partial failure
+    }
+  }
+  return unique
+    .map((id) => questSummaryCache.get(id))
+    .filter((q): q is LiveQuestSummary => Boolean(q));
+}
+
+export async function fetchQuestsByCategory(categoryId: number): Promise<LiveQuestSummary[]> {
+  if (!categoryId || categoryId <= 0) return [];
+  if (categoryQuestsCache.has(categoryId)) return categoryQuestsCache.get(categoryId)!;
+
+  try {
+    const qs = new URLSearchParams();
+    qs.set('categoryId', String(categoryId));
+    qs.set('$limit', '50');
+    qs.set('$sort[order]', '1');
+    qs.append('$select[]', 'id');
+    qs.append('$select[]', 'name');
+    qs.append('$select[]', 'categoryId');
+    qs.append('$select[]', 'levelMin');
+    qs.append('$select[]', 'levelMax');
+    qs.append('$select[]', 'isDungeonQuest');
+    qs.append('$select[]', 'isPartyQuest');
+    qs.append('$select[]', 'order');
+
+    const first = await fetchJson<{ total: number; data: any[] }>(`${BASE}/quests?${qs.toString()}`);
+    let rows = [...(first.data || [])];
+    if (first.total > 50) {
+      qs.set('$skip', '50');
+      const second = await fetchJson<{ data: any[] }>(`${BASE}/quests?${qs.toString()}`).catch(() => ({ data: [] }));
+      rows = [...rows, ...(second.data || [])];
+    }
+
+    const list: LiveQuestSummary[] = rows.map((q) => {
+      const sum: LiveQuestSummary = {
+        id: Number(q.id),
+        name: q.name?.fr || `Quête #${q.id}`,
+        categoryId: Number(q.categoryId || categoryId),
+        levelMin: Number(q.levelMin ?? 1),
+        levelMax: Number(q.levelMax ?? 200),
+        isDungeonQuest: Boolean(q.isDungeonQuest),
+        isPartyQuest: Boolean(q.isPartyQuest),
+      };
+      questSummaryCache.set(sum.id, sum);
+      return sum;
+    });
+
+    categoryQuestsCache.set(categoryId, list);
+    return list;
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> {
   if (questDetailCache.has(questId)) return questDetailCache.get(questId)!;
 
   const raw = await fetchJson<any>(`${BASE}/quests/${questId}`);
+  const prereqIds = parsePrereqQuestIds(raw.startCriterion);
+
+  const [categories, prereqQuests] = await Promise.all([
+    fetchQuestCategories().catch(() => [] as DofusCategory[]),
+    prereqIds.length > 0 ? fetchQuestsByIds(prereqIds) : Promise.resolve([] as LiveQuestSummary[]),
+  ]);
 
   const rawSteps: any[] = Array.isArray(raw.steps) ? raw.steps : [];
   const steps: LiveStep[] = await Promise.all(
@@ -197,9 +407,23 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
       const objectives = await Promise.all(
         rawObjs.map(async (obj: any) => {
           const text = await resolvePlaceholders(obj.text?.fr || obj.text?.en || '');
-          const posX = obj.map?.posX ?? obj.coords?.x;
-          const posY = obj.map?.posY ?? obj.coords?.y;
+          const textCoords = extractCoordsFromText(text);
+          const rawPosX = obj.map?.posX ?? obj.coords?.x;
+          const rawPosY = obj.map?.posY ?? obj.coords?.y;
           const mapId = obj.map?.id ?? obj.mapId;
+          let posX = typeof rawPosX === 'number' ? rawPosX : textCoords[0]?.x;
+          let posY = typeof rawPosY === 'number' ? rawPosY : textCoords[0]?.y;
+          let subAreaName = obj.map?.subArea?.name?.fr || undefined;
+
+          if ((typeof posX !== 'number' || typeof posY !== 'number') && typeof mapId === 'number' && mapId > 0) {
+            const resolvedMap = await resolveMapCoord(mapId);
+            if (resolvedMap) {
+              posX = resolvedMap.x;
+              posY = resolvedMap.y;
+              if (!subAreaName && resolvedMap.subAreaName) subAreaName = resolvedMap.subAreaName;
+            }
+          }
+
           const mapImgUrl =
             obj.map?.img?.['0.5'] ||
             obj.map?.img?.['0.25'] ||
@@ -220,13 +444,76 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
             }
           }
 
+          let npcName: string | undefined;
+          const npcIds: number[] = Array.isArray(obj.need?.generated?.npcs) ? obj.need.generated.npcs : [];
+          if (npcIds.length > 0 && npcIds[0] > 0) {
+            npcName = await resolveNpcName(npcIds[0]);
+          }
+
+          const monsterNames: string[] = [];
+          const monsterIds: number[] = Array.isArray(obj.need?.generated?.monsters) ? obj.need.generated.monsters : [];
+          for (const mId of monsterIds.slice(0, 4)) {
+            if (mId > 0) {
+              monsterNames.push(await resolveMonsterName(mId));
+            }
+          }
+
+          const dungeonIds: number[] = Array.isArray(obj.need?.generated?.dungeons) ? obj.need.generated.dungeons : [];
+          const dungeonId = dungeonIds.length > 0 && dungeonIds[0] > 0 ? dungeonIds[0] : undefined;
+          let dungeonName: string | undefined;
+
+          // Live fallback coordinate resolution via Dungeon entrance or Monster subarea!
+          if ((typeof posX !== 'number' || typeof posY !== 'number') && dungeonId) {
+            const dCoord = await resolveDungeonEntranceCoord(dungeonId);
+            if (dCoord) {
+              posX = dCoord.x;
+              posY = dCoord.y;
+              dungeonName = dCoord.name;
+            }
+          }
+          if ((typeof posX !== 'number' || typeof posY !== 'number') && monsterIds.length > 0) {
+            const saId = monsterSubareaCache.get(monsterIds[0]);
+            if (saId) {
+              const saCoord = await fetchSubareaCoord(saId);
+              if (saCoord) {
+                posX = saCoord.x;
+                posY = saCoord.y;
+              }
+            }
+          }
+
+          const extraCoords = textCoords.filter((c) => c.x !== posX || c.y !== posY);
+
+          const dialogHintRaw =
+            typeof obj.dialog === 'string'
+              ? obj.dialog
+              : obj.dialog?.fr || obj.dialog?.text?.fr || '';
+          const dialogHint = dialogHintRaw ? await resolvePlaceholders(dialogHintRaw) : undefined;
+
+          const actionKind = classifyObjectiveAction(
+            text,
+            obj,
+            items.length > 0,
+            monsterNames.length > 0,
+            Boolean(dungeonId),
+            Boolean(npcName)
+          );
+
           return {
             id: obj.id,
             text: text || `Objectif #${obj.id}`,
+            actionKind,
             posX: typeof posX === 'number' ? posX : undefined,
             posY: typeof posY === 'number' ? posY : undefined,
             mapId: typeof mapId === 'number' && mapId > 0 ? mapId : undefined,
             mapImgUrl,
+            subAreaName,
+            npcName,
+            monsterNames: monsterNames.length ? monsterNames : undefined,
+            dungeonId,
+            dungeonName,
+            dialogHint,
+            extraCoords: extraCoords.length ? extraCoords : undefined,
             items: items.length ? items : undefined,
           };
         })
@@ -254,10 +541,14 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
         }
       }
 
+      const stepDialogRaw =
+        typeof st.dialog === 'string' ? st.dialog : st.dialog?.fr || st.dialog?.text?.fr || '';
+
       return {
         id: st.id,
         name: st.name?.fr || `Étape #${st.id}`,
         description: await resolvePlaceholders(st.description?.fr || ''),
+        dialogText: stepDialogRaw ? await resolvePlaceholders(stepDialogRaw) : undefined,
         optimalLevel: st.optimalLevel || raw.levelMin || 1,
         objectives,
         rewards: {
@@ -268,20 +559,34 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
     })
   );
 
+  const categoryName = categories.find((c) => c.id === raw.categoryId)?.name;
+
   const detail: LiveQuestDetail = {
     id: raw.id,
     name: raw.name?.fr || `Quête #${raw.id}`,
     categoryId: raw.categoryId,
+    categoryName,
     levelMin: raw.levelMin ?? 1,
     levelMax: raw.levelMax ?? 200,
     isDungeonQuest: Boolean(raw.isDungeonQuest),
     isPartyQuest: Boolean(raw.isPartyQuest),
     startCriterion: raw.startCriterion || '',
-    prerequisiteQuestIds: parsePrereqQuestIds(raw.startCriterion),
+    prerequisiteQuestIds: prereqIds,
+    prerequisiteQuests: prereqQuests.length ? prereqQuests : undefined,
+    repeatType: Number(raw.repeatType || 0),
     steps,
   };
 
   questDetailCache.set(questId, detail);
+  questSummaryCache.set(detail.id, {
+    id: detail.id,
+    name: detail.name,
+    categoryId: detail.categoryId,
+    levelMin: detail.levelMin,
+    levelMax: detail.levelMax,
+    isDungeonQuest: detail.isDungeonQuest,
+    isPartyQuest: detail.isPartyQuest,
+  });
   return detail;
 }
 
@@ -293,6 +598,7 @@ export interface WeaponDamageLine {
 }
 
 export interface LiveItemDetail {
+  appearanceId?: number;
   id: number;
   name: string;
   level: number;
@@ -462,6 +768,7 @@ function parseLiveItem(raw: any): LiveItemDetail {
     stats: stats.slice(0, 14),
     numericStats,
     typeId: raw.typeId ?? 0,
+    appearanceId: Number.isSafeInteger(raw.appearanceId) ? raw.appearanceId : 0,
     itemSetId: typeof raw.itemSetId === 'number' && raw.itemSetId > 0 ? raw.itemSetId : 0,
     apCost: raw.apCost > 0 ? raw.apCost : undefined,
     minRange: raw.minRange > 0 ? raw.minRange : undefined,

@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -194,24 +195,12 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           </p>
         </div>
 
-        <div className="titlebar-pill" style={{ padding: 3, gap: 3 }}>
+        <div className="studio-seg-track" style={{ padding: 3, gap: 3 }}>
           <button
             type="button"
             onClick={() => setSubTab('wanted')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 11px',
-              borderRadius: 7,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 11.5,
-              fontWeight: 700,
-              background: subTab === 'wanted' ? 'var(--kg-accent)' : 'transparent',
-              color: subTab === 'wanted' ? '#fff' : 'var(--kg-text-muted)',
-              transition: 'all 0.15s ease',
-            }}
+            className={`studio-seg-tab ${subTab === 'wanted' ? 'active' : ''}`}
+            style={{ padding: '5px 11px', fontSize: 11.5 }}
           >
             <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
             Avis ({capturedIds.length}/{WANTED_MONSTERS.length})
@@ -219,20 +208,8 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           <button
             type="button"
             onClick={() => setSubTab('brisage')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 11px',
-              borderRadius: 7,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 11.5,
-              fontWeight: 700,
-              background: subTab === 'brisage' ? 'var(--kg-accent)' : 'transparent',
-              color: subTab === 'brisage' ? '#fff' : 'var(--kg-text-muted)',
-              transition: 'all 0.15s ease',
-            }}
+            className={`studio-seg-tab ${subTab === 'brisage' ? 'active' : ''}`}
+            style={{ padding: '5px 11px', fontSize: 11.5 }}
           >
             <img src={DOFUS_UI_ICONS.runeGaPa} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
             Brisage & Runes
@@ -277,32 +254,8 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           {/* Filters */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-              {regions.map((r) => {
-                const active = regionFilter === r;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRegionFilter(r)}
-                    style={{
-                      padding: '4px 9px',
-                      borderRadius: 7,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: active
-                        ? '1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)'
-                        : '1px solid rgba(255,255,255,0.07)',
-                      background: active
-                        ? 'color-mix(in srgb, var(--kg-accent) 20%, rgba(255,255,255,0.04))'
-                        : 'rgba(255,255,255,0.025)',
-                      color: active ? '#fff' : 'var(--kg-text-muted)',
-                    }}
-                  >
-                    {r}
-                  </button>
-                );
-              })}
+              <ChoicePanel label="Région" value={regionFilter} onSelect={setRegionFilter}
+                options={regions.map(id => ({id,label:id}))}/>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

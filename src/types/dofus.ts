@@ -102,13 +102,33 @@ export interface LiveQuestSummary {
   isPartyQuest?: boolean;
 }
 
+export type QuestActionKind =
+  | 'talk'
+  | 'travel'
+  | 'fight'
+  | 'dungeon'
+  | 'bring_item'
+  | 'craft'
+  | 'interact'
+  | 'discover'
+  | 'escort'
+  | 'other';
+
 export interface LiveObjective {
   id: number;
   text: string;
+  actionKind?: QuestActionKind;
   posX?: number;
   posY?: number;
   mapId?: number;
   mapImgUrl?: string;
+  subAreaName?: string;
+  npcName?: string;
+  monsterNames?: string[];
+  dungeonId?: number;
+  dungeonName?: string;
+  dialogHint?: string;
+  extraCoords?: Coord[];
   items?: { id: number; name: string; qty: number; iconUrl?: string }[];
 }
 
@@ -116,6 +136,7 @@ export interface LiveStep {
   id: number;
   name: string;
   description: string;
+  dialogText?: string;
   optimalLevel: number;
   objectives: LiveObjective[];
   rewards: {
@@ -126,12 +147,23 @@ export interface LiveStep {
 }
 
 export interface LiveQuestDetail extends LiveQuestSummary {
+  categoryName?: string;
   startCriterion?: string;
   prerequisiteQuestIds: number[];
+  prerequisiteQuests?: LiveQuestSummary[];
+  repeatType?: number;
   steps: LiveStep[];
 }
 
+export type HudSizePreset = 'micro' | 'compact' | 'comfort';
+
+export type ActiveGuideFocus =
+  | { kind: 'roadmap'; roadmapId: string; questId?: number }
+  | { kind: 'category'; categoryId: number; categoryName: string; questId?: number }
+  | { kind: 'custom'; customGuideId: string };
+
 export type ThemePresetId =
+  | 'noir-pur'
   | 'unity-gold'
   | 'brakmar-crimson'
   | 'amakna-emerald'
@@ -141,7 +173,15 @@ export type ThemePresetId =
   | 'obsidian-rose'
   | 'amber-vulbis'
   | 'jade-pandala'
-  | 'ivory-onyx';
+  | 'ivory-onyx'
+  | 'sufokia-abyss'
+  | 'xelorium-chrono'
+  | 'saharach-mirage'
+  | 'sram-shadow'
+  | 'enutrosor-gold'
+  | 'ecaflipus-neon'
+  | 'frigost-glacier'
+  | 'midnight-slate';
 
 export type OverlayMode = 'expanded' | 'hud';
 
@@ -216,6 +256,35 @@ export interface UpdateProgress {
   error?: string;
 }
 
+export interface DplnHintImage {
+  url: string;
+  alt?: string;
+}
+
+export interface DplnWalkthroughStep {
+  index: number;
+  title: string;
+  detail: string;
+  coords: Coord[];
+  dialogs: string[];
+  combatNotes: string[];
+  images: DplnHintImage[];
+  isCombat: boolean;
+  kind: QuestActionKind;
+}
+
+export interface DplnQuestGuide {
+  url: string;
+  slug: string;
+  title: string;
+  startPos?: Coord;
+  prereqsText?: string;
+  rewardsText?: string;
+  prepLines: string[];
+  steps: DplnWalkthroughStep[];
+  totalImages: number;
+}
+
 export interface KrosmoAPI {
   isElectron: boolean;
   appVersion?: string;
@@ -229,6 +298,8 @@ export interface KrosmoAPI {
   setOpacity: (val: number) => Promise<number>;
   setZoom: (val: number) => Promise<number>;
   setMode: (mode: OverlayMode) => Promise<OverlayMode>;
+  setHudSizePreset?: (preset: HudSizePreset) => Promise<HudSizePreset>;
+  snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
   travel: (payload: {
@@ -241,6 +312,16 @@ export interface KrosmoAPI {
   }) => Promise<TravelResult>;
   copyText: (text: string) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
+  fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
+  openHintBubble?: (payload: {
+    images: DplnHintImage[];
+    index?: number;
+    title: string;
+    coords?: Coord[];
+    accent?: string;
+    secondary?: string;
+  }) => Promise<boolean>;
+  closeHintBubble?: () => Promise<boolean>;
   checkForUpdates?: () => Promise<{ ok: boolean; info?: UpdateInfo; error?: string }>;
   downloadUpdate?: (payload: { downloadUrl: string; assetName: string }) => Promise<{ ok: boolean; filePath?: string; error?: string }>;
   cancelUpdateDownload?: () => Promise<boolean>;

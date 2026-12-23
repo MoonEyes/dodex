@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Circle, Columns2, Search, ShoppingBag, X } from 'lucide-react';
-import { CharacterProfile, DofusRoadmap } from '../types/dofus';
-import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Columns2, PanelRight, Search, ShoppingBag, X } from 'lucide-react';
+import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
+import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DOFUS_ZAAPS } from '../data/zaaps';
+import { fetchQuestsByCategory } from '../services/dofusdb';
+import { buildSeriesQuestsFromRoadmap, sortCategoryQuests } from '../services/questGuideEngine';
 import { useShoppingList } from '../services/shoppingList';
-import { CoordChip } from './CoordChip';
 import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
+import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 
 export type SplitToolTab = 'hunt' | 'quest' | 'cart' | 'zaaps';
 
@@ -16,7 +18,13 @@ interface SplitSideDrawerProps {
   onClose: () => void;
   profile: CharacterProfile;
   activeRoadmap: DofusRoadmap;
+  guideFocus: ActiveGuideFocus;
+  customGuides?: CustomGuide[];
+  onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
+  onToggleQuest: (questId: number) => void;
   onToggleStep: (stepId: string) => void;
+  onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
+  onFollowInHud: (focus: ActiveGuideFocus) => void;
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
@@ -26,17 +34,89 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   onClose,
   profile,
   activeRoadmap,
+  guideFocus,
+  onChangeGuideFocus,
+  onToggleQuest,
   onToggleStep,
+  onSetStepsCompleted,
+  onFollowInHud,
   onTravel,
 }) => {
   const [zaapQuery, setZaapQuery] = useState('');
+  const [catQuests, setCatQuests] = useState<LiveQuestSummary[]>([]);
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
-  const allQuests = useMemo(() => activeRoadmap.phases.flatMap((p) => p.quests), [activeRoadmap]);
-  const activeQuest = useMemo(
-    () => allQuests.find((q) => !profile.completedQuestIds.includes(q.dofusdbId)) || allQuests[0],
-    [allQuests, profile.completedQuestIds]
-  );
+  useEffect(() => {
+    if (guideFocus.kind !== 'category') {
+      setCatQuests([]);
+      return;
+    }
+    let mounted = true;
+    fetchQuestsByCategory(guideFocus.categoryId)
+      .then((list) => {
+        if (mounted) setCatQuests(sortCategoryQuests(list));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [guideFocus.kind === 'category' ? guideFocus.categoryId : 0]);
+
+  const seriesMeta = useMemo(() => {
+    if (guideFocus.kind === 'category') {
+      return {
+        name: guideFocus.categoryName,
+        iconUrl: getOfficialQuestCategoryIcon(guideFocus.categoryName),
+        quests: catQuests.map((q) => ({
+          questId: q.id,
+          name: q.name,
+          curatedQuest: undefined,
+        })),
+      };
+    }
+    const qs = buildSeriesQuestsFromRoadmap(activeRoadmap);
+    return {
+      name: activeRoadmap.name,
+      iconUrl: activeRoadmap.iconUrl,
+      quests: qs.map((q) => ({
+        questId: q.questId,
+        name: q.name,
+        curatedQuest: q.curatedQuest,
+      })),
+    };
+  }, [guideFocus, activeRoadmap, catQuests]);
+
+  const activeIdx = useMemo(() => {
+    if (seriesMeta.quests.length === 0) return 0;
+    const reqId = guideFocus.kind === 'roadmap' || guideFocus.kind === 'category' ? guideFocus.questId : undefined;
+    if (reqId) {
+      const idx = seriesMeta.quests.findIndex((q) => q.questId === reqId);
+      if (idx >= 0) return idx;
+    }
+    const firstPending = seriesMeta.quests.findIndex((q) => !profile.completedQuestIds.includes(q.questId));
+    return firstPending >= 0 ? firstPending : 0;
+  }, [seriesMeta.quests, guideFocus, profile.completedQuestIds]);
+
+  const activeQuest = seriesMeta.quests[activeIdx];
+
+  const selectQuestAt = (idx: number) => {
+    const q = seriesMeta.quests[idx];
+    if (!q) return;
+    if (guideFocus.kind === 'category') {
+      onChangeGuideFocus({
+        kind: 'category',
+        categoryId: guideFocus.categoryId,
+        categoryName: guideFocus.categoryName,
+        questId: q.questId,
+      });
+    } else {
+      onChangeGuideFocus({
+        kind: 'roadmap',
+        roadmapId: activeRoadmap.id,
+        questId: q.questId,
+      });
+    }
+  };
 
   const filteredZaaps = useMemo(() => {
     const q = zaapQuery.trim().toLowerCase();
@@ -65,18 +145,29 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Columns2 size={13} style={{ color: 'var(--kg-accent)' }} />
           <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', letterSpacing: '0.02em' }}>
-            Split-View Rapide
+            Compagnon Latéral
           </span>
         </div>
-        <button
-          type="button"
-          className="dofus-btn-icon"
-          style={{ width: 22, height: 22 }}
-          onClick={onClose}
-          title="Fermer Split-View (Alt+S)"
-        >
-          <X size={12} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <button
+            type="button"
+            className="dofus-btn-icon"
+            style={{ width: 22, height: 22 }}
+            onClick={() => onFollowInHud(guideFocus)}
+            title="Détacher en HUD Compact (Alt+H)"
+          >
+            <PanelRight size={11} />
+          </button>
+          <button
+            type="button"
+            className="dofus-btn-icon"
+            style={{ width: 22, height: 22 }}
+            onClick={onClose}
+            title="Fermer Split-View (Alt+S)"
+          >
+            <X size={12} />
+          </button>
+        </div>
       </div>
 
       {/* 4 Quick Tool Tabs */}
@@ -92,8 +183,8 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
       >
         {(
           [
+            { id: 'quest' as SplitToolTab, label: 'Guide', img: DOFUS_UI_ICONS.guidesDofus },
             { id: 'hunt' as SplitToolTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
-            { id: 'quest' as SplitToolTab, label: 'Quête', img: DOFUS_UI_ICONS.guidesDofus },
             { id: 'cart' as SplitToolTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount },
             { id: 'zaaps' as SplitToolTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
           ] as { id: SplitToolTab; label: string; img: string; badge?: number }[]
@@ -138,7 +229,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
                     padding: '0.5px 4px',
                     borderRadius: 99,
                     background: 'var(--kg-accent)',
-                    color: '#fff',
+                    color: 'var(--kg-on-accent, #08080c)',
                     lineHeight: 1.2,
                   }}
                 >
@@ -156,82 +247,58 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
         {activeTool === 'quest' && activeQuest && (
-          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div className="dofus-panel-accent" style={{ padding: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <img src={activeRoadmap.iconUrl} alt="" style={{ width: 26, height: 26, objectFit: 'contain' }} />
+          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div
+              className="dofus-panel-accent"
+              style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
+                <img src={seriesMeta.iconUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 10, color: 'var(--kg-accent)', fontWeight: 700 }}>{activeRoadmap.name}</div>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 9.5, color: 'var(--kg-accent)', fontWeight: 800 }}>
+                    {seriesMeta.name} · {activeIdx + 1}/{seriesMeta.quests.length}
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {activeQuest.name}
                   </div>
                 </div>
               </div>
-              <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 6, lineHeight: 1.4 }}>
-                {activeQuest.summary}
-              </p>
+              {seriesMeta.quests.length > 1 && (
+                <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="dofus-btn-icon"
+                    style={{ width: 20, height: 20 }}
+                    disabled={activeIdx <= 0}
+                    onClick={() => selectQuestAt(activeIdx - 1)}
+                  >
+                    <ChevronLeft size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className="dofus-btn-icon"
+                    style={{ width: 20, height: 20 }}
+                    disabled={activeIdx >= seriesMeta.quests.length - 1}
+                    onClick={() => selectQuestAt(activeIdx + 1)}
+                  >
+                    <ChevronRight size={11} />
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {activeQuest.steps.map((st, idx) => {
-                const done = profile.completedStepIds.includes(st.id);
-                return (
-                  <div
-                    key={st.id}
-                    className="dofus-panel"
-                    style={{
-                      padding: '8px 9px',
-                      borderColor: done ? 'rgba(16,185,129,0.35)' : undefined,
-                      opacity: done ? 0.72 : 1,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onToggleStep(st.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 7,
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        width: '100%',
-                        color: '#fff',
-                      }}
-                    >
-                      {done ? (
-                        <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0, marginTop: 1 }} />
-                      ) : (
-                        <Circle size={14} style={{ color: 'var(--kg-text-dim)', flexShrink: 0, marginTop: 1 }} />
-                      )}
-                      <div>
-                        <div style={{ fontSize: 11.5, fontWeight: 700, textDecoration: done ? 'line-through' : 'none' }}>
-                          {idx + 1}. {st.title}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', marginTop: 2, lineHeight: 1.35 }}>
-                          {st.description}
-                        </div>
-                      </div>
-                    </button>
-                    {st.coords && st.coords.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6, paddingLeft: 21 }}>
-                        {st.coords.map((c, cIdx) => (
-                          <CoordChip
-                            key={cIdx}
-                            x={c.x}
-                            y={c.y}
-                            label={c.label}
-                            compact
-                            onTravel={onTravel}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <QuestStepGuidePanel
+              questId={activeQuest.questId}
+              profile={profile}
+              curatedQuest={activeQuest.curatedQuest}
+              mode="hud"
+              onToggleStep={onToggleStep}
+              onSetStepsCompleted={onSetStepsCompleted}
+              onToggleQuest={onToggleQuest}
+              onTravel={onTravel}
+              hasNextQuestInSeries={activeIdx < seriesMeta.quests.length - 1}
+              onNextQuestInSeries={() => selectQuestAt(activeIdx + 1)}
+            />
           </div>
         )}
 

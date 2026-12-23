@@ -143,7 +143,7 @@ export const ForgemagieView: React.FC = () => {
         <div>
           <h3 className="font-dofus" style={{ fontSize: 18, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
             <img src={DOFUS_UI_ICONS.runeGaPa} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-            Assistant Forgemagie & Calculateur de Puits (Reliquat)
+            Forgemagie · Calcul du puits
           </h3>
           <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
             Suis ton puits en direct à la rune près pendant tes sessions FM / Over Vita / Exo PA-PM.
@@ -161,12 +161,12 @@ export const ForgemagieView: React.FC = () => {
       </div>
 
       {/* Main 2-Column FM Workbench */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(270px, 0.9fr)', gap: 14 }}>
+      <div className="forge-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(270px, 0.9fr)', gap: 14 }}>
         {/* LEFT: LIVE PUITS GAUGE + RUNE CONSOLE */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Live Puits Meter */}
           <div
-            className="dodex-surface-quiet"
+            className="dodex-surface-quiet forge-meter"
             style={{
               padding: 15,
               borderColor: puits > 0 ? `${puitsColor}55` : undefined,
@@ -178,9 +178,9 @@ export const ForgemagieView: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  Puits (Reliquat) disponible en direct
+                  Puits disponible
                 </div>
-                <div className="tabular-nums" style={{ fontSize: 32, fontWeight: 900, color: puitsColor, lineHeight: 1.1, marginTop: 2 }}>
+                <div key={puits} className="tabular-nums" style={{ fontSize: 32, fontWeight: 900, color: puitsColor, lineHeight: 1.1, marginTop: 2 }}>
                   {puits.toFixed(1)} <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--kg-text-muted)' }}>pts de poids</span>
                 </div>
               </div>
@@ -263,7 +263,7 @@ export const ForgemagieView: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Flame size={14} style={{ color: 'var(--kg-accent)' }} />
-                Console Runes — Clique sur la rune passée (déduit le poids du puits)
+                Runes · Clic pour déduire le poids, Maj + clic pour un succès critique
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <input
@@ -306,7 +306,7 @@ export const ForgemagieView: React.FC = () => {
                 const safe = puits >= r.weight;
                 return (
                   <button
-                    key={r.id}
+                    key={r.id} className="forge-rune" data-covered={safe}
                     type="button"
                     onClick={(e) => {
                       if (e.shiftKey) {
@@ -429,7 +429,7 @@ export const ForgemagieView: React.FC = () => {
                   const active = selectedItem?.id === it.id;
                   return (
                     <button
-                      key={it.id}
+                      key={it.id} className="forge-item"
                       type="button"
                       onClick={() => setSelectedItem(it)}
                       title={`${it.name} (Niv. ${it.level})`}

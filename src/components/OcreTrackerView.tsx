@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -205,7 +206,12 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
       <div className="dodex-page-header" style={{ gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <img src={DOFUS_UI_ICONS.dofusOcre} alt="Dofus Ocre" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+            <img
+              src={DOFUS_UI_ICONS.dofusOcre}
+              alt="Dofus Ocre"
+              className="dofus-egg-float"
+              style={{ width: 40, height: 40, objectFit: 'contain' }}
+            />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <h2 className="font-dofus" style={{ fontSize: 21, fontWeight: 800, color: '#faf9fd', letterSpacing: '-0.025em' }}>
@@ -297,7 +303,7 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           {/* Kind Switcher */}
-          <div style={{ display: 'inline-flex', gap: 3, padding: 3, borderRadius: 9, background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <SectionNav label="Créatures">
             {(
               [
                 { id: 'archimonstre', label: `Archimonstres (${stats.totalArchis || 286})` },
@@ -308,13 +314,7 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
               <button
                 key={k.id}
                 type="button"
-                className={`dofus-btn ${kindFilter === k.id ? 'dofus-btn-primary' : ''}`}
-                style={{
-                  border: 'none',
-                  padding: '4px 9px',
-                  fontSize: 11,
-                  background: kindFilter === k.id ? undefined : 'transparent',
-                }}
+                className={`studio-seg-tab ${kindFilter === k.id ? 'active' : ''}`}
                 onClick={() => {
                   setKindFilter(k.id);
                   setStepFilter(0);
@@ -323,30 +323,21 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
                 {k.label}
               </button>
             ))}
-          </div>
+          </SectionNav>
 
-          {/* Status Pills */}
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            {(
-              [
-                { id: 'all', label: 'Tous' },
-                { id: 'missing', label: 'Manquants' },
-                { id: 'owned', label: 'Possédés' },
-                { id: 'duplicates', label: 'Doublons (2+)' },
-              ] as const
-            ).map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                className={`dofus-btn ${statusFilter === st.id ? 'dofus-btn-emerald' : ''}`}
-                style={{ padding: '4px 9px', fontSize: 11 }}
-                onClick={() => setStatusFilter(st.id)}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
+          <ChoicePanel<StatusFilter> label="État" value={statusFilter} onSelect={setStatusFilter} options={[
+            {id:'all',label:'Tous'}, {id:'missing',label:'Manquants'},
+            {id:'owned',label:'Possédés'}, {id:'duplicates',label:'Doublons (2+)'},
+          ]} />
 
+          <ChoicePanel label="Étape" value={stepFilter} onSelect={setStepFilter} columns={3}
+            options={[
+              {id:0,label:'Toutes'},
+              ...availableSteps.map(([id,info]) => ({
+                id, label:'Étape '+id,
+                badge:<span style={{color:info.owned >= info.total ? '#6ee7b7' : undefined}}>{info.owned}/{info.total}</span>
+              })),
+            ]}/>
           {/* Search Input */}
           <div style={{ position: 'relative', flex: 1, minWidth: 190, maxWidth: 310 }}>
             <Search
@@ -364,39 +355,6 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
           </div>
         </div>
 
-        {/* Otomaï Step Selector Strip */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, overflowX: 'auto', paddingBottom: 2 }}>
-          <button
-            type="button"
-            className={`dofus-btn ${stepFilter === 0 ? 'dofus-btn-primary' : ''}`}
-            style={{ padding: '3px 8px', fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0 }}
-            onClick={() => setStepFilter(0)}
-          >
-            Toutes étapes
-          </button>
-          {availableSteps.map(([stepNum, info]) => {
-            const complete = info.owned >= info.total;
-            const active = stepFilter === stepNum;
-            return (
-              <button
-                key={stepNum}
-                type="button"
-                className={`dofus-btn ${active ? 'dofus-btn-primary' : ''}`}
-                style={{
-                  padding: '3px 8px',
-                  fontSize: 10.5,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  borderColor: complete && !active ? 'rgba(16,185,129,0.4)' : undefined,
-                  color: complete && !active ? '#6ee7b7' : undefined,
-                }}
-                onClick={() => setStepFilter(stepNum)}
-              >
-                Ét. {stepNum} <span className="tabular-nums" style={{ opacity: 0.78 }}>{info.owned}/{info.total}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* MONSTERS GRID */}
@@ -446,7 +404,7 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
             return (
               <div
                 key={m.id}
-                className="dofus-panel"
+                className="dofus-panel card-lift ocre-card"
                 style={{
                   padding: '9px 10px',
                   display: 'flex',
@@ -458,22 +416,23 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
                       ? 'rgba(16, 185, 129, 0.42)'
                       : 'rgba(255,255,255,0.065)',
                   background: isDup
-                    ? 'color-mix(in srgb, var(--kg-accent) 10%, rgba(12,12,18,0.92))'
+                    ? 'color-mix(in srgb, var(--kg-accent) 10%, var(--kg-bg-panel))'
                     : owned
-                      ? 'rgba(16, 185, 129, 0.06)'
+                      ? 'rgba(16, 185, 129, 0.065)'
                       : undefined,
                 }}
               >
                 {/* Clickable Portrait -> quick toggle 0 <-> 1 */}
                 <button
                   type="button"
+                  className="ocre-portrait-btn"
                   onClick={() => toggleOwnedQuick(m.id)}
                   title={owned ? 'Cliquer pour retirer' : 'Cliquer pour marquer capturé'}
                   style={{
                     width: 44,
                     height: 44,
                     borderRadius: 10,
-                    background: 'rgba(0,0,0,0.55)',
+                    background: 'rgba(0,0,0,0.65)',
                     border: owned ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
                     display: 'flex',
                     alignItems: 'center',

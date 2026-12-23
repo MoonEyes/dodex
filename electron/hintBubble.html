@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DODEX — Indice Visuel</title>
+    <style>
+      :root {
+        --accent: #ecc46a;
+        --secondary: #d48244;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        font-family: 'Inter', 'Segoe UI', -apple-system, sans-serif;
+        color: #f8f9fd;
+      }
+      @keyframes bubblePopIn {
+        0% {
+          opacity: 0;
+          transform: scale(0.9) translateY(10px);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+        }
+      }
+      @keyframes imgFade {
+        from {
+          opacity: 0;
+          transform: scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .bubble-shell {
+        width: calc(100% - 16px);
+        height: calc(100% - 16px);
+        margin: 8px;
+        border-radius: 20px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background:
+          linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, rgba(12, 12, 16, 0.96)) 0%, rgba(5, 5, 8, 0.97) 26%, rgba(3, 3, 5, 0.98) 100%);
+        border: 1px solid color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.12));
+        box-shadow:
+          0 22px 54px rgba(0, 0, 0, 0.85),
+          0 0 28px color-mix(in srgb, var(--accent) 18%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        animation: bubblePopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .bubble-header {
+        -webkit-app-region: drag;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 13px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .no-drag {
+        -webkit-app-region: no-drag;
+      }
+      .title-wrap {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .badge-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .pill {
+        font-size: 9.5px;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.05));
+        border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+        color: var(--accent);
+      }
+      .coord-pill {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f8f9fd;
+      }
+      .step-title {
+        font-size: 12.2px;
+        font-weight: 700;
+        color: #ffffff;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        color: #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+        transition: all 0.14s ease;
+      }
+      .icon-btn:hover {
+        background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.08));
+        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+        color: #fff;
+        transform: translateY(-1px);
+      }
+      .icon-btn.close:hover {
+        background: rgba(244, 63, 94, 0.25);
+        border-color: rgba(244, 63, 94, 0.55);
+        color: #fff;
+      }
+      .stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        overflow: auto;
+        background: radial-gradient(ellipse 80% 60% at 50% 45%, rgba(255, 255, 255, 0.03), transparent 72%);
+      }
+      .stage img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+        cursor: zoom-in;
+        animation: imgFade 0.2s ease both;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage.zoomed {
+        align-items: flex-start;
+        justify-content: flex-start;
+      }
+      .stage.zoomed img {
+        max-width: none;
+        max-height: none;
+        width: 155%;
+        cursor: zoom-out;
+      }
+      .nav-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 34px;
+        height: 34px;
+        border-radius: 99px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(6, 7, 12, 0.84);
+        backdrop-filter: blur(8px);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.15s ease;
+        z-index: 5;
+      }
+      .nav-arrow:hover {
+        background: var(--accent);
+        color: #08080c;
+        border-color: rgba(255, 255, 255, 0.5);
+        transform: translateY(-50%) scale(1.08);
+      }
+      .nav-arrow.prev {
+        left: 16px;
+      }
+      .nav-arrow.next {
+        right: 16px;
+      }
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 13px;
+        border-top: 1px solid rgba(255, 255, 255, 0.065);
+        background: rgba(255, 255, 255, 0.015);
+      }
+      .thumbs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        flex: 1;
+      }
+      .thumb {
+        width: 44px;
+        height: 30px;
+        border-radius: 7px;
+        overflow: hidden;
+        border: 1.5px solid rgba(255, 255, 255, 0.12);
+        cursor: pointer;
+        opacity: 0.55;
+        transition: all 0.15s ease;
+        flex-shrink: 0;
+        background: #000;
+      }
+      .thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .thumb.active {
+        opacity: 1;
+        border-color: var(--accent);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+      }
+      .hint-tip {
+        font-size: 10px;
+        color: #8f93aa;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bubble-shell">
+      <div class="bubble-header">
+        <div class="title-wrap">
+          <div class="badge-row">
+            <span class="pill" id="counter">Indice visuel</span>
+            <span id="coords-slot" style="display: inline-flex; gap: 4px; flex-wrap: wrap"></span>
+          </div>
+          <div class="step-title" id="title">Chargement de l'indice…</div>
+        </div>
+        <div class="controls no-drag">
+          <button type="button" class="icon-btn" id="zoomBtn" title="Zoomer / Ajuster">🔍</button>
+          <button type="button" class="icon-btn close" id="closeBtn" title="Fermer (Échap)">✕</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <button type="button" class="nav-arrow prev" id="prevBtn" style="display: none" title="Précédente (←)">‹</button>
+        <img id="mainImg" referrerpolicy="no-referrer" alt="Indice visuel" />
+        <button type="button" class="nav-arrow next" id="nextBtn" style="display: none" title="Suivante (→)">›</button>
+      </div>
+
+      <div class="footer" id="footer">
+        <div class="thumbs" id="thumbs"></div>
+        <span class="hint-tip">Glisser pour déplacer · Échap pour fermer</span>
+      </div>
+    </div>
+
+    <script>
+      let state = { images: [], index: 0, title: '', coords: [] };
+      let zoomed = false;
+
+      const mainImg = document.getElementById('mainImg');
+      const stage = document.getElementById('stage');
+      const titleEl = document.getElementById('title');
+      const counterEl = document.getElementById('counter');
+      const coordsSlot = document.getElementById('coords-slot');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const thumbsEl = document.getElementById('thumbs');
+      const zoomBtn = document.getElementById('zoomBtn');
+      const closeBtn = document.getElementById('closeBtn');
+
+      function render() {
+        const imgs = state.images || [];
+        if (!imgs.length) return;
+        const safeIdx = ((state.index % imgs.length) + imgs.length) % imgs.length;
+        state.index = safeIdx;
+        const current = imgs[safeIdx];
+
+        titleEl.textContent = state.title || 'Indice visuel';
+        counterEl.textContent = imgs.length > 1 ? `Indice ${safeIdx + 1} / ${imgs.length}` : 'Indice visuel';
+
+        coordsSlot.innerHTML = '';
+        (state.coords || []).slice(0, 4).forEach((c) => {
+          const sp = document.createElement('span');
+          sp.className = 'coord-pill';
+          sp.textContent = `[${c.x},${c.y}]${c.label ? ' ' + c.label : ''}`;
+          coordsSlot.appendChild(sp);
+        });
+
+        mainImg.src = current.url;
+        mainImg.alt = current.alt || state.title || '';
+
+        const multi = imgs.length > 1;
+        prevBtn.style.display = multi ? 'flex' : 'none';
+        nextBtn.style.display = multi ? 'flex' : 'none';
+
+        thumbsEl.innerHTML = '';
+        if (multi) {
+          imgs.forEach((im, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'thumb' + (i === safeIdx ? ' active' : '');
+            const ti = document.createElement('img');
+            ti.src = im.url;
+            ti.referrerPolicy = 'no-referrer';
+            b.appendChild(ti);
+            b.onclick = () => {
+              state.index = i;
+              zoomed = false;
+              stage.classList.remove('zoomed');
+              render();
+            };
+            thumbsEl.appendChild(b);
+          });
+        }
+      }
+
+      function toggleZoom() {
+        zoomed = !zoomed;
+        stage.classList.toggle('zoomed', zoomed);
+      }
+
+      mainImg.onclick = toggleZoom;
+      zoomBtn.onclick = toggleZoom;
+      closeBtn.onclick = () => window.close();
+      prevBtn.onclick = () => {
+        state.index -= 1;
+        zoomed = false;
+        stage.classList.remove('zoomed');
+        render();
+      };
+      nextBtn.onclick = () => {
+        state.index += 1;
+        zoomed = false;
+        stage.classList.remove('zoomed');
+        render();
+      };
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') window.close();
+        else if (e.key === 'ArrowLeft' && state.images.length > 1) prevBtn.click();
+        else if (e.key === 'ArrowRight' && state.images.length > 1) nextBtn.click();
+      });
+
+      window.__updateHintBubble = (payload) => {
+        if (!payload) return;
+        if (payload.accent) document.documentElement.style.setProperty('--accent', payload.accent);
+        if (payload.secondary) document.documentElement.style.setProperty('--secondary', payload.secondary);
+        state = {
+          images: Array.isArray(payload.images) ? payload.images : [],
+          index: Number(payload.index || 0),
+          title: String(payload.title || ''),
+          coords: Array.isArray(payload.coords) ? payload.coords : [],
+        };
+        zoomed = false;
+        stage.classList.remove('zoomed');
+        render();
+      };
+    </script>
+  </body>
+</html>

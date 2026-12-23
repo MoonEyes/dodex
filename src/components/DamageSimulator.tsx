@@ -1,3 +1,4 @@
+import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Crosshair,
@@ -251,14 +252,14 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
       {/* TOP BAR: CLASS SPELLS + POUTCH CONTROLS + TURN COMBO SUMMARY */}
       <div className="dofus-panel-accent" style={{ padding: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 540px' }}>
+            <div style={{ flex: '1 1 300px' }}>
               <h3 className="font-dofus" style={{ fontSize: 15, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
                 <img src={DOFUS_UI_ICONS.poutchIngball} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-                Simulateur Poutch — Vrais Sorts {cls.name}
+                Poutch DPS · {cls.name}
               </h3>
               <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-                Sorts officiels Dofus 3 ({classSpells.length} sorts) + arme équipée sur <strong style={{ color: '#fff' }}>{buildName}</strong> ({stats.pa} PA • {stats.crit}% Crit • +{stats.doCrit} Do Crit).
+                {classSpells.length} sorts · <strong style={{ color: '#fff' }}>{buildName}</strong> ({stats.pa} PA • {stats.crit}% Crit • +{stats.doCrit} Do Crit).
               </p>
             </div>
             <div style={{ width: 155 }}>
@@ -266,13 +267,16 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
             </div>
           </div>
 
-          <div style={{ padding: '7px 13px', borderRadius: 10, background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'right' }}>
+          <div className="combo-total" aria-live="polite" style={{ padding: '7px 13px', borderRadius: 10, background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.08)', textAlign: 'right' }}>
             <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Combo Tour ({totalTurnAp}/{stats.pa} PA)
+              Tour · {totalTurnAp}/{stats.pa} PA
             </div>
-            <div className="tabular-nums" style={{ fontSize: 18, fontWeight: 800, color: totalTurnAp > stats.pa ? '#f87171' : 'var(--kg-accent)' }}>
+            <div key={totalTurnDmg} className="tabular-nums" style={{ fontSize: 18, fontWeight: 800, color: totalTurnAp > stats.pa ? '#f87171' : 'var(--kg-accent)' }}>
               {totalTurnDmg.toLocaleString('fr-FR')} <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--kg-text-muted)' }}>dégâts moy.</span>
             </div>
+            {totalTurnAp > stats.pa && (
+              <div className="combo-warning">Il manque {totalTurnAp - stats.pa} PA</div>
+            )}
           </div>
         </div>
 
@@ -389,7 +393,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
               const meta = EL_META[primaryEl];
               return (
                 <div
-                  key={entry.uid}
+                  key={entry.uid} className="combo-hit"
                   style={{
                     padding: '8px 10px',
                     borderRadius: 9,
@@ -452,17 +456,8 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
             <Flame size={13} style={{ color: 'var(--kg-secondary)' }} /> Grimoire Officiel {cls.name} (DofusDB Live)
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-            {['Dégâts', 'Feu', 'Terre', 'Eau', 'Air', 'Neutre', 'Tous'].map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={`dofus-btn ${elemFilter === f ? 'dofus-btn-primary' : ''}`}
-                style={{ padding: '3px 8px', fontSize: 10 }}
-                onClick={() => setElemFilter(f)}
-              >
-                {f}
-              </button>
-            ))}
+            <ChoicePanel label="Sorts" value={elemFilter} onSelect={setElemFilter}
+              options={['Dégâts','Feu','Terre','Eau','Air','Neutre','Tous'].map(id => ({id,label:id}))}/>
             <div style={{ position: 'relative', width: 150 }}>
               <Search size={11} style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-muted)' }} />
               <input
@@ -513,7 +508,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                   key={sp.id}
                   type="button"
                   onClick={() => dmgLines.length > 0 && addSpellToCombo(sp)}
-                  className="cosmetic-tile"
+                  className="cosmetic-tile spell-choice" disabled={!dmgLines.length}
                   style={{
                     minHeight: 62,
                     flexDirection: 'row',
@@ -527,7 +522,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                 >
                   <img src={sp.iconUrl} alt={sp.name} style={{ width: 34, height: 34, borderRadius: 7, objectFit: 'contain', flexShrink: 0 }} />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
                       {sp.name}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 9.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>

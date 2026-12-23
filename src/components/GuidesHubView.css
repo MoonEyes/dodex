@@ -1,0 +1,215 @@
+.guides-hub {
+  --guide-edge: color-mix(in srgb, var(--kg-accent) 46%, transparent);
+  --guide-light: color-mix(in srgb, var(--kg-accent) 13%, transparent);
+}
+.guides-hub .stagger-grid > * { animation-fill-mode: backwards; }
+.guides-hub .guide-title {
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.guides-hub .guide-row {
+  min-height: 39px;
+  transition: box-shadow .22s, background-color .22s;
+}
+.guides-hub .guide-row[data-current=true] {
+  box-shadow: inset 3px 0 var(--kg-accent), inset 12px 0 24px var(--guide-light);
+}
+.guides-hub .guide-row:is(:hover, :focus-within) {
+  box-shadow: inset 3px 0 var(--kg-accent), inset 0 0 0 1px var(--guide-edge), inset 42px 0 56px var(--guide-light);
+}
+.guides-hub .guide-row button:first-child { padding: 3px; }
+.guides-hub button:focus-visible { outline: 2px solid var(--kg-accent); outline-offset: -2px; }
+.guides-hub .guide-tools > div:first-child { flex-basis: 100% !important; }
+.guides-hub .guide-tools .tabular-nums { margin-left: 8px; white-space: nowrap; }
+.guides-hub .guide-actions { flex-basis: 100%; padding-left: clamp(0px, 12% - 8px, 66px); }
+.guides-hub :is(.guide-tools, .guide-actions) .dofus-btn {
+  min-height: 29px;
+  font-size: 11px !important;
+}
+.guides-hub .guide-actions .guide-hint:not(.dofus-btn-primary) {
+  background: var(--guide-light) !important;
+  border-color: var(--guide-edge) !important;
+  color: var(--kg-accent) !important;
+}
+.guides-hub .guide-step {
+  position: relative;
+  transition: opacity .2s, box-shadow .26s, border-color .2s !important;
+}
+.guides-hub :is(.guide-step, .card-lift, .dodex-surface-quiet):is(:hover, :focus-within) {
+  box-shadow: inset 0 1px var(--guide-edge), inset 0 12px 36px var(--guide-light), 0 5px 16px #0004;
+  opacity: 1 !important;
+}
+.guides-hub :is(.step-num-badge, .studio-seg-tab img, .dofus-btn svg, .dofus-btn-icon svg) {
+  transition: transform .26s cubic-bezier(.2,.8,.2,1), filter .24s;
+}
+.guides-hub :is(.studio-seg-tab:hover img, .guide-step:hover .step-num-badge:not(.done), .guide-hint:hover svg) {
+  transform: scale(1.12) rotate(-5deg);
+  filter: drop-shadow(0 0 5px var(--guide-edge));
+}
+.guides-hub .guides-cockpit-grid .dofus-btn-icon { min-width: 32px; min-height: 32px; }
+.guides-hub .dofus-btn-icon:disabled { opacity: .38; }
+.guides-hub .dofus-btn-icon:enabled:hover svg { transform: scale(1.25); color: var(--kg-accent); }
+.guides-hub .guide-next { min-height: 40px; }
+.guides-hub .guide-next:hover svg:last-child { transform: translateX(4px); }
+.guides-hub .guide-next:hover { box-shadow: inset 0 0 18px #34d39923, 0 0 16px #34d3992b; }
+.guides-hub .guides-subnav-bar .studio-seg-tab.active { box-shadow: inset 0 -2px var(--kg-accent), 0 0 14px var(--guide-light); }
+@media (prefers-reduced-motion: reduce) {
+  .guides-hub, .guides-hub *, .guides-hub *::before, .guides-hub *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .guides-hub :is(.studio-seg-tab img, .step-num-badge, .dofus-btn svg, .dofus-btn-icon svg, .card-lift) { transform: none !important; }
+}
+.guides-hub .guide-zone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  color: var(--kg-text-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color .2s;
+}
+.guide-zone-link svg { transition: transform .24s; }
+.guide-zone img { transition: transform .32s, filter .3s; }
+.guide-zone:is(:hover, :focus-within) .guide-zone-link { color: var(--kg-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-zone:is(:hover, :focus-within) .guide-zone-link svg { transform: translateX(4px); }
+  .guide-zone:is(:hover, :focus-within) img {
+    transform: translateY(-2px) scale(1.13) rotate(-6deg);
+    filter: drop-shadow(0 3px 6px var(--guide-edge));
+  }
+}
+/* Parcours */
+.route-name {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.route-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.route-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  white-space: nowrap;
+  color: var(--kg-text-muted);
+}
+.guides-hub .dofus-gallery-card .dofus-btn { min-height: 26px; }
+.guides-hub .dofus-gallery-card:is(:hover, :focus-within) .route-name { color: var(--kg-accent); }
+.guides-hub .dofus-gallery-pedestal::after,
+.personal-compass::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1px solid var(--kg-accent);
+  border-inline-color: transparent;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s, transform .65s;
+}
+.guides-hub .dofus-gallery-pedestal { position: relative; }
+.guides-hub .dofus-gallery-card:is(:hover, :focus-within) .dofus-gallery-pedestal::after {
+  opacity: .8;
+  transform: rotate(90deg);
+}
+
+/* Catalogue et actions */
+.guides-hub :is(.library-row, .academy-stage, .personal-card, .personal-empty) {
+  transition: box-shadow .25s, border-color .25s, opacity .25s;
+}
+.guides-hub :is(.library-row, .academy-stage, .personal-card, .personal-empty):is(:hover, :focus-within) {
+  box-shadow: inset 3px 0 var(--kg-accent), inset 54px 0 64px -32px var(--guide-light), 0 6px 16px #0005;
+  border-color: var(--guide-edge);
+  opacity: 1 !important;
+}
+.guides-hub .library-row { flex-wrap: wrap; }
+.library-row > div:last-child { margin-left: auto; }
+.guides-hub .library-row :is(.dofus-btn, .dofus-btn-icon) { min-height: 30px; }
+.guides-hub :is(.library-row:is(:hover,:focus-within) .library-open, .dofus-gallery-card:hover .dofus-btn, .personal-actions label:focus-within) {
+  color: var(--kg-accent);
+  background: var(--guide-light);
+  border-color: var(--guide-edge);
+}
+.guides-hub :is(.personal-guides, .quest-library) .dofus-input:focus {
+  border-color: var(--kg-accent);
+  box-shadow: 0 0 0 3px var(--guide-light);
+}
+
+/* Académie */
+.academy-view { container-type: inline-size; }
+.lesson-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
+@container (width < 900px) { .lesson-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container (width < 480px) { .lesson-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.guides-hub .lesson-grid [aria-pressed=true] {
+  box-shadow: inset 0 -2px var(--kg-accent);
+  border-color: var(--guide-edge) !important;
+  background: linear-gradient(125deg,var(--guide-light),var(--kg-bg-panel)) !important;
+}
+.lesson-grid img, .personal-compass svg { transition: transform .42s, filter .3s; }
+
+/* Guides personnels */
+.personal-actions { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
+.personal-actions .dofus-btn { min-height: 36px; }
+.personal-actions label { position: relative; }
+.guide-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.guides-hub .personal-empty {
+  padding: 38px 16px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, var(--guide-light), transparent 68%),var(--kg-bg-panel);
+}
+.personal-empty h3 { font-size: 19px; color: white; }
+.personal-empty p { font-size: 12px; color: var(--kg-text-muted); margin: 6px auto 20px; }
+.personal-compass {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 20px;
+  color: var(--kg-accent);
+  border: 1px solid var(--guide-edge);
+  border-radius: 50%;
+  box-shadow: inset 0 0 24px var(--guide-light), 0 0 30px var(--guide-light);
+}
+.personal-compass::after { opacity: .7; transform: rotate(35deg); }
+.personal-card progress { width: 100%; height: 5px; accent-color: var(--kg-accent); }
+.personal-guides form { padding: 15px; border: 1px solid var(--guide-edge); border-radius: 12px; }
+
+@keyframes lessonArrival {
+  from { opacity: .4; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-content { animation: lessonArrival .28s ease-out; }
+  .lesson-grid button:is(:hover,:focus-visible) img {
+    transform: translateY(-2px) rotate(-8deg) scale(1.13);
+    filter: drop-shadow(0 2px 6px var(--guide-edge));
+  }
+  .personal-empty:hover .personal-compass::after { transform: rotate(215deg); }
+  .personal-empty:hover .personal-compass svg { transform: rotate(32deg); }
+  .personal-actions button:hover svg { transform: rotate(90deg); }
+  .personal-actions label:hover svg, .library-open:hover svg { transform: translateY(-2px); }
+}
+/* Keep HUD actions aligned across a row even with two-line titles. */
+.guides-hub .dofus-gallery-card { display: flex; flex-direction: column; }
+.guides-hub .dofus-gallery-card > div:has(> .dofus-gallery-pedestal) { flex: 1; }
+.guides-hub .dofus-gallery-pedestal + div {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.guides-hub .route-summary { margin-bottom: auto; }

@@ -1,0 +1,146 @@
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {ChevronLeft,ChevronRight,History,Minus,PanelsTopLeft,Plus,Star,X,ArrowDownLeft,Maximize2,Minimize2} from 'lucide-react';
+import {guides,workshop} from './NavigationItems';
+import {fetchQuestById,fetchItemDetail} from '../services/dofusdb';
+import {DUNGEON_BOSSES} from '../data/dungeons';
+import {META_STUFFS} from '../data/metaStuffs';
+import {DOFUS_ROADMAPS} from '../data/roadmaps';
+import {PROGRESSION_GUIDES} from '../data/progressionGuides';
+import './Desk.css';
+
+export const names={hub:'Accueil',dofus:'Guides & Quêtes',dungeons:'Donjons & Boss',stuffs:'Équipements',hunt:'Chasse au trésor',ocre:'Dofus Ocre',wanted:'Avis & Brisage',dreams:'Songes 200',ai:'Oracle IA',profiles:'Personnages',settings:'Paramètres'};
+type Page=keyof typeof names;
+export type Entry={id:string;title:string;subtitle:string;group:string;iconUrl?:string;badge?:string;lines?:string[];time?:number};
+export type Mode='Recherche'|'Favoris'|'Historique';
+const page=(id:string,title:string,subtitle:string):Entry=>({id:'page-'+id,title,subtitle,group:'Navigation'});
+export const pages=[...Object.entries(names).map(([id,title])=>page(id,title,'Rubrique')),
+ ...guides.map(g=>page('dofus/'+g.id,g.label,names.dofus)),...workshop.map(g=>page('stuffs/'+g.id,g.label,names.stuffs))];
+function read<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(key) || 'null')??fallback}catch{return fallback}}
+function write(key:string,data:unknown){try{localStorage.setItem(key,JSON.stringify(data))}catch{/* Session only when storage is full. */}}
+type Pane={entry:Entry;mini:boolean};
+export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string){
+ const key='dodex.desk.1.'+profile;
+ const [book,setBook]=useState(()=>read(key,{favorites:[] as Entry[],history:[] as Entry[]}));
+ const [tabs,tab]=useState<Page[]>([current]);
+ const [panes,set]=useState<Pane[]>([]);
+ const [mode,show]=useState<Mode>('Recherche');
+ const path=useRef<Page[]>([current]), index=useRef(0);
+ const route=pages.find(p=>p.id==='page-'+current+(sub?'/'+sub:''))!;
+ useLayoutEffect(()=>{setBook(read(key,{favorites:[],history:[]}));tab([current]);set([]);path.current=[current];index.current=0},[key]);
+ function visit(entry:Entry){
+   setBook(b=>({...b,history:[{...entry,time:Date.now()},...b.history.filter(x=>x.id!==entry.id)].slice(0,100)}));
+ }
+ useLayoutEffect(()=>{
+   tab(old=>old.includes(current)?old.slice():[...old,current]);
+   set(old=>old.filter(w=>w.entry.id!=='page-'+current));
+   if(path.current[index.current]!==current){
+     path.current=[...path.current.slice(0,index.current+1),current].slice(-100);
+     index.current=path.current.length-1;
+   }
+ },[current,key]);
+ useLayoutEffect(()=>{visit(route)},[route.id,key]);
+ const owner=useRef(key);
+ useEffect(()=>{if(owner.current===key)write(key,book);owner.current=key},[book,key]);
+ const star=(e:Entry)=>setBook(b=>({...b,favorites:b.favorites.some(f=>f.id===e.id)?b.favorites.filter(f=>f.id!==e.id):[e,...b.favorites]}));
+ const marked=(e:Entry)=>book.favorites.some(f=>f.id===e.id);
+ const remove=(id:string)=>set(old=>old.filter(p=>p.entry.id!==id));
+ const raise=(id:string)=>set(old=>{const w=old.find(p=>p.entry.id===id);return w?[...old.filter(p=>p!==w),{...w,mini:false}]:old});
+ const minimize=(id:string)=>set(old=>old.map(p=>p.entry.id===id?{...p,mini:true}:p));
+ const floating=(e:Entry)=>set(old=>[...old.filter(w=>w.entry.id!==e.id),{entry:e,mini:false}]);
+ const close=(p:Page)=>{
+   const rest=tabs.filter(t=>t!==p);
+   if(p===current)go(rest[Math.max(0,tabs.indexOf(p)-1)]??'hub');
+   tab(rest.length?rest:['hub']);
+   remove('page-'+p);
+ };
+ const detach=()=>{
+   floating(pages.find(e=>e.id==='page-'+current)!);
+   go(tabs.find(t=>t!==current&&!panes.some(w=>w.entry.id==='page-'+t))??'hub');
+ };
+ const step=(d:number)=>{const p=path.current[index.current+d];if(p){index.current+=d;go(p)}};
+ return {tabs,route,current,go,close,detach,step,back:index.current>0,forward:index.current<path.current.length-1,
+   panes,remove,raise,minimize,floating,mode,show,marked,star,visit,...book,key,clear:()=>setBook(b=>({...b,history:[]}))};
+}
+export type Desk=ReturnType<typeof useDesk>;
+export function Strip({d,open}:{d:Desk;open:(m:Mode)=>void}){
+ const ref=useRef<HTMLDivElement>(null);
+ useEffect(()=>{ref.current?.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})},[d.current]);
+ return <div className="ds-strip">
+  <button title="Précédent" disabled={!d.back} onClick={()=>d.step(-1)}><ChevronLeft/></button>
+  <button title="Suivant" disabled={!d.forward} onClick={()=>d.step(1)}><ChevronRight/></button>
+  <div ref={ref} className="ds-tabs" onWheel={e=>{if(e.deltaY)e.currentTarget.scrollLeft+=e.deltaY}}>
+   {d.tabs.map(t=><div key={t} aria-current={d.current===t?'page':undefined}>
+     <button title={names[t]} onClick={()=>d.go(t)}>{names[t]}</button>
+     {t!=='hub'&&<button title={'Fermer '+names[t]} onClick={()=>d.close(t)}><X/></button>}
+   </div>)}
+   {d.panes.filter(w=>w.mini).map(({entry:e})=><button className="ds-mini" key={e.id} onClick={()=>d.raise(e.id)} title={'Restaurer '+e.title}><PanelsTopLeft/>{e.title}</button>)}
+  </div>
+  <button title="Ouvrir une rubrique ou chercher (Ctrl + K)" onClick={()=>open('Recherche')}><Plus/></button>
+  <button title="Détacher cet onglet" disabled={d.current==='hub'} onClick={d.detach}><PanelsTopLeft/></button>
+  <button title={d.marked(d.route)?'Retirer la page des favoris':'Ajouter cette page aux favoris'} aria-pressed={d.marked(d.route)} onClick={()=>d.star(d.route)}><Star fill={d.marked(d.route)?'currentColor':'none'}/></button>
+  <button onClick={()=>open('Favoris')}>Favoris</button>
+  <button title="Historique" onClick={()=>open('Historique')}><History/></button>
+ </div>
+}
+
+export function Frame({d,entry,children,attach}:{d:Desk;entry:Entry;children:React.ReactNode;attach?:()=>void}){
+ const i=d.panes.findIndex(w=>w.entry.id===entry.id);
+ const pane=d.panes[i];
+ const ref=useRef<HTMLDivElement>(null);
+ const [max,expand]=useState(false);
+ const drag=useRef<number[]>();
+ const key=d.key+'.rect.'+entry.id;
+ const offset=26*(i%6);
+ const save=()=>{const el=ref.current;if(!el||max||!pane||pane.mini)return;
+   const {left,top,width,height}=el.getBoundingClientRect();if(width)write(key,{left,top,width,height})};
+ useLayoutEffect(()=>{
+  const el=ref.current;if(!el||!pane||pane.mini||max)return;
+  const place=()=>{
+   const r=read(key,{left:Math.max(14,innerWidth-(attach?920:396)-offset),top:125+offset,width:attach?890:365,height:attach?610:455});
+   const width=Math.min(r.width,innerWidth-16),height=Math.min(r.height,innerHeight-62);
+   Object.assign(el.style,{width:width+'px',height:height+'px',left:Math.max(8,Math.min(innerWidth-width-8,r.left))+'px',top:Math.max(48,Math.min(innerHeight-height-8,r.top))+'px'});
+  };
+  place();window.addEventListener('resize',place);
+  const observer=new ResizeObserver(save);observer.observe(el);
+  return ()=>{observer.disconnect();window.removeEventListener('resize',place)};
+ },[!!pane,pane?.mini,max,d.key]);
+ useLayoutEffect(()=>{if(!pane){ref.current?.removeAttribute('style');expand(false)}},[!!pane]);
+ const active=!attach||entry.id==='page-'+d.current;
+ return <div data-desk-page={attach?entry.id.slice(5):undefined} ref={ref} className={pane?'ds-window'+(max?' ds-max':''):'ds-page'} hidden={pane?pane.mini:!active}
+   style={pane?{zIndex:130+i}:undefined} onPointerDownCapture={()=>{if(pane&&i!==d.panes.length-1)d.raise(entry.id)}}>
+   {pane&&<div className="ds-grip" onPointerDown={e=>{
+    if(max||(e.target as Element).closest('button'))return;
+    const r=ref.current!.getBoundingClientRect();drag.current=[e.clientX-r.left,e.clientY-r.top];e.currentTarget.setPointerCapture(e.pointerId)
+   }} onPointerMove={e=>{if(!drag.current)return;const el=ref.current!;
+     el.style.left=Math.max(0,Math.min(innerWidth-el.offsetWidth,e.clientX-drag.current[0]))+'px';
+     el.style.top=Math.max(46,Math.min(innerHeight-el.offsetHeight,e.clientY-drag.current[1]))+'px';
+   }} onLostPointerCapture={()=>{drag.current=undefined;save()}}>
+    <b>{entry.title}</b>
+    <button title="Favori" aria-pressed={d.marked(entry)} onClick={()=>d.star(entry)}><Star/></button>
+    <button title="Réduire" onClick={()=>d.minimize(entry.id)}><Minus/></button>
+    <button title={max?'Restaurer':'Agrandir'} onClick={()=>expand(!max)}>{max?<Minimize2/>:<Maximize2/>}</button>
+    {attach&&<button title="Rattacher" onClick={attach}><ArrowDownLeft/></button>}
+    <button title="Fermer" onClick={()=>attach?d.close(entry.id.slice(5) as Page):d.remove(entry.id)}><X/></button>
+   </div>}
+   {children}
+ </div>
+}
+export function Details({e}:{e:Entry}){
+ const [remote,set]=useState<string[]>([]);
+ useEffect(()=>{
+   let stale=false;
+   const load=e.id.startsWith('liveq-')?fetchQuestById(+e.id.slice(6)).then(q=>q.steps.flatMap(s=>[s.name,...s.objectives.map(o=>o.text)])):
+    e.id.startsWith('item-')&&!e.lines?.length?fetchItemDetail(+e.id.slice(5)).then(it=>[...it.stats,it.description]):null;
+   if(load){set(['Chargement…']);load.then(lines=>{if(!stale)set(lines)}).catch(()=>{if(!stale)set(['Données indisponibles hors ligne.'])})}
+   return ()=>{stale=true};
+ },[e.id]);
+ const boss=DUNGEON_BOSSES.find(b=>'boss-'+b.id===e.id);
+ const build=META_STUFFS.find(b=>'stuff-'+b.id===e.id);
+ const guide=[...DOFUS_ROADMAPS,...PROGRESSION_GUIDES].find(g=>'guide-'+g.id===e.id);
+ const lines=boss?[...boss.delockSteps,...boss.combatStrategy]:build?build.items.map(it=>it.slot+' · '+it.name):guide?guide.phases.flatMap(p=>p.quests.map(q=>q.name)):remote.length?remote:e.lines;
+ return <article className="ds-detail">
+  {e.iconUrl&&<img src={e.iconUrl} alt=""/>}
+  <small>{e.group} {e.badge}</small><h3>{e.title}</h3><p>{e.subtitle}</p>
+  {lines?.filter(Boolean).map((text,i)=><div key={i}>{text}</div>)}
+ </article>
+}

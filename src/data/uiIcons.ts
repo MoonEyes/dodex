@@ -30,7 +30,73 @@ export const DOFUS_UI_ICONS = {
   dimEcaflipus: 'https://api.dofusdb.fr/img/items/148020.png', // Orichor Enrichi d'Écaflipus
   beginnerManual: 'https://api.dofusdb.fr/img/items/25010.png', // Manuel du débutant officiel
   adventurerHat: 'https://api.dofusdb.fr/img/items/16044.png', // Chapeau de l'Aventurier officiel
+  dofusEmeraude: 'https://api.dofusdb.fr/img/items/23002.png',
+  dofusPourpre: 'https://api.dofusdb.fr/img/items/23001.png',
+  dofusTurquoise: 'https://api.dofusdb.fr/img/items/23003.png',
+  dofusIvoire: 'https://api.dofusdb.fr/img/items/23011.png',
+  dofusEbene: 'https://api.dofusdb.fr/img/items/23007.png',
+  dofusGlaces: 'https://api.dofusdb.fr/img/items/23005.png',
+  dofusDomakuro: 'https://api.dofusdb.fr/img/items/23008.png',
+  dofusCawotte: 'https://api.dofusdb.fr/img/items/23006.png',
+  dofusDokoko: 'https://api.dofusdb.fr/img/items/23022.png',
+  dofusArgente: 'https://api.dofusdb.fr/img/items/23025.png',
+  dofusSylvestre: 'https://api.dofusdb.fr/img/items/23036.png',
+  dofusCauchemar: 'https://api.dofusdb.fr/img/items/23034.png',
 };
+
+import type { QuestActionKind } from '../types/dofus';
+
+export function getOfficialActionIcon(kind?: QuestActionKind): string {
+  switch (kind) {
+    case 'fight':
+      return DOFUS_STAT_ICONS.damage;
+    case 'dungeon':
+      return DOFUS_UI_ICONS.dungeonKey;
+    case 'bring_item':
+      return DOFUS_UI_ICONS.hdvBourse;
+    case 'craft':
+      return DOFUS_UI_ICONS.runeGaPa;
+    case 'travel':
+    case 'discover':
+      return DOFUS_UI_ICONS.treasureCompass;
+    case 'escort':
+      return DOFUS_UI_ICONS.equipmentShield;
+    case 'interact':
+      return DOFUS_UI_ICONS.trophyGold;
+    case 'talk':
+    default:
+      return DOFUS_UI_ICONS.questsScroll;
+  }
+}
+
+export function getOfficialQuestCategoryIcon(name?: string): string {
+  const low = (name || '').toLowerCase();
+  if (low.includes('vulbis') || low.includes('écaille') || low.includes('ecaille') || low.includes('crocuz')) return DOFUS_UI_ICONS.guidesDofus;
+  if (low.includes('frigost') || low.includes('glace')) return DOFUS_UI_ICONS.dofusGlaces;
+  if (low.includes('pandala') || low.includes('domakuro') || low.includes('dorigami')) return DOFUS_UI_ICONS.dofusDomakuro;
+  if (low.includes('astrub') || low.includes('argent')) return DOFUS_UI_ICONS.dofusArgente;
+  if (low.includes('incarnam') || low.includes('débutant') || low.includes('debutant')) return DOFUS_UI_ICONS.beginnerManual;
+  if (low.includes('wabbit') || low.includes('cawotte')) return DOFUS_UI_ICONS.dofusCawotte;
+  if (low.includes('moon') || low.includes('dokoko')) return DOFUS_UI_ICONS.dofusDokoko;
+  if (low.includes('ocre') || low.includes('moisson') || low.includes('otoma')) return DOFUS_UI_ICONS.dofusOcre;
+  if (low.includes('émeraude') || low.includes('emeraude') || low.includes('cania')) return DOFUS_UI_ICONS.dofusEmeraude;
+  if (low.includes('pourpre') || low.includes('minotoror')) return DOFUS_UI_ICONS.dofusPourpre;
+  if (low.includes('turquoise')) return DOFUS_UI_ICONS.dofusTurquoise;
+  if (low.includes('ivoire') || low.includes('alignement') || low.includes('bonta') || low.includes('brâkmar') || low.includes('brakmar')) return DOFUS_UI_ICONS.dofusIvoire;
+  if (low.includes('ébène') || low.includes('ebene')) return DOFUS_UI_ICONS.dofusEbene;
+  if (low.includes('abyss') || low.includes('sufokia')) return DOFUS_UI_ICONS.zaapPortal;
+  if (low.includes('enutrosor')) return DOFUS_UI_ICONS.dimEnutrosor;
+  if (low.includes('srambad')) return DOFUS_UI_ICONS.dimSrambad;
+  if (low.includes('xélorium') || low.includes('xelorium') || low.includes('veilleur')) return DOFUS_UI_ICONS.dimXelorium;
+  if (low.includes('écaflipus') || low.includes('ecaflipus')) return DOFUS_UI_ICONS.dimEcaflipus;
+  if (low.includes('dimension')) return DOFUS_UI_ICONS.orichor;
+  if (low.includes('sylvestre') || low.includes('foret') || low.includes('forêt')) return DOFUS_UI_ICONS.dofusSylvestre;
+  if (low.includes('cauchemar') || low.includes('songe')) return DOFUS_UI_ICONS.dofusCauchemar;
+  if (low.includes('donjon') || low.includes('tour du monde')) return DOFUS_UI_ICONS.dungeonKey;
+  if (low.includes('avis') || low.includes('recherch')) return DOFUS_UI_ICONS.doplon;
+  if (low.includes('saharach') || low.includes('désert') || low.includes('desert')) return DOFUS_UI_ICONS.roseDesSables;
+  return DOFUS_UI_ICONS.questsScroll;
+}
 
 // 100% Official In-Game Dofus Stat Icons (verified HTTP 200 on DofusDB)
 export const DOFUS_STAT_ICONS = {

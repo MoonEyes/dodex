@@ -217,6 +217,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement as HTMLElement | null;
+      if (!document.querySelector('[data-desk-page="hunt"]:not([hidden])') || document.querySelector('.ds-search, dialog[open]')) return;
       const isCoordInput = activeEl?.dataset?.huntCoord === '1';
       if (isCoordInput) return;
 
@@ -380,7 +381,12 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
             <img
               src={DOFUS_UI_ICONS.treasureChest}
               alt=""
-              style={{ width: compact ? 22 : 34, height: compact ? 22 : 34, objectFit: 'contain' }}
+              style={{
+                width: compact ? 22 : 36,
+                height: compact ? 22 : 36,
+                objectFit: 'contain',
+                filter: 'drop-shadow(0 0 10px color-mix(in srgb, var(--kg-accent) 42%, transparent))',
+              }}
             />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
@@ -643,12 +649,17 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
 
       {/* MAIN INTERACTIVE WORKSPACE: COMPASS + RADAR + CLUE PICKER */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: compact ? '1fr' : 'minmax(230px, 270px) minmax(0, 1fr)',
-          gap: compact ? 8 : 12,
-          alignItems: 'start',
-        }}
+        className={compact ? undefined : 'hunt-workspace-grid'}
+        style={
+          compact
+            ? {
+                display: 'grid',
+                gridTemplateColumns: '1fr',
+                gap: 8,
+                alignItems: 'start',
+              }
+            : undefined
+        }
       >
         {/* LEFT COLUMN: COMPASS D-PAD + 10-MAP RADAR + TRAIL */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 11 }}>
@@ -671,83 +682,72 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
               </span>
             </div>
 
-            {/* Compass Cross */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1fr',
-                gridTemplateRows: compact ? '34px 34px 34px' : '40px 40px 40px',
-                gap: 5,
-                maxWidth: compact ? 220 : 230,
-                margin: '0 auto',
-              }}
-            >
-              <div />
-              {/* NORTH (6) */}
-              <button
-                type="button"
-                className={`dofus-btn ${direction === 6 ? 'dofus-btn-primary' : ''}`}
-                style={{ justifyContent: 'center', padding: 0, fontWeight: 800, fontSize: 11.5 }}
-                onClick={() => setDirection(6)}
-                title="Haut / Nord (Flèche Haut)"
-              >
-                <ArrowUp size={15} />
-              </button>
-              <div />
-
-              {/* WEST (4) */}
-              <button
-                type="button"
-                className={`dofus-btn ${direction === 4 ? 'dofus-btn-primary' : ''}`}
-                style={{ justifyContent: 'center', padding: 0, fontWeight: 800, fontSize: 11.5 }}
-                onClick={() => setDirection(4)}
-                title="Gauche / Ouest (Flèche Gauche)"
-              >
-                <ArrowLeft size={15} />
-              </button>
-
-              {/* CENTER BADGE */}
+            {/* Compass Cross inside Sculpted Obsidian Instrument Housing */}
+            <div className="hunt-compass-well" style={{ maxWidth: compact ? 236 : 246, margin: '0 auto' }}>
               <div
-                className="tabular-nums"
                 style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 9,
-                  background: 'rgba(0,0,0,0.55)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  color: '#fff',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gridTemplateRows: compact ? '34px 34px 34px' : '42px 42px 42px',
+                  gap: 6,
                 }}
               >
-                {posX},{posY}
+                <div />
+                {/* NORTH (6) */}
+                <button
+                  type="button"
+                  className={`dofus-btn hunt-dir-key ${direction === 6 ? 'dofus-btn-primary' : ''}`}
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => setDirection(6)}
+                  title="Haut / Nord (Flèche Haut)"
+                >
+                  <ArrowUp size={16} />
+                </button>
+                <div />
+
+                {/* WEST (4) */}
+                <button
+                  type="button"
+                  className={`dofus-btn hunt-dir-key ${direction === 4 ? 'dofus-btn-primary' : ''}`}
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => setDirection(4)}
+                  title="Gauche / Ouest (Flèche Gauche)"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+
+                {/* CENTER BADGE */}
+                <div className="hunt-compass-core tabular-nums" style={{ fontSize: compact ? 10 : 11 }}>
+                  <span style={{ fontSize: 8, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--kg-accent)', lineHeight: 1 }}>
+                    POS
+                  </span>
+                  <span style={{ marginTop: 1 }}>{posX},{posY}</span>
+                </div>
+
+                {/* EAST (0) */}
+                <button
+                  type="button"
+                  className={`dofus-btn hunt-dir-key ${direction === 0 ? 'dofus-btn-primary' : ''}`}
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => setDirection(0)}
+                  title="Droite / Est (Flèche Droite)"
+                >
+                  <ArrowRight size={16} />
+                </button>
+
+                <div />
+                {/* SOUTH (2) */}
+                <button
+                  type="button"
+                  className={`dofus-btn hunt-dir-key ${direction === 2 ? 'dofus-btn-primary' : ''}`}
+                  style={{ fontSize: 11.5 }}
+                  onClick={() => setDirection(2)}
+                  title="Bas / Sud (Flèche Bas)"
+                >
+                  <ArrowDown size={16} />
+                </button>
+                <div />
               </div>
-
-              {/* EAST (0) */}
-              <button
-                type="button"
-                className={`dofus-btn ${direction === 0 ? 'dofus-btn-primary' : ''}`}
-                style={{ justifyContent: 'center', padding: 0, fontWeight: 800, fontSize: 11.5 }}
-                onClick={() => setDirection(0)}
-                title="Droite / Est (Flèche Droite)"
-              >
-                <ArrowRight size={15} />
-              </button>
-
-              <div />
-              {/* SOUTH (2) */}
-              <button
-                type="button"
-                className={`dofus-btn ${direction === 2 ? 'dofus-btn-primary' : ''}`}
-                style={{ justifyContent: 'center', padding: 0, fontWeight: 800, fontSize: 11.5 }}
-                onClick={() => setDirection(2)}
-                title="Bas / Sud (Flèche Bas)"
-              >
-                <ArrowDown size={15} />
-              </button>
-              <div />
             </div>
 
             {/* 10-MAP VISUAL RADAR STRIP */}

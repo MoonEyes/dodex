@@ -6,12 +6,83 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const readline = require('readline');
+const { fetchDplnQuestGuide } = require('./dplnScraper.cjs');
 
 const GITHUB_REPO = 'haylowof-pixel/dodex';
 const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 let activeUpdateRequest = null;
 let activeUpdateFileStream = null;
 let activeUpdateFilePath = '';
+let hintBubbleWindow = null;
+
+function openOrUpdateHintBubble(payload) {
+  if (!payload || !Array.isArray(payload.images) || payload.images.length === 0) return false;
+  const serialized = JSON.stringify(payload);
+
+  if (hintBubbleWindow && !hintBubbleWindow.isDestroyed()) {
+    hintBubbleWindow.webContents.executeJavaScript(`window.__updateHintBubble(${serialized})`).catch(() => {});
+    if (!hintBubbleWindow.isVisible()) hintBubbleWindow.showInactive();
+    hintBubbleWindow.moveTop();
+    return true;
+  }
+
+  const width = 580;
+  const height = 430;
+  let x;
+  let y;
+  try {
+    const parentBounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+    const display = parentBounds ? screen.getDisplayMatching(parentBounds) : screen.getPrimaryDisplay();
+    const wa = display.workArea;
+    if (parentBounds) {
+      // Place cleanly beside DODEX (left if DODEX is on right half, else right)
+      const preferLeft = parentBounds.x + parentBounds.width / 2 > wa.x + wa.width / 2;
+      x = preferLeft ? parentBounds.x - width - 10 : parentBounds.x + parentBounds.width + 10;
+      if (x < wa.x + 8 || x + width > wa.x + wa.width - 8) {
+        x = Math.round(wa.x + (wa.width - width) / 2);
+      }
+      y = Math.max(wa.y + 12, Math.min(parentBounds.y + 30, wa.y + wa.height - height - 12));
+    } else {
+      x = Math.round(wa.x + (wa.width - width) / 2);
+      y = Math.round(wa.y + (wa.height - height) / 2);
+    }
+  } catch {
+    x = undefined;
+    y = undefined;
+  }
+
+  hintBubbleWindow = new BrowserWindow({
+    width,
+    height,
+    minWidth: 360,
+    minHeight: 280,
+    x,
+    y,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: true,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  hintBubbleWindow.setAlwaysOnTop(true, 'screen-saver');
+  hintBubbleWindow.loadFile(path.join(__dirname, 'hintBubble.html'));
+  hintBubbleWindow.webContents.once('did-finish-load', () => {
+    if (!hintBubbleWindow || hintBubbleWindow.isDestroyed()) return;
+    hintBubbleWindow.webContents.executeJavaScript(`window.__updateHintBubble(${serialized})`).catch(() => {});
+    hintBubbleWindow.show();
+  });
+  hintBubbleWindow.on('closed', () => {
+    hintBubbleWindow = null;
+  });
+  return true;
+}
 
 function parseSemver(v) {
   const clean = String(v || '0.0.0').trim().replace(/^v/i, '').split('-')[0];
@@ -306,10 +377,16 @@ function startUnityAssetServer() {
 let mainWindow = null;
 let isClickThrough = false;
 let currentMode = 'expanded';
+let currentHudPreset = 'compact';
 let isSwitchingMode = false;
+const HUD_SIZE_PRESETS = {
+  micro: { width: 264, height: 228 },
+  compact: { width: 300, height: 440 },
+  comfort: { width: 376, height: 575 },
+};
 let savedBounds = {
   expanded: { width: 1180, height: 780 },
-  hud: { width: 352, height: 540 },
+  hud: { width: 300, height: 440 },
 };
 
 // Persistent pre-compiled Win32 PowerShell helper (zero compilation delay per click!)
@@ -650,8 +727,8 @@ function createWindow() {
     icon: path.join(__dirname, '..', 'assets', 'dodex-icon.png'),
     width: savedBounds.expanded.width,
     height: savedBounds.expanded.height,
-    minWidth: 280,
-    minHeight: 46,
+    minWidth: 244,
+    minHeight: 150,
     frame: false,
     transparent: false,
     roundedCorners: true,
@@ -683,7 +760,7 @@ function createWindow() {
     if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMaximized() || isSwitchingMode) return;
     const [w, h] = mainWindow.getSize();
     if (currentMode === 'hud') {
-      if (w >= 300 && w <= 560 && h >= 360) {
+      if (w >= 244 && w <= 560 && h >= 150) {
         savedBounds.hud = { width: w, height: h };
       }
     } else {
@@ -749,13 +826,16 @@ function applyWindowMode(mode) {
     const wa = display.workArea;
 
     if (safeMode === 'hud') {
-      const targetW = Math.max(320, Math.min(520, savedBounds.hud.width || 352));
-      const targetH = Math.max(420, Math.min(wa.height - 40, savedBounds.hud.height || 540));
+      const presetSize = HUD_SIZE_PRESETS[currentHudPreset] || HUD_SIZE_PRESETS.compact;
+      const targetW = Math.max(244, Math.min(520, savedBounds.hud.width || presetSize.width));
+      const targetH = Math.max(150, Math.min(wa.height - 28, savedBounds.hud.height || presetSize.height));
       mainWindow.setMaximumSize(10000, 10000);
-      mainWindow.setMinimumSize(320, 380);
-      const nextX = Math.max(wa.x + 12, Math.min(currBounds.x, wa.x + wa.width - targetW - 12));
-      const nextY = Math.max(wa.y + 12, Math.min(currBounds.y, wa.y + wa.height - targetH - 12));
-      mainWindow.setBounds({ x: nextX, y: nextY, width: targetW, height: targetH }, false);
+      mainWindow.setMinimumSize(244, 150);
+      const onRightHalf = currBounds.x + currBounds.width / 2 > wa.x + wa.width / 2;
+      const desiredX = onRightHalf ? currBounds.x + currBounds.width - targetW : currBounds.x;
+      const nextX = Math.max(wa.x + 8, Math.min(desiredX, wa.x + wa.width - targetW - 8));
+      const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - targetH - 8));
+      mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
     } else {
       const targetW = Math.max(820, Math.min(wa.width - 40, savedBounds.expanded.width || 1180));
       const targetH = Math.max(580, Math.min(wa.height - 40, savedBounds.expanded.height || 780));
@@ -818,7 +898,7 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('window:set-opacity', (_e, value) => {
     if (!mainWindow) return 1;
-    const clamped = Math.max(0.35, Math.min(1, Number(value) || 1));
+    const clamped = Math.max(0.25, Math.min(1, Number(value) || 1));
     mainWindow.setOpacity(clamped);
     return clamped;
   });
@@ -835,6 +915,42 @@ app.whenReady().then(async () => {
       applyWindowMode(mode);
     }
     return currentMode;
+  });
+
+  ipcMain.handle('window:set-hud-preset', (_e, preset) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return currentHudPreset;
+    const safe = ['micro', 'compact', 'comfort'].includes(preset) ? preset : 'compact';
+    currentHudPreset = safe;
+    const size = HUD_SIZE_PRESETS[safe];
+    savedBounds.hud = { width: size.width, height: size.height };
+    if (currentMode === 'hud') {
+      isSwitchingMode = true;
+      const currBounds = mainWindow.getBounds();
+      const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
+      const wa = display.workArea;
+      const targetW = Math.min(size.width, wa.width - 16);
+      const targetH = Math.min(size.height, wa.height - 24);
+      const onRightHalf = currBounds.x + currBounds.width / 2 > wa.x + wa.width / 2;
+      const desiredX = onRightHalf ? currBounds.x + currBounds.width - targetW : currBounds.x;
+      const nextX = Math.max(wa.x + 8, Math.min(desiredX, wa.x + wa.width - targetW - 8));
+      const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - targetH - 8));
+      mainWindow.setMinimumSize(244, 150);
+      mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
+      setTimeout(() => {
+        isSwitchingMode = false;
+      }, 150);
+    }
+    return currentHudPreset;
+  });
+
+  ipcMain.handle('window:snap-hud-edge', (_e, edge) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const currBounds = mainWindow.getBounds();
+    const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
+    const wa = display.workArea;
+    const nextX = edge === 'left' ? wa.x + 8 : wa.x + wa.width - currBounds.width - 8;
+    const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - currBounds.height - 8));
+    mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: currBounds.width, height: currBounds.height }, false);
   });
 
   ipcMain.handle('window:set-click-through', (_e, flag) => {
@@ -969,6 +1085,30 @@ app.whenReady().then(async () => {
     } catch (err) {
       return { ok: false, error: err?.message || "Impossible de lancer l'installeur" };
     }
+  });
+
+  ipcMain.handle('dpln:fetch-quest', async (_e, payload) => {
+    try {
+      const questName = String(payload?.questName || '').trim();
+      const dplnSlug = String(payload?.dplnSlug || '').trim();
+      if (!questName && !dplnSlug) return null;
+      const cacheDir = path.join(app.getPath('userData'), 'dpln-cache');
+      return await fetchDplnQuestGuide(questName, dplnSlug, cacheDir);
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('hint:open-bubble', (_e, payload) => {
+    return openOrUpdateHintBubble(payload);
+  });
+
+  ipcMain.handle('hint:close-bubble', () => {
+    if (hintBubbleWindow && !hintBubbleWindow.isDestroyed()) {
+      hintBubbleWindow.close();
+      hintBubbleWindow = null;
+    }
+    return true;
   });
 
   ipcMain.handle('shell:open-external', (_e, url) => {

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
-import { THEME_PRESETS } from '../data/themes';
+import { getThemePreset, THEME_PRESETS } from '../data/themes';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { CoordChip } from './CoordChip';
 
@@ -236,21 +236,73 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Theme & UI Customization */}
-      <div className="dofus-panel" style={{ padding: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Palette OLED & Couleurs</div>
-        <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-          Choisis une ambiance prédéfinie ou affine tes couleurs d'accent, le zoom et l'opacité.
-        </p>
+      {/* Theme & UI Customization — Ultra-Compact Cohesive 5x2 Accent Picker */}
+      <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Palette size={15} style={{ color: 'var(--kg-accent)' }} />
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Apparence & Couleur d&apos;accent</span>
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: 99,
+                background: 'color-mix(in srgb, var(--kg-accent) 16%, transparent)',
+                color: '#fff',
+                border: '1px solid color-mix(in srgb, var(--kg-accent) 42%, transparent)',
+              }}
+            >
+              {getThemePreset(settings.themePreset).name}
+            </span>
+          </div>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: 'pointer',
+              color: 'var(--kg-text-muted)',
+              padding: '3px 8px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.035)',
+              border: '1px solid rgba(255,255,255,0.07)',
+            }}
+            title="Choisir une couleur d'accent libre"
+          >
+            <input
+              type="color"
+              value={settings.accentColor}
+              onChange={(e) =>
+                onUpdateSettings({
+                  accentColor: e.target.value,
+                  secondaryColor: e.target.value,
+                })
+              }
+              style={{ width: 18, height: 18, border: 'none', background: 'transparent', cursor: 'pointer' }}
+            />
+            Perso
+          </label>
+        </div>
 
-        {/* Presets */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8, marginTop: 12 }}>
+        {/* Clean 5x2 Tri-Tone Jewel Swatch Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(146px, 1fr))',
+            gap: 7,
+          }}
+        >
           {THEME_PRESETS.map((preset) => {
-            const active = settings.themePreset === preset.id;
+            const active = getThemePreset(settings.themePreset).id === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
+                title={`${preset.name} — ${preset.subtitle}`}
+                className="theme-pill-card"
                 onClick={() =>
                   onUpdateSettings({
                     themePreset: preset.id,
@@ -259,59 +311,68 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   })
                 }
                 style={{
-                  padding: '9px 10px',
-                  borderRadius: 9,
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  background: preset.bgPanel,
-                  border: active ? `1.5px solid ${preset.accent}` : '1px solid rgba(255,255,255,0.08)',
-                  boxShadow: active ? `0 0 14px ${preset.borderGlow}` : 'none',
+                  padding: '7px 10px',
+                  background: active
+                    ? `linear-gradient(135deg, color-mix(in srgb, ${preset.accent} 18%, ${preset.bgElevated}), ${preset.bgPanel})`
+                    : preset.bgPanel,
+                  borderColor: active ? preset.accent : 'rgba(255,255,255,0.075)',
+                  boxShadow: active ? `0 0 16px ${preset.borderGlow}` : 'none',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 12, height: 12, borderRadius: 999, background: preset.accent }} />
-                  <span style={{ width: 12, height: 12, borderRadius: 999, background: preset.secondary }} />
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{preset.name}</span>
-                </div>
-                <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', marginTop: 3 }}>{preset.subtitle}</div>
+                {/* Luminous 3-Stop Jewel Swatch Capsule */}
+                <span
+                  style={{
+                    width: 24,
+                    height: 14,
+                    borderRadius: 99,
+                    background:
+                      preset.id === 'obsidian-rose'
+                        ? 'linear-gradient(115deg, #09090b 0%, #52525b 48%, #f4f1ea 100%)'
+                        : `linear-gradient(115deg, ${preset.accent} 0%, ${preset.secondary} 68%, ${preset.highlight} 100%)`,
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    boxShadow: active ? `0 0 10px ${preset.accent}` : `0 0 6px ${preset.borderGlow}`,
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: 11.4,
+                    fontWeight: active ? 800 : 600,
+                    color: active ? '#fff' : '#d6d8e6',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {preset.name}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {/* Color Pickers + Sliders */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginTop: 14 }}>
-          <div className="dofus-panel" style={{ padding: 11 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 8 }}>Couleurs personnalisées</div>
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, cursor: 'pointer' }}>
-                <input
-                  type="color"
-                  value={settings.accentColor}
-                  onChange={(e) => onUpdateSettings({ accentColor: e.target.value })}
-                  style={{ width: 28, height: 28, border: 'none', background: 'transparent', cursor: 'pointer' }}
-                />
-                Accent
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, cursor: 'pointer' }}>
-                <input
-                  type="color"
-                  value={settings.secondaryColor}
-                  onChange={(e) => onUpdateSettings({ secondaryColor: e.target.value })}
-                  style={{ width: 28, height: 28, border: 'none', background: 'transparent', cursor: 'pointer' }}
-                />
-                Validation
-              </label>
-            </div>
-          </div>
-
-          <div className="dofus-panel" style={{ padding: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 5 }}>
-              <span style={{ fontWeight: 700 }}>
-                <Sliders size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                Taille de l'interface
+        {/* Compact 2-Column Sliders Bar: Zoom UI + Opacité Overlay */}
+        <div
+          className="dodex-surface-quiet"
+          style={{
+            padding: '9px 12px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: 16,
+            alignItems: 'center',
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+              <span style={{ fontWeight: 600, color: 'var(--kg-text-muted)' }}>
+                <Sliders size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                Zoom de l&apos;interface
               </span>
-              <span style={{ color: 'var(--kg-accent)', fontWeight: 700 }}>{Math.round(settings.uiScale * 100)}%</span>
+              <span className="tabular-nums" style={{ color: '#fff', fontWeight: 700 }}>
+                {Math.round(settings.uiScale * 100)}%
+              </span>
             </div>
             <input
               type="range"
@@ -324,16 +385,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
 
-          <div className="dofus-panel" style={{ padding: 11 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 5 }}>
-              <span style={{ fontWeight: 700 }}>Opacité Overlay</span>
-              <span style={{ color: 'var(--kg-accent)', fontWeight: 700 }}>{Math.round(settings.windowOpacity * 100)}%</span>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+              <span style={{ fontWeight: 600, color: 'var(--kg-text-muted)' }}>Opacité de l&apos;overlay</span>
+              <span className="tabular-nums" style={{ color: '#fff', fontWeight: 700 }}>
+                {Math.round(settings.windowOpacity * 100)}%
+              </span>
             </div>
             <input
               type="range"
-              min={0.45}
+              min={0.3}
               max={1}
-              step={0.05}
+              step={0.02}
               value={settings.windowOpacity}
               onChange={(e) => onUpdateSettings({ windowOpacity: Number(e.target.value) })}
               style={{ width: '100%', accentColor: 'var(--kg-accent)' }}
@@ -346,7 +409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="dofus-panel" style={{ padding: 15 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <Navigation size={16} /> Moteur Auto-Travel 1-Clic (`/travel x y`)
+            <Navigation size={16} /> Moteur Auto-Travel 1-Clic <span className="font-mono-coord" style={{ fontSize: 11.5, padding: '1px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', color: '#e2e8f0' }}>/travel x y</span>
           </h3>
           <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 11 }} onClick={onRefreshWindows}>
             <RefreshCw size={11} /> Fenêtres Dofus ({dofusWindows.length})
@@ -363,7 +426,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <div>
               <div style={{ fontWeight: 700 }}>Envoi automatique vers Dofus</div>
-              <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>Focus fenêtre Dofus + chat + `/travel x y` + Entrée</div>
+              <div style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>
+                Focus fenêtre Dofus + chat + <span className="font-mono-coord" style={{ color: '#e2e8f0' }}>/travel x y</span> + Entrée
+              </div>
             </div>
           </label>
 

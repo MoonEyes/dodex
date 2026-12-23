@@ -95,7 +95,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       role: 'assistant',
       provider: 'Oracle DODEX',
       timestamp: Date.now(),
-      content: `Salut **${profile.name}** (${cls.name} niv. ${profile.level}) ! Je suis l'**Oracle DODEX**, ton stratège IA intégré.\n\nPose-moi n'importe quelle question sur le **Dofus Vulbis**, un **délock de Boss**, un **stuff ATM** ou un **Zaap**. Chaque coordonnée comme [-83,-15] ou [-6,-3] est cliquable pour l'auto-travel !`,
+      content: `Salut **${profile.name}** (${cls.name} · ${profile.server}) ! Je suis l'**Oracle DODEX**, ton stratège IA intégré.\n\nPose-moi n'importe quelle question sur le **Dofus Vulbis**, un **délock de Boss**, un **stuff ATM** ou un **Zaap**. Chaque coordonnée comme [-83,-15] ou [-6,-3] est cliquable pour l'auto-travel !`,
     },
   ]);
   const [input, setInput] = useState('');
