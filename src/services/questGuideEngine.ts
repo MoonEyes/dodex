@@ -344,7 +344,8 @@ export function buildUnifiedWalkthrough(
   const useDplnSteps = Boolean(!preferRawDofusDb && dplnGuide && dplnGuide.steps.length > 0);
 
   if (useDplnSteps && dplnGuide) {
-    dplnGuide.steps.forEach((st) => {
+    let lastKnown: Coord | undefined;
+    dplnGuide.steps.forEach((st, position) => {
       const actionKind = st.kind || inferActionFromText(st.detail);
       const meta = ACTION_META[actionKind];
       const coords: Coord[] = st.coords.map((c) => ({ ...c }));
@@ -388,6 +389,13 @@ export function buildUnifiedWalkthrough(
         }
       }
 
+      // Pas de position sur cette étape : rappeler la dernière, sans la faire passer pour la sienne.
+      if (!primaryCoord && lastKnown) {
+        guidanceTips.push({ tone: 'route', text: `Dernière position indiquée : [${lastKnown.x},${lastKnown.y}].` });
+      }
+      if (primaryCoord) lastKnown = primaryCoord;
+      if (st.section) guidanceTips.unshift({ tone: 'tip', text: st.section });
+
       // 3. Exact dialogue choices (« ... »)
       for (const dlg of st.dialogs.slice(0, 3)) {
         guidanceTips.push({ tone: 'dialog', text: `Répondre : « ${dlg} »` });
@@ -426,8 +434,8 @@ export function buildUnifiedWalkthrough(
 
       objectives.push({
         stepKey: `dpln-${questId}-${st.index}`,
-        stageIndex: st.index,
-        stageTitle: `Étape ${st.index}`,
+        stageIndex: position + 1,
+        stageTitle: `Étape ${position + 1}`,
         objectiveIndex: 1,
         actionKind,
         actionLabel: meta.label,

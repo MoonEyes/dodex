@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Check,
@@ -87,6 +88,21 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     coords: WalkthroughObjectiveNode['coords'];
   } | null>(null);
   const [sentCart, setSentCart] = useState(false);
+  const [shortcutNote, setShortcutNote] = useState('');
+  // Compte les validations : chaque nouvelle valeur rejoue la gerbe de cristaux.
+  const [burst, setBurst] = useState(0);
+  const shortcutRef = useRef<(action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void>();
+
+  useEffect(() => {
+    if (mode === 'full') return;
+    return window.krosmoAPI?.onHudShortcut?.((action) => shortcutRef.current?.(action));
+  }, [mode]);
+
+  useEffect(() => {
+    if (!shortcutNote) return;
+    const timer = setTimeout(() => setShortcutNote(''), 2200);
+    return () => clearTimeout(timer);
+  }, [shortcutNote]);
 
   useEffect(() => {
     let mounted = true;
@@ -223,6 +239,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     }
 
     // Check this objective
+    setBurst((n) => n + 1);
     if (onSetStepsCompleted) {
       onSetStepsCompleted([obj.stepKey], true);
     } else {
@@ -274,6 +291,15 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     setTimeout(() => setSentCart(false), 2000);
   };
 
+  // Rattachée à la page : les conteneurs animés du HUD décaleraient un élément en position fixe.
+  const burstFx = burst > 0 && createPortal(
+    <span key={burst} className="step-burst" aria-hidden="true">
+      {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` } as React.CSSProperties} />)}
+    </span>,
+    document.body,
+  );
+
+  shortcutRef.current = undefined;
   if (!walkthrough) {
     return (
       <div style={{ padding: 12, textAlign: 'center', fontSize: 11, color: 'var(--kg-text-muted)' }}>
@@ -286,6 +312,33 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const activeObj = walkthrough.objectives[safeObjIdx];
   const activeObjDone = activeObj ? isObjectiveDone(activeObj, profile.completedStepIds) : false;
   const allStepsDone = stats.total > 0 && stats.done === stats.total;
+
+  shortcutRef.current = (action) => {
+    if (!activeObj) return;
+    const last = walkthrough.objectives.length - 1;
+    const goTo = (idx: number) => {
+      setMicroDetail(undefined);
+      setFocusedObjIdx(Math.min(last, Math.max(0, idx)));
+    };
+    if (action === 'prev') goTo(safeObjIdx - 1);
+    else if (action === 'next') goTo(safeObjIdx + 1);
+    else if (action === 'validate') {
+      if (allStepsDone && !isQuestDone) handleValidateWholeQuest();
+      else if (activeObjDone) goTo(safeObjIdx + 1);
+      else {
+        setMicroDetail(undefined);
+        toggleObjective(activeObj, safeObjIdx, true);
+      }
+    } else if (action === 'copy') {
+      // Copie seule : envoyer des touches au jeu pendant qu'Alt est enfoncé déclencherait Alt+Espace / Alt+Entrée.
+      const coord = activeObj.coords[0];
+      if (!coord) return setShortcutNote('Pas de position pour cette étape');
+      const command = `/travel ${coord.x} ${coord.y}`;
+      window.krosmoAPI?.copyText(command);
+      setShortcutNote(`Copié : ${command}`);
+    } else if (getObjImages(activeObj).length > 0) openHintBubbleForObj(activeObj, 0);
+    else setShortcutNote('Pas d’indice pour cette étape');
+  };
 
   // =========================================================================
   // MICRO MODE (Ultra-compact in-game GPS card — 248px-wide friendly!)
@@ -300,6 +353,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     const count = walkthrough.objectives.length;
     return (
       <section className="xs-step">
+        {burstFx}
         <div className="xs-status">
           <img src={activeObj.actionIconUrl} alt=""/>
           <strong>{activeObj.actionLabel}</strong>
@@ -324,16 +378,17 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
           {activeObj.coords.map((c,i)=><CoordChip key={i} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact/>)}
           {zaap && <button type="button" title={'Zaap '+zaap.name+' ['+zaap.x+', '+zaap.y+']'} onClick={()=>onTravel(zaap.x,zaap.y,'Zaap '+zaap.name)}>
             <img src={DOFUS_UI_ICONS.zaapPortal} alt=""/>Zaap</button>}
-          {hints.length>0 && <button type="button" title="Afficher les indices" onClick={()=>openHintBubbleForObj(activeObj,0)}><Eye size={12}/>Indice</button>}
+          {hints.length>0 && <button type="button" title="Afficher les indices (Alt+I)" onClick={()=>openHintBubbleForObj(activeObj,0)}><Eye size={12}/>Indice</button>}
         </div>}
         <div className="xs-actions">
-          <button type="button" disabled={!safeObjIdx} title="Étape précédente" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx-1)}}><ChevronLeft size={16}/></button>
-          <button type="button" className="xs-confirm" aria-pressed={activeObjDone && !finish}
+          <button type="button" disabled={!safeObjIdx} title="Étape précédente (Alt+←)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx-1)}}><ChevronLeft size={16}/></button>
+          <button type="button" className="xs-confirm" title="Valider (Alt+V)" aria-pressed={activeObjDone && !finish}
             onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
             <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
           </button>
-          <button type="button" disabled={safeObjIdx>=count-1} title="Étape suivante" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx+1)}}><ChevronRight size={16}/></button>
+          <button type="button" disabled={safeObjIdx>=count-1} title="Étape suivante (Alt+→)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx+1)}}><ChevronRight size={16}/></button>
         </div>
+        {shortcutNote && <div className="hud-shortcut-note" role="status">{shortcutNote}</div>}
         {renderFloatingBubble()}
       </section>
     );
@@ -348,7 +403,8 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     );
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
+        {burstFx}
         {/* Compact Prep / Prereqs / DPLN Live Status Strip */}
         {(walkthrough.prepItems.length > 0 || missingPrereqs.length > 0 || loading || loadingDpln || dplnGuide) && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, flexWrap: 'wrap' }}>
@@ -494,9 +550,11 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
           </div>
         )}
 
+        {shortcutNote && <div className="hud-shortcut-note" role="status">{shortcutNote}</div>}
+
         {/* RPG ACTIVE STEP HERO CARD */}
         {activeObj && (
-          <div className="hud-step-focus-card" style={{ padding: '10px 11px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div key={activeObj.stepKey} className="hud-step-focus-card step-enter" style={{ padding: '10px 11px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* Top Step Bar: Gem Icon + Action Tag + Step Nav */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -634,7 +692,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                   }}
                   disabled={safeObjIdx <= 0}
                   onClick={() => setFocusedObjIdx((i) => Math.max(0, i - 1))}
-                  title="Revenir à l'étape précédente"
+                  title="Revenir à l'étape précédente (Alt+←)"
                 >
                   <ChevronLeft size={14} />
                 </button>
@@ -680,7 +738,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                   }}
                   disabled={safeObjIdx >= walkthrough.objectives.length - 1}
                   onClick={() => setFocusedObjIdx((i) => Math.min(walkthrough.objectives.length - 1, i + 1))}
-                  title="Passer à l'étape suivante sans valider"
+                  title="Passer à l'étape suivante sans valider (Alt+→)"
                 >
                   <ChevronRight size={14} />
                 </button>

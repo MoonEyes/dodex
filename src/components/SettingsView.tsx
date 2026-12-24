@@ -47,7 +47,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onRefreshWindows,
   onImportProfiles,
-  appVersion = '2.8.1',
+  appVersion = '2.9.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -660,7 +660,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Shortcuts & Attribution */}
       <div style={{ fontSize: 11, color: 'var(--kg-text-dim)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <span>Raccourcis globaux : Alt+G (Afficher/Masquer) • Alt+H (Mode HUD Compact) • Alt+L (Verrouiller clics)</span>
+        <span>Raccourcis globaux : Alt+G (Afficher/Masquer) • Alt+H (Mode HUD Compact) • Alt+L (Verrouiller clics) • En HUD : Alt+← / Alt+→ (Étapes) • Alt+V (Valider) • Alt+T (Copier /travel) • Alt+I (Indice)</span>
         <span>Données & icônes issues de DofusDB (LPNC-IA 1.0) — Dofus est une marque d'Ankama Games.</span>
       </div>
       </>}

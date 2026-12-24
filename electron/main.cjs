@@ -774,6 +774,24 @@ function createWindow() {
   });
 }
 
+// Actif uniquement en mode HUD, pour ne pas prendre ces touches aux autres logiciels le reste du temps.
+const HUD_SHORTCUTS = { 'Alt+Left': 'prev', 'Alt+Right': 'next', 'Alt+V': 'validate', 'Alt+T': 'copy', 'Alt+I': 'hint' };
+
+function setHudShortcuts(active) {
+  for (const [keys, action] of Object.entries(HUD_SHORTCUTS)) {
+    globalShortcut.unregister(keys);
+    if (!active) continue;
+    globalShortcut.register(keys, () => {
+      if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+      if (action === 'hint' && hintBubbleWindow && !hintBubbleWindow.isDestroyed()) {
+        hintBubbleWindow.close();
+        return;
+      }
+      mainWindow.webContents.send('hud:shortcut', action);
+    });
+  }
+}
+
 function registerShortcuts() {
   globalShortcut.register('Alt+G', () => {
     if (!mainWindow) return;
@@ -805,6 +823,7 @@ function applyWindowMode(mode) {
   const safeMode = mode === 'hud' ? 'hud' : 'expanded';
   isSwitchingMode = true;
   currentMode = safeMode;
+  setHudShortcuts(safeMode === 'hud');
 
   const applyBoundsNow = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;

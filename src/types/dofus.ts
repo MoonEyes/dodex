@@ -271,6 +271,7 @@ export interface DplnWalkthroughStep {
   coords: Coord[];
   dialogs: string[];
   combatNotes: string[];
+  section?: string;
   images: DplnHintImage[];
   isCombat: boolean;
   kind: QuestActionKind;
@@ -316,6 +317,7 @@ export interface KrosmoAPI {
   copyText: (text: string) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
+  onHudShortcut?: (cb: (action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void) => () => void;
   openHintBubble?: (payload: {
     images: DplnHintImage[];
     index?: number;

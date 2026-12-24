@@ -406,7 +406,11 @@ function extractDialogs(text) {
 }
 
 function inferStepKind(text) {
-  const low = text.toLowerCase();
+  const low = text
+    .toLowerCase()
+    .replace(/(^|[.!?]\s+)une fois [^,.]{0,70}?(terminée?s?|gagnée?s?|finie?s?|vaincue?s?)\s*,?/g, '$1')
+    .replace(/sur la page du donjon[^.]*/g, '');
+  if (/\bun combat\b[^.]{0,40}\bse lance|\b(combattre|combattez)\b/.test(low)) return 'fight';
   if (/\b(donjon|gardien du donjon|boss|clefs?\s+du\s+donjon|trousseau)\b/.test(low)) return 'dungeon';
   if (/\b(combat|vagues?|vaincre|attaquer|affronter|battre|se lance seul|s'effectue seul|s’effectue seul|monstres?\s+de\s+la\s+zone|dropent|dropper|droper)\b/.test(low)) return 'fight';
   if (/\b(craft|fabriquer|forger|atelier|recette)\b/.test(low)) return 'craft';
@@ -430,6 +434,19 @@ function isSpellOrCombatBreakdown(text) {
     return true;
   }
   return false;
+}
+
+// « Nom du sort : Frappe… / Dommages… » n'est pas une étape.
+function isSpellLine(text) {
+  return /^[A-ZÉÈÊÀÂÎÔÙÇ][^:.!?]{2,48}\s*:\s/.test(text) && !/\[\s*-?\d/.test(text)
+    && /(Frappe du|Dommages?\b|\bPO\b|\bPA\b|\bPM\b|pendant \d+ tours?)/i.test(text);
+}
+
+// Intertitre ou annonce de plan : rien à faire, donc rien à valider.
+function isHeading(text) {
+  if (/\[\s*-?\d|«/.test(text)) return false;
+  if (/^Il faut (maintenant )?effectuer (deux|trois|quatre|plusieurs) tâches/i.test(text)) return text.length < 260;
+  return text.length <= 140 && /:\s*$/.test(text);
 }
 
 function isNoiseParagraph(text) {
@@ -458,9 +475,10 @@ function makeShortTitle(detail, coords) {
   // Pick the first crisp sentence (up to ~115 chars) for a punchy step title
   const cleaned = detail.replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0] || cleaned;
-  if (firstSentence.length <= 120) return firstSentence;
-  const cut = firstSentence.slice(0, 114).replace(/\s+\S*$/, '');
-  return `${cut}…`;
+  if (firstSentence.length <= 260) return firstSentence;
+  const head = firstSentence.slice(0, 240);
+  const comma = head.lastIndexOf(', ');
+  return `${comma > 100 ? head.slice(0, comma) : head.replace(/\s+\S*$/, '')}…`;
 }
 
 function parseDplnQuestHtml(html, url, slug) {
@@ -516,6 +534,9 @@ function parseDplnQuestHtml(html, url, slug) {
   const steps = [];
   let inPrepHeader = false;
   let passedIntro = false;
+  // La progression enregistrée désigne les étapes par leur numéro : il ne bouge pas quand une ligne est écartée.
+  let ordinal = 0;
+  let heading = '';
 
   for (let i = 0; i < rawTokens.length; i++) {
     const tok = rawTokens[i];
@@ -587,9 +608,10 @@ function parseDplnQuestHtml(html, url, slug) {
     passedIntro = true;
 
     // Roll monster spell breakdowns & combat notes into the active combat step instead of creating fake steps
-    if (steps.length > 0 && isSpellOrCombatBreakdown(flat)) {
+    if (steps.length > 0 && (isSpellOrCombatBreakdown(flat) || isSpellLine(flat))) {
       const prev = steps[steps.length - 1];
       prev.isCombat = true;
+      if (!isSpellOrCombatBreakdown(flat)) ordinal++;
       if (prev.combatNotes.length < 8) {
         prev.combatNotes.push(flat);
       }
@@ -602,13 +624,20 @@ function parseDplnQuestHtml(html, url, slug) {
       continue;
     }
 
+    ordinal++;
+    if (isHeading(flat)) {
+      heading = flat.replace(/\s*[:.]\s*$/, '');
+      continue;
+    }
+
     const coords = extractCoordsWithContext(flat);
     const dialogs = extractDialogs(flat);
     const kind = inferStepKind(flat);
     const isCombat = kind === 'fight' || kind === 'dungeon';
 
     steps.push({
-      index: steps.length + 1,
+      index: ordinal,
+      section: heading || undefined,
       title: makeShortTitle(flat, coords),
       detail: flat,
       coords,
@@ -618,6 +647,7 @@ function parseDplnQuestHtml(html, url, slug) {
       isCombat,
       kind,
     });
+    heading = '';
   }
 
   // If the first step had no coords but header had startPos, attach startPos
@@ -651,7 +681,7 @@ async function fetchDplnQuestGuide(questName, dplnSlug, cacheDir) {
 
   // Check per-quest disk cache
   const safeFileKey = key.replace(/[^a-z0-9_-]/gi, '_').slice(0, 96);
-  const diskPath = cacheDir ? path.join(cacheDir, 'dpln-quests', `${safeFileKey}.json`) : null;
+  const diskPath = cacheDir ? path.join(cacheDir, 'dpln-quests', `${safeFileKey}.v2.json`) : null;
   if (diskPath) {
     try {
       if (fs.existsSync(diskPath)) {

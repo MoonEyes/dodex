@@ -48,6 +48,11 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
     ipcRenderer.on('update:progress', listener);
     return () => ipcRenderer.removeListener('update:progress', listener);
   },
+  onHudShortcut: (cb) => {
+    const listener = (_e, action) => cb(action);
+    ipcRenderer.on('hud:shortcut', listener);
+    return () => ipcRenderer.removeListener('hud:shortcut', listener);
+  },
   onModeChanged: (cb) => {
     const listener = (_e, mode) => cb(mode);
     ipcRenderer.on('overlay:mode-changed', listener);
