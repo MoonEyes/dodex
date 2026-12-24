@@ -5,6 +5,7 @@ import {
   EquipmentSlot,
   getExoSpec,
   META_STUFFS,
+  requiredLevel,
   StuffItem,
 } from '../data/metaStuffs';
 import { DOFUS_STAT_ICONS } from '../data/uiIcons';
@@ -188,7 +189,7 @@ export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, 
       id: `meta:${m.id}`,
       name: m.name,
       group: m.levelBracket >= 200 ? 'Builds Méta 200' : 'Paliers Leveling',
-      level: m.levelBracket,
+      level: requiredLevel(m),
       items: Object.fromEntries(m.items.map((it) => [it.slot, it])) as Partial<Record<EquipmentSlot, StuffItem>>,
       dofus: m.dofusSlots,
       parcho: true,

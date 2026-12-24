@@ -16,7 +16,7 @@ import {
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
-import { META_STUFFS } from '../data/metaStuffs';
+import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { WANTED_MONSTERS } from '../data/wantedAndJobs';
@@ -324,7 +324,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           group: 'Équipements & Builds',
           title: s.name,
           subtitle: `${s.element} • ${s.budget}`,
-          badge: `Niv. ${s.levelBracket}`,
+          badge: `Niv. ${requiredLevel(s)}`,
           iconUrl: s.items[0]?.iconUrl,
           onSelect: () => {
             onSelectStuff(s.id);

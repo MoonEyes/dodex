@@ -54,6 +54,9 @@ interface QuestStepGuidePanelProps {
   onAskAi?: (prompt: string) => void;
 }
 
+import { StepTitle, TipText } from './StepText';
+import { splitStep } from '../utils/splitStep';
+
 export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   questId,
   profile,
@@ -367,7 +370,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
         <div className="xs-text" key={activeObj.stepKey+String(open)} tabIndex={0} aria-live="polite">
           {open && activeObj.subAreaName && <small>{activeObj.subAreaName}</small>}
-          <strong>{activeObj.title}</strong>
+          <strong>{open ? activeObj.title : splitStep(activeObj.title).head}</strong>
           {open && <>
             {activeObj.items.map((it,i)=><div key={i}>{it.qty} × {it.name}</div>)}
             {activeObj.guidanceTips.map((tip,i)=><p key={i}>{tip.text}</p>)}
@@ -615,7 +618,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                   opacity: activeObjDone ? 0.6 : 1,
                 }}
               >
-                {activeObj.title}
+                <StepTitle key={activeObj.stepKey} text={activeObj.title}/>
               </div>
             </div>
 
@@ -781,7 +784,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                       }}
                     >
                       <span style={{ flexShrink: 0, marginTop: 1.5, color: toneMeta.accent }}>{toneMeta.icon}</span>
-                      <span>{tip.text}</span>
+                      <TipText key={tip.text} text={tip.text}/>
                     </div>
                   );
                 })}
@@ -853,15 +856,12 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                         {done ? <CheckCircle2 size={12.5} /> : <Circle size={12.5} />}
                       </button>
                       <img src={obj.actionIconUrl} alt="" style={{ width: 13, height: 13, objectFit: 'contain', flexShrink: 0, opacity: done ? 0.6 : 0.92 }} />
-                      <span
+                      <span className="hud-timeline-label"
                         style={{
                           fontSize: 10.5,
                           fontWeight: focused ? 700 : 500,
                           color: focused ? '#fff' : '#cbd5e1',
                           textDecoration: done ? 'line-through' : 'none',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
                         }}
                       >
                         <span style={{ color: 'var(--kg-text-dim)', marginRight: 3 }}>{idx + 1}.</span>
@@ -1161,7 +1161,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                           textDecoration: done ? 'line-through' : 'none',
                         }}
                       >
-                        {obj.title}
+                        <StepTitle text={obj.title}/>
                       </div>
 
                       {/* Step items */}
@@ -1213,7 +1213,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                                   <Lightbulb size={11} />
                                 )}
                               </span>
-                              <span>{tip.text}</span>
+                              <TipText key={tip.text} text={tip.text}/>
                             </div>
                           ))}
                         </div>

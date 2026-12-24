@@ -47,6 +47,7 @@ import {
   ExoKey,
   getExoSpec,
   META_STUFFS,
+  requiredLevel,
   MetaStuff,
   SLOT_TYPE_IDS,
   StuffItem,
@@ -316,7 +317,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
   const lowCostVariant = useMemo(() => buildLowCostVariant(activeMetaStuff), [activeMetaStuff]);
 
   const isCreatorMode = studioTab === 'creator';
-  const activeLevel = isCreatorMode ? creatorLevel : activeMetaStuff.levelBracket;
+  const activeLevel = isCreatorMode ? creatorLevel : requiredLevel(activeMetaStuff);
   const activeBuildTitle = isCreatorMode
     ? creatorName || 'Mon Build Perso'
     : `${activeMetaStuff.name}${lowCostMode ? ' (Low-Cost)' : ''}`;
@@ -633,7 +634,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
     }
     const dofArr = Array.from({ length: 6 }, (_, i) => getDofusItem(i));
     setCreatorName(`${activeMetaStuff.name.split('—')[0].trim()}${lowCostMode ? ' (Low-Cost)' : ' (Perso)'}`);
-    setCreatorLevel(activeMetaStuff.levelBracket);
+    setCreatorLevel(requiredLevel(activeMetaStuff));
     setCreatorItems(itemsObj);
     setCreatorDofus(dofArr);
     setCreatorDesc(activeMetaStuff.whyMeta);
@@ -945,7 +946,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
     value: s.id,
     label: s.name,
     subtitle: `${s.element} • ${s.budget}`,
-    badge: `Niv. ${s.levelBracket}`,
+    badge: `Niv. ${requiredLevel(s)}`,
     iconUrl: s.items[0]?.iconUrl,
     group: s.levelBracket >= 200 ? 'Endgame Niveau 200' : 'Paliers Leveling',
   }));
@@ -1520,6 +1521,8 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
             setStudioTab('meta');
           }}
           onAskAi={onAskAi}
+          playerLevel={profile.level}
+          onOpenExternal={onOpenExternal}
         />
       )}
 

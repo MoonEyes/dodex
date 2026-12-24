@@ -25,7 +25,7 @@ import { getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
-import { META_STUFFS } from '../data/metaStuffs';
+import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
@@ -85,11 +85,11 @@ export const HubView: React.FC<HubViewProps> = ({
   const doneAchCount = DUNGEON_BOSSES.flatMap(b=>b.achievements).filter(a=>profile.completedAchievements?.includes(a.id)).length;
   const totalAchCount = DUNGEON_BOSSES.reduce((acc, b) => acc + b.achievements.length, 0);
 
-  const eligible = META_STUFFS.filter(s => s.levelBracket <= profile.level);
+  const eligible = META_STUFFS.filter(s => requiredLevel(s) <= profile.level);
   const preferred = eligible.filter(s => s.recommendedClassIds.includes(profile.classId));
   const recommendedStuff = (preferred.length ? preferred : eligible)
-    .sort((a,b) => b.levelBracket-a.levelBracket)[0] ??
-    [...META_STUFFS].sort((a,b)=>a.levelBracket-b.levelBracket)[0];
+    .sort((a,b) => requiredLevel(b)-requiredLevel(a))[0] ??
+    [...META_STUFFS].sort((a,b)=>requiredLevel(a)-requiredLevel(b))[0];
 
   // Live Daily + 7-Day Upcoming Almanax (with per-day "Acheté / Préparé" monocompte checklist!)
   const [almanax, setAlmanax] = useState<DailyAlmanax | null>(null);

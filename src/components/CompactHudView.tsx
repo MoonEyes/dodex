@@ -40,7 +40,7 @@ import {
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
-import { META_STUFFS } from '../data/metaStuffs';
+import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { getClassById } from '../data/classes';
 import { DOFUS_ZAAPS } from '../data/zaaps';
@@ -432,7 +432,8 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const activeBoss = DUNGEON_BOSSES.find((b) => b.id === bossId) || DUNGEON_BOSSES[0];
   const completedAch = profile.completedAchievements || [];
   const recommendedStuff =
-    META_STUFFS.find((s) => s.recommendedClassIds.includes(profile.classId) && s.levelBracket <= profile.level + 20) ||
+    META_STUFFS.filter((s) => s.recommendedClassIds.includes(profile.classId) && requiredLevel(s) <= profile.level)
+      .sort((a, b) => requiredLevel(b) - requiredLevel(a))[0] ||
     META_STUFFS[0];
 
   const normalizeText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Coins,
+  ExternalLink,
   Filter,
   RotateCcw,
   Search,
@@ -14,6 +15,7 @@ import {
   CLASS_STUFF_PROFILES,
   META_STUFFS,
   MetaStuff,
+  requiredLevel,
 } from '../data/metaStuffs';
 import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
 
@@ -22,6 +24,8 @@ interface StuffCatalogBrowserProps {
   onSelectClass: (classId: number) => void;
   onOpenBuildInStudio: (stuffId: string, lowCost?: boolean) => void;
   onAskAi: (prompt: string) => void;
+  playerLevel: number;
+  onOpenExternal: (url: string) => void;
 }
 
 const LEVEL_BRACKETS: Array<0 | MetaStuff['levelBracket']> = [
@@ -47,6 +51,17 @@ const BUDGET_CHIPS: Array<{ key: 'Tous' | MetaStuff['budget']; label: string; co
   { key: 'God-Tier Endgame', label: 'God-Tier 200', color: '#fbbf24' },
 ];
 
+// huzounet.fr ne propose que ces paliers ; on ouvre leur page filtrée sans rien recopier.
+const HUZ_LEVELS = [20, 40, 60, 80, 110, 130, 160, 180, 199, 200];
+const HUZ_TAGS: Record<string, string> = { Multi: 'multi', Terre: 'terre', Feu: 'feu', Eau: 'eau', Air: 'air', Tank: 'tank', Farm: 'pp' };
+
+function huzounetUrl(className: string, level: number, element: string): string {
+  const slug = className.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const step = [...HUZ_LEVELS].reverse().find((l) => l <= level) ?? HUZ_LEVELS[0];
+  const tag = HUZ_TAGS[element];
+  return `https://huzounet.fr/equipments?classes=${slug}&level=${step}${tag ? `&tags=${tag}` : ''}`;
+}
+
 function getElementStyle(element: MetaStuff['element']): { color: string; bg: string; icon: string } {
   if (element.includes('Multi')) return { color: '#f472b6', bg: 'rgba(244,114,182,0.12)', icon: DOFUS_STAT_ICONS.crit };
   if (element.includes('Terre')) return { color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', icon: DOFUS_STAT_ICONS.strength };
@@ -69,12 +84,15 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
   onSelectClass,
   onOpenBuildInStudio,
   onAskAi,
+  playerLevel,
+  onOpenExternal,
 }) => {
   const [bracket, setBracket] = useState<0 | MetaStuff['levelBracket']>(0);
   const [elementFilter, setElementFilter] = useState<string>('Tous');
   const [budgetFilter, setBudgetFilter] = useState<'Tous' | MetaStuff['budget']>('Tous');
   const [onlyRecommended, setOnlyRecommended] = useState<boolean>(false);
   const [query, setQuery] = useState<string>('');
+  const [onlyWearable, setOnlyWearable] = useState<boolean>(false);
 
   const activeClass = getClassById(selectedClassId);
   const classProfile = CLASS_STUFF_PROFILES[selectedClassId] || {
@@ -106,6 +124,7 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
       }
       if (budgetFilter !== 'Tous' && s.budget !== budgetFilter) return false;
       if (onlyRecommended && !s.recommendedClassIds.includes(selectedClassId)) return false;
+      if (onlyWearable && requiredLevel(s) > playerLevel) return false;
       if (q) {
         const hay = [
           s.name,
@@ -131,20 +150,23 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
         if (bRec !== aRec) return bRec - aRec;
         return a.name.localeCompare(b.name);
       }
+      // « Pour mon niveau » : le plus haut équipement portable d'abord.
+      if (onlyWearable && requiredLevel(a) !== requiredLevel(b)) return requiredLevel(b) - requiredLevel(a);
       if (a.levelBracket !== b.levelBracket) return a.levelBracket - b.levelBracket;
       if (bRec !== aRec) return bRec - aRec;
       return a.name.localeCompare(b.name);
     });
-  }, [bracket, elementFilter, budgetFilter, onlyRecommended, query, selectedClassId]);
+  }, [bracket, elementFilter, budgetFilter, onlyRecommended, onlyWearable, playerLevel, query, selectedClassId]);
 
   const hasActiveFilters =
-    bracket !== 0 || elementFilter !== 'Tous' || budgetFilter !== 'Tous' || onlyRecommended || query.trim().length > 0;
+    bracket !== 0 || elementFilter !== 'Tous' || budgetFilter !== 'Tous' || onlyRecommended || onlyWearable || query.trim().length > 0;
 
   const resetFilters = () => {
     setBracket(0);
     setElementFilter('Tous');
     setBudgetFilter('Tous');
     setOnlyRecommended(false);
+    setOnlyWearable(false);
     setQuery('');
   };
 
@@ -162,6 +184,10 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
         <button type="button" className="ec-rec" aria-pressed={onlyRecommended} onClick={() => setOnlyRecommended(v => !v)}
           title={'Limiter aux équipements conseillés pour '+activeClass.name}>
           <Star size={14} fill={onlyRecommended ? 'currentColor':'none'}/> Conseillés
+        </button>
+        <button type="button" className="ec-rec" aria-pressed={onlyWearable} onClick={() => setOnlyWearable(v => !v)}
+          title={'Seulement les équipements portables au niveau '+playerLevel}>
+          Mon niveau ({playerLevel})
         </button>
         <label className="ec-search"><Search size={14}/>
           <input type="search" aria-label="Rechercher un équipement" placeholder="Panoplie, objet, Dofus…" value={query} onChange={e => setQuery(e.target.value)}/>
@@ -253,6 +279,11 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
               }
             >
               <Sparkles size={12} style={{ color: 'var(--kg-secondary)' }} /> Sur-mesure IA
+            </button>
+            <button type="button" className="dofus-btn" style={{ padding: '6px 10px', fontSize: 11 }}
+              title="Ouvre huzounet.fr dans ton navigateur, avec ta classe, ton niveau et l'élément choisi"
+              onClick={() => onOpenExternal(huzounetUrl(activeClass.name, bracket || playerLevel, elementFilter))}>
+              <ExternalLink size={12} /> Stuffs sur Huzounet
             </button>
           </div>
         </div>
@@ -357,7 +388,7 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                           color: '#fff',
                         }}
                       >
-                        Niv. {stuff.levelBracket}
+                        Dès niv. {requiredLevel(stuff)}
                       </span>
                       <span
                         style={{
@@ -435,8 +466,8 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                       justifyContent: 'space-between',
                       flexWrap: 'wrap',
                       gap: 8,
-                      fontSize: 11,
-                      fontWeight: 700,
+                      fontSize: 13.5,
+                      fontWeight: 800,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
@@ -544,9 +575,10 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                   </div>
 
                   {/* Why Meta */}
-                  <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4, margin: 0 }}>
-                    {stuff.whyMeta}
-                  </p>
+                  <details style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
+                    <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Pourquoi ce stuff</summary>
+                    <p style={{ margin: '5px 0 0' }}>{stuff.whyMeta}</p>
+                  </details>
                 </div>
 
                 {/* Card Footer: Compatible Classes + Action Buttons */}

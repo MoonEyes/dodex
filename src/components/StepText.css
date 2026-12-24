@@ -1,0 +1,9 @@
+.step-rest{margin-top:3px;font-weight:500;font-size:.86em;text-decoration:inherit}
+.step-rest>summary{cursor:pointer;color:var(--kg-accent);font-weight:700;list-style-position:inside}
+.step-rest>span{display:block;margin-top:2px;color:var(--kg-text-muted);line-height:1.45}
+.tip-more{flex:1;min-width:0}
+.tip-more>summary{cursor:pointer;list-style:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tip-more>summary::-webkit-details-marker{display:none}
+.tip-more[open]>summary{-webkit-line-clamp:unset}
+/* Feuille de route : deux lignes au lieu d'une seule coupée. */
+.hud-timeline-label{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}

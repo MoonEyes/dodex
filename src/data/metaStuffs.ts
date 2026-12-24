@@ -115,7 +115,7 @@ export interface MetaStuff {
 
 const I = (id: number) => `https://api.dofusdb.fr/img/items/${id}.png`;
 
-export const META_STUFFS: MetaStuff[] = [
+const ALL_STUFFS: MetaStuff[] = [
   // ================ ENDGAME 200 (9 ARCHÉTYPES DISTINCTS) ================
   {
     id: 'endgame-multi-docrit-dist-200',
@@ -953,7 +953,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 2369, name: 'Puissante Ceinture Fulgurante', level: 80, iconUrl: I(10026) },
       { slot: 'Bottes', dofusdbId: 9158, name: 'Bloptes Reinette Royales', level: 80, iconUrl: I(11117) },
       { slot: 'Arme', dofusdbId: 250, name: 'Hache Terrdala', level: 80, iconUrl: I(8009) },
-      { slot: 'Bouclier', dofusdbId: 19084, name: 'Bouclier de Choudini', level: 80, iconUrl: I(82171) },
+      { slot: 'Bouclier', dofusdbId: 19084, name: 'Bouclier de Choudini', level: 90, iconUrl: I(82171) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1013,7 +1013,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 11584, name: 'Ceinture de la Vassale', level: 105, iconUrl: I(10177) },
       { slot: 'Bottes', dofusdbId: 11582, name: 'Bottes Animales', level: 105, iconUrl: I(11167) },
       { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
-      { slot: 'Bouclier', dofusdbId: 18674, name: 'Bouclier des Brigandins', level: 105, iconUrl: I(82009) },
+      { slot: 'Bouclier', dofusdbId: 18674, name: 'Bouclier des Brigandins', level: 125, iconUrl: I(82009) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1046,7 +1046,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 8283, name: 'String Automnal du Chêne Mou', level: 141, iconUrl: I(10105) },
       { slot: 'Bottes', dofusdbId: 8277, name: 'Tongs du Dimanche du Chêne Mou', level: 136, iconUrl: I(11088) },
       { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
-      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 140, iconUrl: I(82005) },
+      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 90, iconUrl: I(82005) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1079,7 +1079,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 11584, name: 'Ceinture du Meulou', level: 140, iconUrl: I(10177) },
       { slot: 'Bottes', dofusdbId: 11582, name: 'Bottes du Meulou', level: 138, iconUrl: I(11167) },
       { slot: 'Arme', dofusdbId: 8450, name: 'Épée Nice / Hache Zoth', level: 145, iconUrl: I(6071) },
-      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 140, iconUrl: I(82005) },
+      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 90, iconUrl: I(82005) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1145,7 +1145,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 11584, name: 'Ceinture de l’Obsidiantre', level: 164, iconUrl: I(10177) },
       { slot: 'Bottes', dofusdbId: 11582, name: 'Bottes de l’Obsidiantre', level: 161, iconUrl: I(11167) },
       { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
-      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 140, iconUrl: I(82005) },
+      { slot: 'Bouclier', dofusdbId: 18689, name: 'Ftalmo', level: 90, iconUrl: I(82005) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1178,7 +1178,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 13122, name: 'Ceinture de Korriandre', level: 181, iconUrl: I(10226) },
       { slot: 'Bottes', dofusdbId: 13643, name: 'Bottes de Tengu Givrefoux', level: 176, iconUrl: I(11229) },
       { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
-      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 180, iconUrl: I(82156) },
+      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 200, iconUrl: I(82156) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1211,7 +1211,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 13122, name: 'Ceinture du Brouce / Bworker', level: 185, iconUrl: I(10226) },
       { slot: 'Bottes', dofusdbId: 13643, name: 'Bottes de Fuji Givrefoux', level: 184, iconUrl: I(11229) },
       { slot: 'Arme', dofusdbId: 15781, name: 'Épée Kari / Dagues Hirr', level: 185, iconUrl: I(7733) },
-      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 180, iconUrl: I(82156) },
+      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 200, iconUrl: I(82156) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1277,7 +1277,7 @@ export const META_STUFFS: MetaStuff[] = [
       { slot: 'Ceinture', dofusdbId: 13122, name: 'Ceinture de Klime', level: 198, iconUrl: I(10226) },
       { slot: 'Bottes', dofusdbId: 13643, name: 'Bottes de Missiz Frizz', level: 198, iconUrl: I(11229) },
       { slot: 'Arme', dofusdbId: 15781, name: 'Bâton Brageut / Marteau Possédé', level: 196, iconUrl: I(7733) },
-      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 197, iconUrl: I(82156) },
+      { slot: 'Bouclier', dofusdbId: 18715, name: 'Bouclier du Stalak', level: 200, iconUrl: I(82156) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
     dofusSlots: [
@@ -1297,6 +1297,21 @@ export interface ClassStuffProfile {
   bestLeveling: string;
   bestEndgame: string;
   advice: string;
+}
+
+// Masqués : des noms d'objets ne correspondent pas à leur identifiant DofusDB (vérifié le 24/12/2026),
+// et plusieurs objets annoncés n'existent pas. À réactiver seulement une fois revus.
+const UNVERIFIED_STUFF_IDS = new Set([
+  'starter-toady-air-30', 'leveling-60-eau-indigo', 'leveling-80-blop-royal-terre', 'leveling-80-blop-royal-feu',
+  'leveling-100-feu-limbes', 'leveling-125-chene-mou-feu-terre', 'leveling-150-meulou-terre', 'leveling-150-cantile-air',
+  'leveling-165-obsidiantre-feu', 'leveling-180-tengu-feu-eau', 'leveling-180-fuji-terre-air',
+  'leveling-199-danathor-eau', 'leveling-199-tank-panda-feca',
+]);
+export const META_STUFFS: MetaStuff[] = ALL_STUFFS.filter((s) => !UNVERIFIED_STUFF_IDS.has(s.id));
+
+/** Niveau réel nécessaire pour porter tout l'équipement. */
+export function requiredLevel(stuff: MetaStuff): number {
+  return Math.max(...stuff.items.map((i) => i.level));
 }
 
 export const CLASS_STUFF_PROFILES: Record<number, ClassStuffProfile> = {
@@ -1325,8 +1340,8 @@ export const CLASS_STUFF_PROFILES: Record<number, ClassStuffProfile> = {
 // Real Budget / Low-Cost Item & Trophy Replacements (verified DofusDB IDs & icons)
 const LOW_COST_ITEM_SWAPS: Record<number, Omit<StuffItem, 'slot'>> = {
   20362: { dofusdbId: 17583, name: 'Cape du Valet Veinard', level: 200, iconUrl: I(17363) }, // Noblesse de Jahash -> Valet Veinard
-  22191: { dofusdbId: 18715, name: 'Bouclier du Stalak', level: 197, iconUrl: I(82156) }, // Forteresse de Guerre -> Stalak
-  18700: { dofusdbId: 18689, name: 'Ftalmo', level: 140, iconUrl: I(82005) }, // Quatre-feuilles -> Ftalmo
+  22191: { dofusdbId: 18715, name: 'Bouclier du Stalak', level: 200, iconUrl: I(82156) }, // Forteresse de Guerre -> Stalak
+  18700: { dofusdbId: 18689, name: 'Ftalmo', level: 90, iconUrl: I(82005) }, // Quatre-feuilles -> Ftalmo
   13673: { dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) }, // Kokulte -> Kramkram
   21235: { dofusdbId: 11707, name: 'Coiffe de Tengu Givrefoux', level: 175, iconUrl: I(16284) }, // Corne de Torkélonia -> Tengu
   21230: { dofusdbId: 11708, name: 'Cape de Tengu Givrefoux', level: 177, iconUrl: I(17211) }, // Carapace de Torkélonia -> Tengu

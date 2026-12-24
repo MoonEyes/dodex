@@ -182,6 +182,11 @@ export function App() {
   );
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitTool, setSplitTool] = useState<SplitToolTab>('hunt');
+  // Petite fenêtre : en arrivant sur les guides ou les équipements, on rend la place au contenu.
+  // Le panneau se rouvre à la demande (Alt+S) et reste alors ouvert.
+  useEffect(() => {
+    if (window.innerWidth < 1400 && (activeTab === 'dofus' || activeTab === 'stuffs')) setSplitOpen(false);
+  }, [activeTab]);
   const { pendingCount: cartPendingCount } = useShoppingList(activeProfile.id);
   const [focusMode, setFocusMode] = useState(false);
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
@@ -1726,7 +1731,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.9.2'}
+              appVersion={window.krosmoAPI?.appVersion || '2.10.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}
