@@ -102,7 +102,7 @@ export async function askDofusAI(
         };
       }
       const model = settings.aiModel || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.aiApiKey.trim())}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const contents = [
         ...history.slice(-6).map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
@@ -112,7 +112,7 @@ export async function askDofusAI(
       ];
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.aiApiKey.trim() },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,

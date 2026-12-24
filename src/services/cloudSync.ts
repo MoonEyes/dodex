@@ -1,4 +1,5 @@
 import { AppSettings, CharacterProfile } from '../types/dofus';
+import { withoutApiKey } from './settingsBackup';
 
 export interface CloudConfig {
   supabaseUrl: string;
@@ -76,7 +77,7 @@ export async function pushCloudBackup(
       data: {
         version: 2,
         profiles,
-        settings,
+        settings: withoutApiKey(settings),
         extras: collectProfileExtraData(profiles),
       },
     };
@@ -148,7 +149,7 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
     }
 
     saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
-    return { ok: true, profiles, settings };
+    return { ok: true, profiles, settings: withoutApiKey(settings) };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
   }

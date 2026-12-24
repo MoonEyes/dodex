@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
+import { withoutApiKey } from '../services/settingsBackup';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 
 interface SettingsViewProps {
@@ -99,7 +100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const exportBackup = () => {
-    const blob = new Blob([JSON.stringify({ version: 1, profiles, settings }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ version: 1, profiles, settings: withoutApiKey(settings) }, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
@@ -119,7 +120,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         const parsed = JSON.parse(String(reader.result || '{}'));
         if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
           onImportProfiles(parsed.profiles);
-          if (parsed.settings) onUpdateSettings(parsed.settings);
+          if (parsed.settings) onUpdateSettings(withoutApiKey(parsed.settings));
           setImportStatus(`✅ ${parsed.profiles.length} profil(s) importé(s) avec succès !`);
         } else {
           setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
@@ -487,7 +488,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Synchronisation Cloud (Supabase)
             </div>
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-              Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>).
+              Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>). La clé API IA n&apos;est pas incluse.
             </div>
           </div>
           {cloudCfg.lastSyncedAt && (
@@ -558,7 +559,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import des Profils (JSON)</div>
           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            Exporte ou transfère toute l'avancée de tes personnages sur un autre PC.
+            Exporte ou transfère toute l'avancée de tes personnages sur un autre PC. La clé API IA n&apos;est pas incluse.
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>
