@@ -47,7 +47,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onRefreshWindows,
   onImportProfiles,
-  appVersion = '2.9.0',
+  appVersion = '2.9.1',
   updateInfo,
   updateProgress,
   checkingUpdate,

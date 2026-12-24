@@ -3,6 +3,7 @@ import { DofusUnityCanvas, getOfficialUnityColors } from './DofusUnityCanvas';
 import { getWearableUnitySkins } from './CosmeticShowroom';
 import { SectionNav } from './EclipseNav';
 import './HubView.css';
+import { EnergyField } from './LivingFx';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -151,6 +152,7 @@ export const HubView: React.FC<HubViewProps> = ({
         }}
       >
         <section className="ec-hero">
+          <EnergyField variant="hero"/>
           <div className="ec-orbit">
             <div className="ec-disc" aria-hidden="true"/>
             <DofusUnityCanvas classId={profile.classId} gender={profile.gender} faceIndex={look?.faceIndex ?? 0}

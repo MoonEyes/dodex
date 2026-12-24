@@ -61,6 +61,7 @@ import { DodexEggLogo } from './DodexEggLogo';
 import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
+import { EnergyField } from './LivingFx';
 import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
@@ -816,6 +817,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               <>
                 {/* UNIFIED HERO QUEST HEADER (Single Clean Block: Series Switcher + Active Quest + Progress Edge) */}
                 <div className="hud-quest-hero dd-series-head" style={{ padding: isMicro ? '6px 8px 7px' : '9px 10px 10px' }}>
+                  <EnergyField variant="header"/>
                   {isMicro && <NavRailCrest/>}
                   <div className="dd-quest-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
