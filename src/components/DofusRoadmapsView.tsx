@@ -451,7 +451,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
             {onFollowInHud && (
               <button
                 type="button"
-                className="dofus-btn dofus-btn-emerald"
+                className="dofus-btn dofus-btn-accent"
                 onClick={() =>
                   onFollowInHud({
                     kind: 'roadmap',
@@ -483,8 +483,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
           className="dodex-cinematic-banner"
           style={{
             padding: isHudMode ? 14 : '20px 22px',
-            borderColor: `${selectedRoadmap.bannerAccent}3c`,
-            background: `radial-gradient(ellipse 65% 115% at 88% 32%, ${selectedRoadmap.bannerAccent}24 0%, transparent 72%), linear-gradient(145deg, color-mix(in srgb, var(--kg-bg-elevated) 94%, ${selectedRoadmap.bannerAccent} 6%) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 72%)`,
+            borderColor: `color-mix(in srgb,var(--kg-accent) 24%,transparent)`,
+            background: `radial-gradient(ellipse 65% 115% at 88% 32%, color-mix(in srgb,var(--kg-accent) 14%,transparent) 0%, transparent 72%), linear-gradient(145deg, color-mix(in srgb, var(--kg-bg-elevated) 94%, var(--kg-accent) 6%) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 72%)`,
           }}
         >
           {/* Ambient watermark artwork */}
@@ -511,12 +511,12 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                 width: isHudMode ? 52 : 70,
                 height: isHudMode ? 52 : 70,
                 borderRadius: 16,
-                background: `radial-gradient(circle at 35% 30%, ${selectedRoadmap.bannerAccent}28, rgba(3,3,5,0.94))`,
-                border: `1.5px solid ${selectedRoadmap.bannerAccent}70`,
+                background: `radial-gradient(circle at 35% 30%, color-mix(in srgb,var(--kg-accent) 16%,transparent), rgba(3,3,5,0.94))`,
+                border: `1.5px solid color-mix(in srgb,var(--kg-accent) 44%,transparent)`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: `0 10px 28px ${selectedRoadmap.bannerAccent}26`,
+                boxShadow: `0 10px 28px color-mix(in srgb,var(--kg-accent) 15%,transparent)`,
                 flexShrink: 0,
               }}
             >
@@ -530,7 +530,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
 
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: selectedRoadmap.bannerAccent }}>
+                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--kg-bright)' }}>
                   {selectedRoadmap.category} · Niv. {selectedRoadmap.level}
                 </span>
                 <span className="dofus-badge" style={{ fontSize: 10 }}>
@@ -555,7 +555,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                     cy="32"
                     r="26"
                     fill="none"
-                    stroke={selectedRoadmap.bannerAccent}
+                    stroke={'var(--kg-bright)'}
                     strokeWidth="5"
                     strokeLinecap="round"
                     strokeDasharray={2 * Math.PI * 26}
@@ -603,7 +603,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
           {!isHudMode && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10, marginTop: 15, position: 'relative', zIndex: 2 }}>
               <div className="dodex-surface-quiet" style={{ padding: 11 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: selectedRoadmap.bannerAccent, display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--kg-bright)', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
                   <Shield size={13} /> Prérequis & Préparation
                 </div>
                 <ul style={{ paddingLeft: 16, fontSize: 11.5, color: 'var(--kg-text-muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1213,9 +1213,9 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                   overflow: 'hidden',
                   borderColor: isComplete
                     ? 'color-mix(in srgb, var(--kg-secondary) 48%, transparent)'
-                    : `${roadmap.bannerAccent}2c`,
-                  background: `radial-gradient(ellipse 75% 88% at 96% 16%, ${roadmap.bannerAccent}1c 0%, transparent 66%), linear-gradient(160deg, color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 100%)`,
-                  '--dofus-glow': `${roadmap.bannerAccent}45`,
+                    : `color-mix(in srgb,var(--kg-accent) 17%,transparent)`,
+                  background: `radial-gradient(ellipse 75% 88% at 96% 16%, color-mix(in srgb,var(--kg-accent) 11%,transparent) 0%, transparent 66%), linear-gradient(160deg, color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 100%)`,
+                  '--dofus-glow': `color-mix(in srgb,var(--kg-accent) 27%,transparent)`,
                 } as React.CSSProperties
               }
             >
@@ -1244,9 +1244,9 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                     width: 48,
                     height: 48,
                     borderRadius: 12,
-                    background: `radial-gradient(circle at 35% 30%, ${roadmap.bannerAccent}2a, rgba(3,3,5,0.94))`,
-                    border: `1px solid ${roadmap.bannerAccent}58`,
-                    boxShadow: `0 6px 18px ${roadmap.bannerAccent}20`,
+                    background: `radial-gradient(circle at 35% 30%, color-mix(in srgb,var(--kg-accent) 16%,transparent), rgba(3,3,5,0.94))`,
+                    border: `1px solid color-mix(in srgb,var(--kg-accent) 35%,transparent)`,
+                    boxShadow: `0 6px 18px color-mix(in srgb,var(--kg-accent) 13%,transparent)`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1265,7 +1265,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                     <h3 className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#faf9fd', lineHeight: 1.24, overflowWrap: 'anywhere' }}>
                       <button type="button" className="route-name">{roadmap.name}</button>
                     </h3>
-                    <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: isComplete ? '#4ade80' : roadmap.bannerAccent, flexShrink: 0 }}>
+                    <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: isComplete ? '#4ade80' : 'var(--kg-bright)', flexShrink: 0 }}>
                       {stats.pct}%
                     </span>
                   </div>
@@ -1274,7 +1274,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                   </p>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6, fontSize: 10, color: 'var(--kg-text-dim)' }}>
                     <div className="route-meta">
-                      <span style={{ color: roadmap.bannerAccent, fontWeight: 700 }}>{roadmap.category}</span>
+                      <span style={{ color: 'var(--kg-bright)', fontWeight: 700 }}>{roadmap.category}</span>
                       <span>Niv. {roadmap.level}</span>
                       <span>{stats.done}/{stats.total} quêtes</span>
                     </div>
@@ -1302,8 +1302,8 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                   style={{
                     height: '100%',
                     width: `${Math.max(stats.pct, stats.done > 0 ? 4 : 0)}%`,
-                    background: `linear-gradient(90deg, ${roadmap.bannerAccent}, var(--kg-accent))`,
-                    boxShadow: `0 0 10px ${roadmap.bannerAccent}88`,
+                    background: `linear-gradient(90deg, var(--kg-secondary),var(--kg-accent))`,
+                    boxShadow: `0 0 10px color-mix(in srgb,var(--kg-accent) 53%,transparent)`,
                     transition: 'width 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />

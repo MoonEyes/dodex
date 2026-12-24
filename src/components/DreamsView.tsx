@@ -296,7 +296,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
               <Shield size={15} style={{ color: 'var(--kg-accent)' }} />
               Priorités d'achat des Bonus
             </span>
-            <div className="studio-seg-track" style={{ padding: 2 }}>
+            <SectionNav variant="studio-seg-track" label="Archétype">
               {(
                 [
                   { id: 'distance', label: 'Distance' },
@@ -314,7 +314,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
                   {a.label}
                 </button>
               ))}
-            </div>
+            </SectionNav>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

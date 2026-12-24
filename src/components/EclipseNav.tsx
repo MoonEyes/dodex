@@ -1,3 +1,4 @@
+import { NavRailCrest } from './NavRailCrest';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react';
@@ -9,12 +10,12 @@ export type Choice<T extends string | number> = {
 
 type MenuProps<T extends string | number> = {
   label: string; value?: T; options: readonly Choice<T>[]; onSelect: (id: T) => void;
-  mode?: 'filter' | 'tools' | 'rail'; columns?: number; compact?: boolean;
+  mode?: 'filter' | 'tools' | 'rail'; columns?: number; compact?: boolean; triggerIcon?: React.ReactNode;
 };
 
 // Render outside the scrolling surfaces and animated content containers.
 export function ChoicePanel<T extends string | number>({
-  label, value, options, onSelect, mode = 'filter', columns = 2, compact,
+  label, value, options, onSelect, mode = 'filter', columns = 2, compact, triggerIcon,
 }: MenuProps<T>) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -102,11 +103,11 @@ export function ChoicePanel<T extends string | number>({
   }, [open, side]);
 
   return <>
-    <button ref={trigger} type="button" className={'ec-trigger ec-' + mode + (selected && mode === 'tools' ? ' active' : '')}
+    <button title={triggerIcon ? label : undefined} ref={trigger} type="button" className={'ec-trigger ec-' + mode + (selected && mode === 'tools' ? ' active' : '')}
       aria-label={side ? label : label + (selected ? ' · ' + selected.label : '')}
       aria-haspopup="dialog" aria-controls={open ? id : undefined} aria-expanded={open}
       onClick={() => setOpen(v => !v)}>
-      {side ? <ChevronRight size={14}/> : <>
+      {side ? <ChevronRight size={14}/> : triggerIcon ?? <>
         {selected?.icon ?? (mode === 'tools' && <LayoutGrid size={15}/>)}
         <span>{mode === 'filter' && <small>{label}</small>}{selected?.label ?? label}</span>
         <ChevronDown size={13}/>
@@ -118,46 +119,66 @@ export function ChoicePanel<T extends string | number>({
       }}
       className={'ec-popup ec-popup-' + mode} style={{width: columns >= 4 ? 580 : columns === 3 ? 425 : 365}}>
       <div className="ec-head">{label}<button type="button" aria-label="Fermer" onClick={restore}><X size={14}/></button></div>
-      <div className="ec-grid" style={{gridTemplateColumns:'repeat(' + columns + ',minmax(0,1fr))'}}>
+      <div className="ec-grid crest-nav filter-rail filter-mini" style={{gridTemplateColumns:'repeat(' + columns + ',minmax(0,1fr))'}}>
         {options.map((o,i) => <button key={o.id} type="button" className="ec-option" aria-pressed={o.id === value}
           style={{animationDelay:Math.min(i,8)*14+'ms'}} onClick={() => {restore(); onSelect(o.id);}}>
           {o.icon}<span>{o.label}{o.detail && <small>{o.detail}</small>}</span>
           {o.badge !== undefined && <b>{o.badge}</b>}{o.id === value && <Check size={12}/>}
         </button>)}
+        {value !== undefined && <SlidingCrest pressed/>}
       </div>
     </div>,document.body)}
   </>;
 }
 
-export function SectionNav({label,children}:{label:string;children:React.ReactNode}) {
+function SlidingCrest({pressed}:{pressed:boolean}) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const nav = ref.current!;
+    const nav = ref.current!.parentElement!;
     const move = () => {
-      const current = nav.querySelector<HTMLElement>(':scope > .active');
-      nav.querySelectorAll(':scope > button:not([aria-haspopup])').forEach(button => {
+      const current = nav.querySelector<HTMLElement>(pressed
+        ? ':scope > button[aria-pressed=true]' : ':scope > button.active');
+      if(!pressed) nav.querySelectorAll(':scope > button:not([aria-haspopup])').forEach(button => {
         button.setAttribute('aria-pressed', String(button === current));
       });
+      ref.current!.hidden = !current;
       if (!current) return;
       nav.style.setProperty('--nx', current.offsetLeft + 'px');
-      nav.style.setProperty('--ny', current.offsetTop + current.offsetHeight - 2 + 'px');
+      nav.style.setProperty('--ny', current.offsetTop + current.offsetHeight - 1 + 'px');
       nav.style.setProperty('--nw', current.offsetWidth + 'px');
     };
     move();
     const observer = new ResizeObserver(move);
-    Array.from(nav.children).forEach(el => observer.observe(el));
+    nav.querySelectorAll(':scope > button').forEach(el => observer.observe(el));
     observer.observe(nav);
     return () => observer.disconnect();
   });
-  return <nav className="ec-nav" aria-label={label} ref={ref} onKeyDown={e => {
+  return <i ref={ref} className="crest-beam" aria-hidden="true"><NavRailCrest/></i>;
+}
+
+function focusSibling(e:React.KeyboardEvent<HTMLElement>) {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
     if (!e.currentTarget.contains(e.target as Node)) return;
-    const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button'));
+    const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled)'));
     const index = tabs.indexOf(e.target as HTMLButtonElement);
     if (index < 0) return;
     e.preventDefault();
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 :
       (index + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
     tabs[next].focus();
-  }}>{children}<i aria-hidden="true"/></nav>;
+}
+
+export function FilterGroup({label,children,mini=false,className='',...props}:
+  React.HTMLAttributes<HTMLDivElement> & {label:string;mini?:boolean}) {
+  return <div {...props} role="group" aria-label={label} onKeyDown={focusSibling}
+    className={`crest-nav filter-rail ${mini?'filter-mini':''} ${className}`}>
+    {children}<SlidingCrest pressed/>
+  </div>;
+}
+
+export function SectionNav({label,children,variant="ec-nav"}:{label:string;children:React.ReactNode;variant?:"ec-nav"|"studio-seg-track"|"plain"}) {
+  return <nav className={`crest-nav ${variant}`} aria-label={label} onKeyDown={focusSibling}>
+    {children}<SlidingCrest pressed={variant==='plain'}/>
+  </nav>;
+
 }

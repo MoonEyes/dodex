@@ -71,6 +71,9 @@ export interface DofusRoadmap {
 }
 
 export interface CharacterProfile {
+  ownedEggs?: string[];
+  displayBadge?: string;
+  goalBadge?: string;
   id: string;
   name: string;
   classId: number;

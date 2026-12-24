@@ -1,5 +1,5 @@
 import { Inspection } from './Inspection';
-import { ChoicePanel, SectionNav } from './EclipseNav';
+import { FilterGroup, ChoicePanel, SectionNav } from './EclipseNav';
 import { workshop } from './NavigationItems';
 import './Equipment.css';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -1266,7 +1266,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                 </button>
                 <button
                   type="button"
-                  className={`dofus-btn ${lowCostMode ? 'dofus-btn-emerald' : ''}`}
+                  className={`dofus-btn ${lowCostMode ? 'dofus-btn-accent' : ''}`}
                   style={{ border: 'none', padding: '4px 8px', fontSize: 10.5, whiteSpace: 'nowrap' }}
                   title="Remplace en direct les items & Dofus chers par leurs équivalents Low-Cost sur le personnage et dans les stats"
                   onClick={() => {
@@ -1391,7 +1391,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="dofus-btn dofus-btn-emerald"
+                  className="dofus-btn dofus-btn-accent"
                   style={{ padding: '3px 8px', fontSize: 10.5 }}
                   disabled={importingBuild}
                   onClick={handlePasteFromClipboardAndImport}
@@ -1470,10 +1470,10 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
               <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fff' }}>
                 Enregistrer / Publier dans le Catalogue DODEX
               </span>
-              <div style={{ display: 'flex', gap: 5 }}>
+              <FilterGroup label="Visibilité du build" style={{ display: 'flex', gap: 5 }}>
                 <button
                   type="button"
-                  className={`dofus-btn ${creatorVisibility === 'public' ? 'dofus-btn-emerald' : ''}`}
+                  aria-pressed={creatorVisibility === 'public'} className={`dofus-btn ${creatorVisibility === 'public' ? 'dofus-btn-emerald' : ''}`}
                   style={{ padding: '4px 9px', fontSize: 10.5 }}
                   onClick={() => setCreatorVisibility('public')}
                 >
@@ -1481,13 +1481,13 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                 </button>
                 <button
                   type="button"
-                  className={`dofus-btn ${creatorVisibility === 'private' ? 'dofus-btn-primary' : ''}`}
+                  aria-pressed={creatorVisibility === 'private'} className={`dofus-btn ${creatorVisibility === 'private' ? 'dofus-btn-primary' : ''}`}
                   style={{ padding: '4px 9px', fontSize: 10.5 }}
                   onClick={() => setCreatorVisibility('private')}
                 >
                   <Lock size={11} /> Privé (Moi seul)
                 </button>
-              </div>
+              </FilterGroup>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
               <input
@@ -1622,10 +1622,10 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
             <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12, minWidth: 0 }}>
               {/* Smoked-Glass Pedestal Toolbar */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                <div className="titlebar-pill" style={{ padding: 2.5, gap: 3 }}>
+                <FilterGroup label="Genre du modèle" mini className="titlebar-pill" style={{ padding: 2.5, gap: 3 }}>
                   <button
                     type="button"
-                    className={`studio-seg-tab ${gender === 'male' ? 'active' : ''}`}
+                    aria-pressed={gender === 'male'} className={`studio-seg-tab ${gender === 'male' ? 'active' : ''}`}
                     style={{ padding: '3px 8px', fontSize: 10.5 }}
                     onClick={() => {
                       setGender('male');
@@ -1636,7 +1636,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   </button>
                   <button
                     type="button"
-                    className={`studio-seg-tab ${gender === 'female' ? 'active' : ''}`}
+                    aria-pressed={gender === 'female'} className={`studio-seg-tab ${gender === 'female' ? 'active' : ''}`}
                     style={{ padding: '3px 8px', fontSize: 10.5 }}
                     onClick={() => {
                       setGender('female');
@@ -1653,7 +1653,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   >
                     Visage {faceIndex + 1}/8
                   </button>
-                </div>
+                </FilterGroup>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <button type="button" className="dofus-btn" style={{padding:'5px 9px',fontSize:11}} onClick={()=>setInspect(true)}>Inspection</button>
@@ -1672,7 +1672,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     turn={setDirection} paused={animPaused} pause={setAnimPaused}
                   />}
                   {/* 3-Mode Unity Paperdoll Switcher: Stuff équipé / Apparat Showroom / Modèle Nu */}
-                  <div
+                  <FilterGroup label="Apparence du personnage" mini
                     className="titlebar-pill"
                     style={{ padding: 2, gap: 2 }}
                     title="Basculer l'apparence Unity WebGL : Stuff du build actif, Apparat Showroom ou Modèle nu"
@@ -1687,14 +1687,14 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                       <button
                         key={m.id}
                         type="button"
-                        className={`studio-seg-tab ${paperdollLookMode === m.id ? 'active' : ''}`}
+                        aria-pressed={paperdollLookMode === m.id} className={`studio-seg-tab ${paperdollLookMode === m.id ? 'active' : ''}`}
                         style={{ padding: '2.5px 7px', fontSize: 10 }}
                         onClick={() => setPaperdollLookMode(m.id)}
                       >
                         {m.label}
                       </button>
                     ))}
-                  </div>
+                  </FilterGroup>
                   <button
                     type="button"
                     className="dofus-btn"
@@ -2417,7 +2417,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     </span>
                     <button
                       type="button"
-                      className={`dofus-btn ${lowCostMode ? 'dofus-btn-primary' : 'dofus-btn-emerald'}`}
+                      className={`dofus-btn ${lowCostMode ? 'dofus-btn-primary' : 'dofus-btn-accent'}`}
                       style={{ padding: '3.5px 9px', fontSize: 10, flexShrink: 0 }}
                       onClick={() => {
                         setLowCostMode((v) => !v);

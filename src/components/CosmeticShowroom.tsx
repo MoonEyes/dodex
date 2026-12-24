@@ -1,4 +1,4 @@
-import { SectionNav, ChoicePanel } from './EclipseNav';
+import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
 import {
   Award,
@@ -416,11 +416,11 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
             />
           </div>
           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-            <button
+            <FilterGroup mini label="Genre du modèle"><button
               type="button"
               className={`dofus-btn ${gender === 'male' ? 'dofus-btn-primary' : ''}`}
               style={{ padding: '4px 7px', fontSize: 10.5 }}
-              onClick={() => onChangeGender('male')}
+              aria-pressed={gender === 'male'} onClick={() => onChangeGender('male')}
             >
               H
             </button>
@@ -428,10 +428,10 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
               type="button"
               className={`dofus-btn ${gender === 'female' ? 'dofus-btn-primary' : ''}`}
               style={{ padding: '4px 7px', fontSize: 10.5 }}
-              onClick={() => onChangeGender('female')}
+              aria-pressed={gender === 'female'} onClick={() => onChangeGender('female')}
             >
               F
-            </button>
+            </button></FilterGroup>
             <button
               type="button"
               className="dofus-btn"

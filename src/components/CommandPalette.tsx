@@ -1,3 +1,4 @@
+import { SectionNav } from './EclipseNav';
 import {Desk,Entry,Details,pages,Mode} from './Desk';
 import {Star,PanelsTopLeft,ArrowRight} from 'lucide-react';
 import {searchEquipmentItems,LiveItemDetail} from '../services/dofusdb';
@@ -5,10 +6,10 @@ const norm=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUpRight,
-  Compass,
+
+
   Loader2,
-  Navigation,
+
   Search,
   X,
 } from 'lucide-react';
@@ -107,7 +108,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     function revive(e:Entry):PaletteItem{
       const id=e.id.slice(e.id.indexOf('-')+1);
       return {...e,onSelect:()=>{
-        if(e.id.startsWith('page-'))onPage(id);
+        if(e.id.startsWith('atlas-')){const m=id.match(/^(-?\d+)-(-?\d+)$/);if(m)window.dispatchEvent(new CustomEvent('dodex-atlas',{detail:{x:+m[1],y:+m[2]}}))}
+        else if(e.id.startsWith('page-'))onPage(id);
         else if(e.id.startsWith('boss-'))onSelectBoss(id);
         else if(e.id.startsWith('stuff-'))onSelectStuff(id);
         else if(e.id.startsWith('guide-'))onSelectGuide(id);
@@ -127,13 +129,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const matches=(e:Entry)=>norm(e.title+' '+e.subtitle+' '+e.group).includes(q);
     if(mode!=='Recherche')return (mode==='Favoris'?desk.favorites:desk.history).filter(matches).map(revive);
     const nav=pages.filter(matches).map(revive);
-    if(!q)list.push(...desk.favorites.slice(0,4).map(revive),...desk.history.slice(0,4).map(revive));
+    if(!q){
+      const safe=(e:Entry)=>!/^(coord|wanted|zaap)-/.test(e.id);
+      list.push(...desk.favorites.filter(safe).slice(0,4).map(revive),...desk.history.filter(safe).slice(0,4).map(revive));
+    }
     if(q)list.push(...nav);
     // 1. Direct coordinate auto-travel detection!
     const coordMatch = query.trim().match(/^\[?\s*(-?\d+)\s*[,; ]\s*(-?\d+)\s*\]?$/);
     if (coordMatch) {
       const x = Number(coordMatch[1]);
       const y = Number(coordMatch[2]);
+      list.push(revive({id:'atlas-'+x+'-'+y,group:'Monde des Douze',title:'Voir sur la carte ['+x+', '+y+']',subtitle:'Centrer la carte sur ces coordonnées'}));
       list.push({
         id: `coord-${x}-${y}`,
         group: 'Auto-Travel Instantané',
@@ -425,6 +431,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const input=React.useRef<HTMLInputElement>(null);
   const rail=React.useRef<HTMLDivElement>(null);
   const [confirm,setConfirm]=useState(false);
+  useEffect(()=>{rail.current?.scrollTo(0,0)},[mode,query]);
   useEffect(()=>{setActiveIndex(0);setConfirm(false);if(open)input.current?.focus()},[mode,open,query]);
   const index=Math.min(activeIndex,Math.max(0,results.length-1));
   const selected=results[index];
@@ -432,7 +439,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   function launch(item:PaletteItem,float=false){
     const e=clean(item);
     desk.visit(e);
-    if(float&&!e.id.startsWith('page-')){desk.floating(e);onClose()}
+    if(float&&!/^(page|tool)-/.test(e.id)){desk.floating(e);onClose()}
     else item.onSelect();
   }
   useEffect(()=>{
@@ -459,10 +466,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {searchingLive&&<Loader2 style={{animation:'spin 1s linear infinite'}}/>}
         <button title="Fermer (Échap)" onClick={onClose}><X/></button>
       </header>
-      <nav>{(['Recherche','Favoris','Historique'] as Mode[]).map(m=>
+      <SectionNav variant="plain" label="Recherche et favoris">{(['Recherche','Favoris','Historique'] as Mode[]).map(m=>
         <button key={m} aria-pressed={mode===m} onClick={()=>{desk.show(m);setQuery('')}}>{m} {m==='Favoris'?desk.favorites.length:m==='Historique'?desk.history.length:''}</button>)}
         {mode==='Historique'&&desk.history.length>0&&<button style={{marginLeft:'auto'}} onClick={()=>{if(confirm)desk.clear();setConfirm(!confirm)}}>{confirm?'Confirmer la suppression':'Effacer'}</button>}
-      </nav>
+      </SectionNav>
       <div className="ds-grid">
         <div className="ds-rail" ref={rail}>
          {results.map((r,i)=><div className="ds-row" key={r.id} aria-current={index===i?'true':undefined}
@@ -481,7 +488,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <button onClick={()=>launch(selected)}>{/^(coord|wanted|zaap)-/.test(selected.id)?'Envoyer /travel':'Ouvrir'}<ArrowRight/></button>
         </aside>}
       </div>
-      <footer>{offline?'DofusDB partiellement indisponible · résultats locaux':results.length+' résultat(s)'}<span>↑ ↓ Parcourir　 Entrée Ouvrir　 Échap Fermer</span></footer>
+      <footer>{offline?'DofusDB partiellement indisponible · résultats locaux':results.length+' résultat'+(results.length>1?'s':'')}<span>↑ ↓ Parcourir　 Entrée Ouvrir　 Échap Fermer</span></footer>
     </section>
   </div>,document.body);
 };

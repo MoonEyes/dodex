@@ -171,7 +171,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
       pickerValue: `roadmap:${activeRoadmap.id}`,
       name: activeRoadmap.name,
       iconUrl: activeRoadmap.iconUrl,
-      accent: activeRoadmap.bannerAccent || 'var(--kg-accent)',
+      accent: 'var(--kg-accent)',
       quests: buildSeriesQuestsFromRoadmap(activeRoadmap),
     };
   }, [guideFocus, activeRoadmap, activeCustomGuide, categories, catSeriesQuests]);
@@ -477,7 +477,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  className="dofus-btn dofus-btn-emerald"
+                  className="dofus-btn dofus-btn-accent"
                   onClick={() => onFollowInHud(guideFocus)}
                 >
                   <PanelRight size={12} /> Lancer en HUD

@@ -875,10 +875,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           textAlign: 'left',
                           cursor: 'pointer',
                           border: selected
-                            ? `1.5px solid ${g.bannerAccent}`
+                            ? `1.5px solid var(--kg-accent)`
                             : '1px solid rgba(255,255,255,0.07)',
                           background: selected
-                            ? `linear-gradient(135deg, ${g.bannerAccent}22 0%, rgba(14,14,20,0.85) 100%)`
+                            ? `linear-gradient(135deg, color-mix(in srgb,var(--kg-accent) 13%,transparent) 0%, rgba(14,14,20,0.85) 100%)`
                             : 'rgba(255,255,255,0.025)',
                           transition: 'all 0.15s ease',
                         }}
@@ -905,7 +905,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                             Niv. {g.level} • {g.category}
                           </div>
                         </div>
-                        {selected && <Check size={14} style={{ color: g.bannerAccent, flexShrink: 0 }} />}
+                        {selected && <Check size={14} style={{ color: 'var(--kg-bright)', flexShrink: 0 }} />}
                       </button>
                     );
                   })}

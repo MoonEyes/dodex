@@ -1,3 +1,4 @@
+import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DofusUnityCanvas } from './DofusUnityCanvas';
@@ -43,7 +44,7 @@ export function Inspection({close,avatar,mode,change,getItem,models,actual,assig
   return createPortal(<dialog className="ec-inspect" ref={panel} onCancel={close} aria-label="Inspection du personnage">
     <header>
       <strong className="font-dofus">Inspection</strong>
-      {(['stuff','apparat','base'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>{previewSkin(0);change(m)}}>{['Stuff','Apparat','Nu'][i]}</button>)}
+      <FilterGroup mini label="Apparence">{(['stuff','apparat','base'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>{previewSkin(0);change(m)}}>{['Stuff','Apparat','Nu'][i]}</button>)}</FilterGroup>
       <button style={{marginLeft:'auto'}} aria-label="Fermer" onClick={close}><X size={17}/></button>
     </header>
     <div className="ec-stage" style={{'--stage':scene} as React.CSSProperties}
@@ -66,7 +67,7 @@ export function Inspection({close,avatar,mode,change,getItem,models,actual,assig
       <button aria-label="Réduire" onClick={()=>adjust(-10)}>−</button>
       <button title="Réinitialiser le zoom" onClick={()=>setZoom(100)}>{zoom} %</button>
       <button aria-label="Agrandir" onClick={()=>adjust(10)}>+</button>
-      {['#db9b46','#71c6cc','#ba8aee'].map((c,i)=><button key={c} aria-label={['Ambre','Glace','Améthyste'][i]} aria-pressed={scene===c} style={{color:c}} onClick={()=>setScene(c)}>●</button>)}
+      <FilterGroup mini label="Éclairage">{['#db9b46','#71c6cc','#ba8aee'].map((c,i)=><button key={c} aria-label={['Ambre','Glace','Améthyste'][i]} aria-pressed={scene===c} style={{color:c}} onClick={()=>setScene(c)}>●</button>)}</FilterGroup>
     </footer>
     <aside>
       {mode!=='stuff'? <p>{mode==='base'?'Personnage sans équipement ni apparat.':'Apparence du Showroom, sans les modèles du stuff.'}</p>:<>

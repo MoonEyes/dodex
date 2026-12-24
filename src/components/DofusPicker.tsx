@@ -134,11 +134,7 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
         style={{
           width: '100%',
           padding: compact ? '4px 8px' : '6px 10px',
-          borderColor: open
-            ? 'var(--kg-accent)'
-            : selected?.accentColor
-              ? `${selected.accentColor}66`
-              : undefined,
+          borderColor: open ? 'var(--kg-accent)' : 'var(--kg-border-accent)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>

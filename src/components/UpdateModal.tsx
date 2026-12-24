@@ -234,7 +234,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ) : isReady ? (
             <button
               type="button"
-              className="dofus-btn dofus-btn-emerald"
+              className="dofus-btn dofus-btn-accent"
               style={{ padding: '7px 14px', fontSize: 11.5, fontWeight: 700 }}
               onClick={onInstallNow}
             >

@@ -1,6 +1,8 @@
-import { useDesk, Strip, Frame, Details, pages } from './components/Desk';
+import { NavRailCrest } from './components/NavRailCrest';
+import {progress} from './components/progress';
+import { initialPage, useDesk, Strip, Frame, Details, pages } from './components/Desk';
 import './EclipsePolish.css';
-import { ChoicePanel } from './components/EclipseNav';
+import { FilterGroup, ChoicePanel } from './components/EclipseNav';
 import { guides, workshop } from './components/NavigationItems';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -55,7 +57,9 @@ import { DreamsView } from './components/DreamsView';
 import { THEME_PRESETS } from './data/themes';
 import { useShoppingList } from './services/shoppingList';
 
-type TabId = 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
+const WorldAtlas=React.lazy(()=>import('./components/WorldAtlas'));
+const ProgressView=React.lazy(()=>import('./components/ProgressView'));
+type TabId = 'progress' | 'atlas' | 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
 type AnyNavTarget = TabId | 'beginner' | 'quests';
 
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
@@ -66,36 +70,6 @@ interface ToastState {
   subtitle?: string;
   tone: 'success' | 'warn' | 'info';
 }
-
-// Sculpted Crystalline Diamond Spine Indicator for Active Sidebar Navigation
-const NavRailCrest: React.FC = () => (
-  <svg
-    className="nav-rail-crest"
-    viewBox="0 0 12 40"
-    fill="none"
-    aria-hidden="true"
-  >
-    <defs>
-      <linearGradient id="dodex-rail-blade-grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="var(--kg-accent)" stopOpacity="0" />
-        <stop offset="20%" stopColor="var(--kg-accent)" stopOpacity="0.9" />
-        <stop offset="50%" stopColor="var(--kg-highlight, #ffffff)" stopOpacity="1" />
-        <stop offset="80%" stopColor="var(--kg-secondary)" stopOpacity="0.9" />
-        <stop offset="100%" stopColor="var(--kg-secondary)" stopOpacity="0" />
-      </linearGradient>
-    </defs>
-    <path d="M6 0 7.4 10 6 15 4.6 10Z M6 40 7.4 30 6 25 4.6 30Z"
-      fill="url(#dodex-rail-blade-grad)" />
-    <path d="M1 13 6 8 11 13 M1 27 6 32 11 27" stroke="var(--kg-accent)" opacity=".65" />
-    <g className="nav-rail-crest-core">
-      <path d="M6 11 11.5 20 6 29 .5 20Z" fill="#171315" stroke="var(--kg-accent)" />
-      <path d="M6 14 10 20 6 26 2 20Z" fill="var(--kg-accent)" />
-      <path d="M6 14 6 20 2 20Z" fill="white" />
-      <path d="M6 20 10 20 6 26Z" fill="var(--kg-secondary)" />
-      <path d="M6 18 8 20 6 22 4 20Z" fill="white" />
-    </g>
-  </svg>
-);
 
 export function App() {
   const {
@@ -134,7 +108,8 @@ export function App() {
     speedBps: 0,
   });
 
-  const [activeTab, setActiveTab] = useState<TabId>('hub');
+  const [mapTarget,setMapTarget]=useState<import('./components/atlasTerrain').Spot>();
+  const [activeTab, setActiveTab] = useState<TabId>(()=>initialPage(activeProfile.id));
   const [lite, setLite] = useState(() => localStorage.getItem('dodex-lite') === '1');
   useEffect(() => {
     document.documentElement.classList.toggle('ec-lite', lite);
@@ -257,21 +232,31 @@ export function App() {
   }, [adaptiveAmbiance]);
 
   const desk=useDesk(activeProfile.id,activeTab,setActiveTab,activeTab==='stuffs'?studioTab:activeTab==='dofus'?guidesSection:'');
-  const currentPage=activeTab;
+  const pageLink=(id:TabId)=>({
+    onClick:()=>setActiveTab(id),
+    onMouseDown:(e:React.MouseEvent)=>{if(e.button===1)e.preventDefault()},
+    onAuxClick:(e:React.MouseEvent)=>{
+      if(e.button===1){e.preventDefault();desk.openTab(id,true)}
+    }
+  });
+
   useEffect(()=>{
     function cycle(e:KeyboardEvent){
       if(!e.ctrlKey || e.key!=='Tab' || paletteOpen || document.querySelector('dialog[open]'))return;
       e.preventDefault();
-      const n=desk.tabs.length;
-      setActiveTab(desk.tabs[(desk.tabs.indexOf(activeTab)+(e.shiftKey?-1:1)+n)%n]);
+      const docked=desk.tabs.filter(t=>!desk.panes.some(w=>w.entry.id==='page-'+t));
+      const n=docked.length;
+      if(n)setActiveTab(docked[(docked.indexOf(activeTab)+(e.shiftKey?-1:1)+n)%n]);
     }
     window.addEventListener('keydown',cycle);
     return ()=>window.removeEventListener('keydown',cycle);
-  },[desk.tabs,activeTab,paletteOpen]);
+  },[desk.tabs,desk.panes,activeTab,paletteOpen]);
 
   // Global keyboard shortcuts: Ctrl+K Command Palette, Alt+1..8 Tabs, Alt+B Sidebar, Alt+S Split-View
   useEffect(() => {
     const tabByKey: Record<string, AnyNavTarget> = {
+      '0': 'progress',
+      '9': 'atlas',
       '1': 'hub',
       '2': 'dofus',
       '3': 'dungeons',
@@ -317,6 +302,19 @@ export function App() {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3000);
   }, []);
+
+  const previousProgress=useRef<{id:string;data:ReturnType<typeof progress>}>();
+  useEffect(()=>{
+    const before=previousProgress.current;
+    const data=progress(activeProfile);
+    previousProgress.current={id:activeProfile.id,data};
+    if(before?.id!==activeProfile.id)return;
+    const fresh=data.earned.filter(b=>!before.data.earned.some(x=>x.id===b.id));
+    const eggs=data.eggs.filter(r=>r.owned&&!before.data.eggs.find(x=>x.id===r.id)?.owned);
+    const rewards=[...eggs.map(e=>e.name),...fresh.map(b=>b.title)];
+    if(data.rank>before.data.rank)rewards.push('Rang '+data.rank);
+    if(rewards.length)showToast(eggs.length?'Collection enrichie':fresh.length?'Badge débloqué':'Nouveau rang',rewards.join(' · '),'success');
+  },[activeProfile,showToast]);
 
   const handleCheckUpdates = useCallback(
     async (silent = false) => {
@@ -452,6 +450,18 @@ export function App() {
     [activeProfile.id, updateProfile]
   );
 
+  useEffect(()=>{
+    const showMap=(event:Event)=>{
+      const {x,y,label}=(event as CustomEvent).detail;
+      setMapTarget({x,y,name:label || 'Destination',type:'Lieu'});
+      setLiveQuestModal(null);
+      setPaletteOpen(false);
+      if(overlayMode!=='expanded')void handleModeChange('expanded');
+      setActiveTab('atlas');
+    };
+    window.addEventListener('dodex-atlas',showMap);
+    return ()=>window.removeEventListener('dodex-atlas',showMap);
+  },[overlayMode]);
   const handleTravel = useCallback(
     async (x: number, y: number, label?: string) => {
       const cmd = `/travel ${x} ${y}`;
@@ -541,6 +551,8 @@ export function App() {
       custom: 'Mes Guides',
     };
     const map: Record<TabId, { group: string; label: string }> = {
+      progress: { group: 'Essentiel',label:'Progression' },
+      atlas: { group: 'Essentiel', label:'Monde des Douze' },
       hub: { group: 'Essentiel', label: 'Accueil' },
       dofus: { group: 'Essentiel', label: `Guides & Quêtes › ${guidesSubLabels[guidesSection]}` },
       dungeons: { group: 'Combat & PvM', label: 'Donjons & Boss' },
@@ -678,7 +690,15 @@ export function App() {
           onOpenInGuides={handleOpenInGuidesFromHud}
           onOpenExternal={handleOpenExternal}
           onAskAi={(prompt) => handleAskAi(prompt)}
-          onExpand={() => handleModeChange('expanded')}
+          onExpand={(tool,boss) => {
+            if(tool==='cart'){setSplitTool('cart');setSplitOpen(true)}
+            if(tool==='hunt')setActiveTab('hunt');
+            if(tool==='boss'){if(boss)setSelectedBossId(boss);setActiveTab('dungeons')}
+            if(tool==='stuff'){setStudioTab('meta');setActiveTab('stuffs')}
+            if(tool==='zaaps')setActiveTab('atlas');
+            if(tool==='search'){setGuidesSection('all-quests');setActiveTab('dofus')}
+            handleModeChange('expanded');
+          }}
           onToggleLock={() => window.krosmoAPI?.setClickThrough(!isLocked)}
           onClose={() => window.krosmoAPI?.close()}
         />
@@ -767,7 +787,7 @@ export function App() {
         <button
           type="button"
           className="no-drag"
-          onClick={() => setActiveTab('hub')}
+          {...pageLink('hub')}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1074,6 +1094,8 @@ export function App() {
             {[
               { id: 'hub' as TabId, label: 'Accueil', img: '', isEgg: true, kbd: 'Alt+1', fx: 'nav-fx-egg' },
               { id: 'dofus' as TabId, label: 'Guides & Quêtes', img: DOFUS_UI_ICONS.guidesDofus, kbd: 'Alt+2', fx: 'nav-fx-egg' },
+              { id: 'progress' as TabId, label: 'Progression', img: DOFUS_UI_ICONS.trophyGold, kbd: 'Alt+0', fx: 'nav-fx-egg' },
+              { id: 'atlas' as TabId, label: 'Carte du monde', img: DOFUS_UI_ICONS.treasureCompass, kbd: 'Alt+9', fx: 'nav-fx-egg' },
             ].map((item) => {
               const active = activeTab === item.id;
               return (
@@ -1084,7 +1106,7 @@ export function App() {
                   title={`${item.label} (${item.kbd})`}
                   aria-current={active ? 'page' : undefined}
                   className={`nav-item ${active ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  {...pageLink(item.id)}
                 >
                   {active && <NavRailCrest />}
                   <span className="nav-icon-wrap">
@@ -1131,7 +1153,7 @@ export function App() {
                   title={item.kbd ? `${item.label} (${item.kbd})` : item.label}
                   aria-current={active ? 'page' : undefined}
                   className={`nav-item ${active ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  {...pageLink(item.id)}
                 >
                   {active && <NavRailCrest />}
                   <span className="nav-icon-wrap">
@@ -1171,7 +1193,7 @@ export function App() {
                   title={item.kbd ? `${item.label} (${item.kbd})` : item.label}
                   aria-current={active ? 'page' : undefined}
                   className={`nav-item ${active ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  {...pageLink(item.id)}
                 >
                   {active && <NavRailCrest />}
                   <span className="nav-icon-wrap">
@@ -1194,7 +1216,7 @@ export function App() {
               title="Oracle IA (Alt+8)"
               aria-current={activeTab === 'ai' ? 'page' : undefined}
               className={`nav-item ${activeTab === 'ai' ? 'active' : ''}`}
-              onClick={() => setActiveTab('ai')}
+              {...pageLink('ai')}
             >
               {activeTab === 'ai' && <NavRailCrest />}
               <span className="nav-icon-wrap">
@@ -1209,7 +1231,7 @@ export function App() {
               title="Personnages"
               aria-current={activeTab === 'profiles' ? 'page' : undefined}
               className={`nav-item ${activeTab === 'profiles' ? 'active' : ''}`}
-              onClick={() => setActiveTab('profiles')}
+              {...pageLink('profiles')}
             >
               {activeTab === 'profiles' && <NavRailCrest />}
               <span className="nav-icon-wrap">
@@ -1222,7 +1244,7 @@ export function App() {
               title="Paramètres"
               aria-current={activeTab === 'settings' ? 'page' : undefined}
               className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-              onClick={() => setActiveTab('settings')}
+              {...pageLink('settings')}
             >
               {activeTab === 'settings' && <NavRailCrest />}
               <span className="nav-icon-wrap">
@@ -1241,7 +1263,7 @@ export function App() {
                   position: 'absolute',
                   bottom: 'calc(100% + 8px)',
                   left: 0,
-                  width: 196,
+                  width: '100%',
                   padding: '8px 9px',
                   zIndex: 55,
                   display: 'flex',
@@ -1273,15 +1295,15 @@ export function App() {
                 </div>
 
                 {/* Ultra-Clean 5x2 Cohesive Accent Dots */}
-                <div
+                <FilterGroup mini label="Thème rapide"
                   style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, justifyItems: 'center' }}
                   onMouseLeave={() => setHoveredThemeName(null)}
                 >
                   {THEME_PRESETS.map((th) => {
-                    const isCurrent = settings.themePreset === th.id;
+                    const isCurrent = settings.themePreset === th.id && settings.accentColor.toLowerCase() === th.accent.toLowerCase();
                     return (
                       <button
-                        key={th.id}
+                        key={th.id} aria-pressed={isCurrent}
                         type="button"
                         title={`${th.name} — ${th.subtitle}`}
                         onMouseEnter={() => setHoveredThemeName(th.name)}
@@ -1310,13 +1332,13 @@ export function App() {
                       />
                     );
                   })}
-                </div>
+                </FilterGroup>
 
                 <div style={{ height: 1, background: 'rgba(255,255,255,0.06)' }} />
 
                 {/* Compact 1-Row Controls: Density + Ambiance */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                  <div style={{ display: 'inline-flex', gap: 2, background: 'rgba(0,0,0,0.4)', padding: 2, borderRadius: 6 }}>
+                  <FilterGroup label="Densité de l’interface" mini style={{ display: 'inline-flex', gap: 2, background: 'rgba(0,0,0,0.4)', padding: 2, borderRadius: 6 }}>
                     {(
                       [
                         { id: 'comfort' as const, label: 'Confort' },
@@ -1326,7 +1348,7 @@ export function App() {
                       <button
                         key={d.id}
                         type="button"
-                        onClick={() => setUiDensity(d.id)}
+                        aria-pressed={uiDensity === d.id} onClick={() => setUiDensity(d.id)}
                         style={{
                           fontSize: 9.5,
                           fontWeight: 700,
@@ -1341,7 +1363,7 @@ export function App() {
                         {d.label}
                       </button>
                     ))}
-                  </div>
+                  </FilterGroup>
 
                   <button
                     type="button"
@@ -1499,8 +1521,8 @@ export function App() {
           </div>
 
         <Strip d={desk} open={m=>{desk.show(m);setPaletteOpen(true)}}/>
-        {desk.tabs.map(tabId=>{const activeTab=tabId;return (<Frame key={desk.key+tabId} d={desk}
-          entry={pages.find(p=>p.id==='page-'+tabId)!} attach={()=>setActiveTab(tabId)}>
+        {desk.tabs.filter(id=>id===activeTab||desk.panes.some(w=>w.entry.id==='page-'+id)).map(pageId=>
+        <Frame key={desk.key+pageId} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
         <main onPointerMove={e => {
           if (lite || e.pointerType === 'touch') return;
           const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
@@ -1508,8 +1530,8 @@ export function App() {
           const r = el.getBoundingClientRect();
           el.style.setProperty('--beam-x', (e.clientX-r.left)+'px');
           el.style.setProperty('--beam-y', (e.clientY-r.top)+'px');
-        }} ref={currentPage===activeTab?mainScrollRef:undefined} className="dodex-main-content">
-          {activeTab === 'hub' && currentPage==='hub' && (
+        }} ref={pageId===activeTab?mainScrollRef:undefined} className="dodex-main-content">
+          {pageId === 'hub' && (
             <HubView key={activeProfile.id} lite={lite}
               onStudio={() => {setStudioTab('meta'); navigateTo('stuffs');}}
               profile={activeProfile}
@@ -1539,7 +1561,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'dofus' && (
+          {pageId === 'dofus' && (
             <GuidesHubView
               profile={activeProfile}
               customGuides={customGuides}
@@ -1590,7 +1612,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'dungeons' && (
+          {pageId === 'dungeons' && (
             <DungeonsView
               profile={activeProfile}
               initialBossId={selectedBossId}
@@ -1602,7 +1624,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'stuffs' && (
+          {pageId === 'stuffs' && (
             <StuffsView
               studioTab={studioTab} setStudioTab={setStudioTab}
               profile={activeProfile}
@@ -1612,35 +1634,48 @@ export function App() {
             />
           )}
 
-          {activeTab === 'hunt' && (
+          {pageId==='progress'&&<React.Suspense fallback={<p>Ouverture de la collection…</p>}>
+            <ProgressView key={activeProfile.id} profile={activeProfile} update={patch=>updateProfile(activeProfile.id,patch)}
+             boss={id=>{setSelectedBossId(id);setActiveTab('dungeons')}} toggle={toggleAchievement}
+             guide={id=>{
+               setSelectedRoadmapId(id);setActiveCategorySeries(null);setGuideFocus({kind:'roadmap',roadmapId:id});
+               updateProfile(activeProfile.id,{activeRoadmapId:id});setGuidesSection('active');setActiveTab('dofus');
+             }}/>
+          </React.Suspense>}
+          {pageId==='atlas'&&<React.Suspense fallback={<p>Ouverture de la carte…</p>}>
+            <WorldAtlas character={activeProfile} guide={activeRoadmap} consume={()=>setMapTarget(undefined)} key={activeProfile.id} profile={activeProfile.id} target={mapTarget} onTravel={handleTravel}
+              onBoss={id=>{setSelectedBossId(id);setActiveTab('dungeons')}}
+              onQuest={id=>setLiveQuestModal({id})}/>
+          </React.Suspense>}
+          {pageId === 'hunt' && (
             <TreasureHuntView
               onTravel={handleTravel}
               onEnterHud={() => handleModeChange('hud')}
             />
           )}
 
-          {activeTab === 'ocre' && (
+          {pageId === 'ocre' && (
             <OcreTrackerView
               profile={activeProfile}
               onTravel={handleTravel}
             />
           )}
 
-          {activeTab === 'wanted' && (
+          {pageId === 'wanted' && (
             <WantedJobsView
               profile={activeProfile}
               onTravel={handleTravel}
             />
           )}
 
-          {activeTab === 'dreams' && (
+          {pageId === 'dreams' && (
             <DreamsView
               profile={activeProfile}
               onTravel={handleTravel}
             />
           )}
 
-          {activeTab === 'ai' && (
+          {pageId === 'ai' && (
             <AiAssistantView
               profile={activeProfile}
               settings={settings}
@@ -1652,7 +1687,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'profiles' && (
+          {pageId === 'profiles' && (
             <ProfilesView
               profiles={profiles}
               activeProfile={activeProfile}
@@ -1666,7 +1701,7 @@ export function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
+          {pageId === 'settings' && (
             <SettingsView
               settings={settings}
               profiles={profiles}
@@ -1678,12 +1713,11 @@ export function App() {
                 }
               }}
               onRefreshWindows={refreshDofusWindows}
-              onTravel={handleTravel}
               onImportProfiles={(imported) => {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.7.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.8.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}
@@ -1694,8 +1728,9 @@ export function App() {
             />
           )}
         </main>
-        </Frame>)} )}
-        {desk.panes.map(({entry})=>
+        </Frame>)}
+        {/* Fenêtres flottantes détachées uniquement (détail de quête, boss, stuff, etc.) */}
+        {desk.panes.filter(w=>w.detached&&!w.entry.id.startsWith('page-')).map(({entry})=>
           <Frame d={desk} key={entry.id} entry={entry}><Details e={entry}/></Frame>)}
         </div>
 

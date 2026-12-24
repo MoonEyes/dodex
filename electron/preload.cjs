@@ -10,9 +10,9 @@ const unityAssetsBaseUrl = (() => {
 
 const appVersion = (() => {
   try {
-    return ipcRenderer.sendSync('app:get-version') || '2.7.0';
+    return ipcRenderer.sendSync('app:get-version') || '2.8.0';
   } catch {
-    return '2.7.0';
+    return '2.8.0';
   }
 })();
 

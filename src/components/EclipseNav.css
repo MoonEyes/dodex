@@ -63,13 +63,37 @@
   color:var(--kg-accent);background:linear-gradient(to top,var(--ec-wash),transparent);
   border-color:transparent;box-shadow:none;
 }
-.ec-nav > i {
-  position:absolute;top:0;left:0;pointer-events:none;height:2px;width:var(--nw);
-  transform:translate(var(--nx),var(--ny));transition:transform .34s var(--ec-ease),width .34s var(--ec-ease);
-  background:linear-gradient(90deg,transparent,var(--kg-accent) 30%,#fff5dc,var(--kg-accent) 70%,transparent);
-  filter:drop-shadow(0 0 4px var(--kg-accent));
+
+.crest-nav {position:relative}
+.crest-nav>.crest-beam {
+  top:0;width:var(--nw,0px);
+  transform:translate(var(--nx,0px),var(--ny,0px));
 }
-.ec-nav > i::after {content:"";position:absolute;left:50%;top:-1px;width:4px;height:4px;transform:rotate(45deg);background:#fff5da;}
+.crest-beam {
+  position:absolute;left:0;pointer-events:none;height:2px;z-index:3;
+  background:linear-gradient(90deg,transparent 2%,var(--kg-accent) 32%,var(--kg-highlight),var(--kg-secondary) 68%,transparent 98%);
+  filter:drop-shadow(0 0 4px var(--kg-border-accent));
+}
+.crest-beam>.nav-rail-crest {
+  left:50%;top:50%;width:12px;height:40px;
+  transform:translate(-50%,-50%) rotate(-90deg);
+  animation:crestBreath 3.2s ease-in-out infinite;
+}
+.crest-nav>button:hover:enabled,.ds-tabs>div:hover {
+  background-image:radial-gradient(ellipse at 50% 110%,color-mix(in srgb,var(--kg-accent) 21%,transparent),transparent 82%);
+  color:var(--kg-highlight);box-shadow:inset 0 -1px var(--kg-border-accent)
+}
+.crest-nav:has(>button:hover)>.crest-beam,.ds-tabs:has(>div:hover)>.crest-beam {
+  filter:drop-shadow(0 0 5px var(--kg-accent))
+}
+@media(prefers-reduced-motion:no-preference) {
+  .crest-beam {transition:transform .34s cubic-bezier(.2,.8,.2,1),width .34s cubic-bezier(.2,.8,.2,1),filter .2s}
+  .ds-tabs>div>button:first-child svg {transition:scale .2s,filter .2s}
+  .ds-tabs>div:hover>button:first-child svg {scale:1.12}
+}
+@media(prefers-reduced-motion:reduce) {
+  .crest-beam>.nav-rail-crest,.crest-beam .nav-rail-crest-core {animation:none!important}
+}
 .ec-nav b,.ec-option b {font-size:10px;font-weight:700;border-radius:5px;padding:2px 5px;background:#ffffff10;}
 .ec-nav img,.ec-option img,.ec-filter img {width:18px;height:18px;object-fit:contain;flex-shrink:0;}
 .ec-filterbar {
@@ -146,3 +170,28 @@ body .dofus-picker-option:is(:hover,.selected) {background:var(--ec-wash);color:
 body .dofus-picker-option img {transition:transform .23s var(--ec-ease);}
 @media(prefers-reduced-motion:no-preference){body .dofus-picker-option:hover img {transform:scale(1.11);}}
 @media(prefers-reduced-motion:reduce){body .dofus-picker-menu {animation:none;}}
+
+/* Les filtres secondaires ont un trait plus fin que les onglets de page. */
+.filter-rail:not(.ec-grid) {display:inline-flex;align-items:center;gap:6px;max-width:100%;isolation:isolate}
+.filter-rail>.crest-beam {
+  height:2px;
+  background:linear-gradient(90deg,transparent 4%,var(--kg-accent) 32%,var(--kg-highlight),var(--kg-secondary) 68%,transparent 96%);
+}
+.filter-rail>.crest-beam>.nav-rail-crest {width:10px;height:34px}
+.filter-rail.filter-mini>.crest-beam>.nav-rail-crest {width:8px;height:24px}
+.filter-rail>button[aria-pressed]:enabled:hover {
+  box-shadow:inset 0 -2px 9px var(--ec-wash),0 0 10px var(--ec-wash);
+  border-color:var(--ec-line);
+}
+.filter-rail>button:focus-visible {outline:1px solid var(--kg-bright);outline-offset:1px}
+@media (prefers-reduced-motion:no-preference) {
+ .filter-rail>button[aria-pressed] {transition:background-color .2s,border-color .2s,box-shadow .2s,filter .18s,scale .15s}
+ .filter-rail>button[aria-pressed]:enabled:hover {filter:brightness(1.13)}
+ .filter-rail>button[aria-pressed]:enabled:active {scale:.97}
+}
+
+.filter-rail.filter-mini>.crest-beam {height:1px}
+.filter-rail>.crest-beam[hidden] {display:none}
+.filter-rail>.crest-beam>.nav-rail-crest {animation:none;filter:drop-shadow(0 0 2px var(--kg-border-accent))}
+.filter-rail:has(>button:hover)>.crest-beam {filter:drop-shadow(0 0 3px var(--kg-accent))}
+.filter-rail.ec-grid {align-items:stretch}

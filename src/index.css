@@ -18,14 +18,18 @@
   --kg-secondary: #3ce3e8;
   --kg-highlight: #c7d2fe;
   --kg-on-accent: #ffffff;
-  --kg-ambient-1: #5b6cff;
-  --kg-ambient-2: #3ce3e8;
+  --kg-ambient-1: var(--kg-accent);
+  --kg-ambient-2: var(--kg-secondary);
   --kg-bg-base: #000000;
   --kg-bg-panel: #06070b;
   --kg-bg-elevated: #0d0f18;
   --kg-surface-alpha: 1;
   --kg-border: rgba(255, 255, 255, 0.068);
-  --kg-border-accent: rgba(91, 108, 255, 0.36);
+  --kg-border-accent: color-mix(in srgb,var(--kg-accent) 36%,transparent);
+  --kg-bright: color-mix(in srgb,var(--kg-accent) 65%,var(--kg-highlight));
+  --kg-tint: color-mix(in srgb,var(--kg-accent) 8%,var(--kg-bg-elevated));
+  --kg-raised: linear-gradient(120deg,var(--kg-tint),var(--kg-bg-panel) 80%);
+  --kg-fill: linear-gradient(115deg,var(--kg-accent),color-mix(in srgb,var(--kg-secondary) 42%,var(--kg-accent)));
   --kg-text: #f8f9fd;
   --kg-text-muted: #a6aac0;
   --kg-text-dim: #73778f;
@@ -414,11 +418,7 @@ body,
 /* Flagship Vivid Jewel CTA Button — Bulletproof Specificity so Hover NEVER Turns Black! */
 .dofus-btn.dofus-btn-primary,
 .dofus-btn-primary {
-  background: linear-gradient(
-    135deg,
-    var(--kg-accent) 0%,
-    color-mix(in srgb, var(--kg-accent) 48%, var(--kg-secondary)) 100%
-  );
+  background: var(--kg-fill);
   color: var(--kg-on-accent, #ffffff);
   border: 1px solid color-mix(in srgb, var(--kg-highlight, #ffffff) 52%, var(--kg-accent));
   text-shadow: none;
@@ -448,11 +448,7 @@ body,
 
 .dofus-btn.dofus-btn-primary:hover,
 .dofus-btn-primary:hover {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--kg-highlight, #ffffff) 22%, var(--kg-accent)) 0%,
-    var(--kg-secondary) 100%
-  );
+  background: var(--kg-fill);
   color: var(--kg-on-accent, #ffffff);
   border-color: color-mix(in srgb, var(--kg-highlight, #ffffff) 82%, var(--kg-accent));
   box-shadow:
@@ -1503,7 +1499,7 @@ body,
 }
 
 .paperdoll-slot.selected {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 24%, #1d212e), #131620);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 24%, var(--kg-bg-elevated)), var(--kg-bg-elevated));
   border: 1.5px solid var(--kg-accent);
   box-shadow: 0 0 16px color-mix(in srgb, var(--kg-accent) 26%, transparent);
 }
@@ -1561,7 +1557,7 @@ body,
 }
 
 .paperdoll-dofus-slot.selected {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 16%, #141420) 0%, #0b0b12 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 16%, var(--kg-bg-elevated)) 0%, var(--kg-bg-panel) 100%);
   border: 1.5px solid var(--kg-accent);
 }
 
@@ -1577,7 +1573,7 @@ body,
   justify-content: center;
   background:
     radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.06), transparent 65%),
-    linear-gradient(180deg, #10131c 0%, #07080d 100%);
+    linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
@@ -1597,7 +1593,7 @@ body,
 
 .jewel-slot.selected {
   border: 1.5px solid var(--kg-accent);
-  background: linear-gradient(180deg, #191d2b 0%, #0b0d14 100%);
+  background: linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.16);
 }
 
@@ -1607,7 +1603,7 @@ body,
   overflow: hidden;
   padding: 8px 6px;
   border-radius: 10px;
-  background: linear-gradient(180deg, #10141e 0%, #080a10 100%);
+  background: linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
   border: 1px solid rgba(255, 255, 255, 0.075);
   display: flex;
   flex-direction: column;
@@ -1622,7 +1618,7 @@ body,
 .cosmetic-tile:hover {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--kg-accent) 48%, rgba(255, 255, 255, 0.14));
-  background: linear-gradient(180deg, #161622 0%, #0a0a10 100%);
+  background: linear-gradient(180deg, var(--kg-bg-elevated) 0%, var(--kg-bg-panel) 100%);
 }
 
 .cosmetic-tile:active {
@@ -1631,7 +1627,7 @@ body,
 
 .cosmetic-tile.selected {
   border: 1.5px solid var(--kg-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 14%, transparent) 0%, #0d0d13 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 14%, transparent) 0%, var(--kg-bg-panel) 100%);
 }
 
 /* Floating Smart Mini-Dock Shell — Precision OLED Pill with Specular Top Edge */
@@ -1646,7 +1642,7 @@ body,
   background:
     radial-gradient(ellipse 46% 90% at 8% 50%, color-mix(in srgb, var(--kg-accent) 16%, transparent) 0%, transparent 65%),
     radial-gradient(ellipse 42% 90% at 94% 50%, color-mix(in srgb, var(--kg-secondary) 11%, transparent) 0%, transparent 65%),
-    linear-gradient(180deg, #0b0b11 0%, #050508 100%);
+    linear-gradient(180deg, var(--kg-bg-panel) 0%, var(--kg-bg-panel) 100%);
   border: 1px solid rgba(255, 255, 255, 0.095);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075);
 }
@@ -1717,7 +1713,7 @@ body,
   height: 13px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ffffff 0%, var(--kg-accent) 100%);
-  border: 1.5px solid #050507;
+  border: 1.5px solid var(--kg-bg-panel);
   box-shadow: 0 0 8px color-mix(in srgb, var(--kg-accent) 70%, transparent);
   cursor: pointer;
   transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
@@ -2702,18 +2698,6 @@ select:focus-visible {
   background: transparent;
 }
 
-.hud-tab-btn.active::after {
-  content: '';
-  position: absolute;
-  left: 20%;
-  right: 20%;
-  bottom: 0;
-  height: 2px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--kg-accent), var(--kg-secondary));
-  box-shadow: 0 0 10px var(--kg-accent);
-}
-
 .hud-tab-btn.active img {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--kg-accent) 65%, transparent));
 }
@@ -2978,4 +2962,44 @@ select:focus-visible {
     transition: none !important;
   }
   .dodex-sidebar .nav-item:hover { transform: none; }
+}
+
+
+/* Contrôles communs aux pages et aux panneaux flottants. */
+.dofus-btn.dofus-btn-accent {
+  border-color:var(--kg-border-accent);
+  color:var(--kg-bright);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--kg-accent) 15%,var(--kg-bg-panel)),var(--kg-bg-elevated));
+}
+.dofus-btn.dofus-btn-accent:hover:enabled {
+  color:var(--kg-highlight);
+  border-color:var(--kg-bright);
+  box-shadow:inset 0 0 14px color-mix(in srgb,var(--kg-accent) 10%,transparent),0 0 14px color-mix(in srgb,var(--kg-accent) 14%,transparent);
+}
+:where(button,select,input,[tabindex]):focus-visible {
+  outline:2px solid var(--kg-bright);
+  outline-offset:2px;
+}
+::selection {background:var(--kg-accent);color:var(--kg-on-accent)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  :is(.dofus-panel,.dodex-surface-quiet,.dofus-panel-accent) {
+    transition:border-color .22s ease, box-shadow .22s ease;
+  }
+  :is(.dofus-panel,.dodex-surface-quiet,.dofus-panel-accent):is(:hover,:focus-within) {
+    border-color:var(--kg-border-accent);
+    box-shadow:inset 0 1px color-mix(in srgb,var(--kg-highlight) 9%,transparent),0 6px 22px #0003;
+  }
+  .dofus-btn:not(:disabled)>svg,.ec-option>svg,.ec-option>img,.dofus-picker-option img {
+    transition:scale .18s ease,filter .2s ease;
+  }
+  .dofus-btn:enabled:hover>svg,.ec-option:hover>svg,.ec-option:hover>img,.dofus-picker-option:hover img {
+    scale:1.09;filter:drop-shadow(0 0 4px var(--kg-border-accent));
+  }
+  .dofus-btn:enabled:active,.ec-option:active,.ec-trigger:active {scale:.98}
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.dd-hud,.dofus-panel,.ec-popup,.ds-strip,.pg,.atlas,.dd-settings) *,
+  .dofus-btn,.dofus-btn::before,.dofus-btn::after,.anim-fade-up {
+    animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;
+  }
 }

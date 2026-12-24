@@ -1,3 +1,5 @@
+import { FilterGroup, SectionNav } from './EclipseNav';
+import './Companion.css';
 import React, { useState } from 'react';
 import {
   AlertTriangle,
@@ -6,7 +8,6 @@ import {
   Cloud,
   CloudDownload,
   CloudUpload,
-  Compass,
   Download,
   Loader2,
   Monitor,
@@ -21,8 +22,6 @@ import {
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
-import { DOFUS_ZAAPS } from '../data/zaaps';
-import { CoordChip } from './CoordChip';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -30,7 +29,6 @@ interface SettingsViewProps {
   dofusWindows: DofusWindowInfo[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRefreshWindows: () => void;
-  onTravel: (x: number, y: number, label?: string) => void;
   onImportProfiles: (profiles: CharacterProfile[]) => void;
   appVersion?: string;
   updateInfo?: UpdateInfo | null;
@@ -48,9 +46,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  onTravel,
   onImportProfiles,
-  appVersion = '2.7.0',
+  appVersion = '2.8.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -59,7 +56,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartUpdateDownload,
   onInstallUpdate,
 }) => {
-  const [zaapSearch, setZaapSearch] = useState('');
+  const [section, setSection] = useState('Interface');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
   const [cloudBusy, setCloudBusy] = useState<'push' | 'pull' | null>(null);
@@ -101,12 +98,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const filteredZaaps = DOFUS_ZAAPS.filter(
-    (z) =>
-      z.name.toLowerCase().includes(zaapSearch.toLowerCase()) ||
-      z.region.toLowerCase().includes(zaapSearch.toLowerCase())
-  );
-
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify({ version: 1, profiles, settings }, null, 2)], {
       type: 'application/json',
@@ -141,101 +132,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
-      {/* Open Editorial Settings Header */}
-      <div className="dodex-page-header" style={{ padding: '2px 2px 14px' }}>
-        <h2 className="font-dofus" style={{ fontSize: 21, fontWeight: 800, color: '#faf9fd', display: 'flex', alignItems: 'center', gap: 9, letterSpacing: '-0.025em' }}>
-          <Palette size={19} style={{ color: 'var(--kg-ambient-1)' }} />
-          Paramètres & Direction Artistique
-        </h2>
-        <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-          Thèmes OLED, transparence de l'overlay, auto-travel Win32 et sauvegarde de tes profils.
-        </p>
-      </div>
-
-      {/* Automatic GitHub Updates Card */}
-      <div
-        className="dofus-panel"
-        style={{
-          padding: 15,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={15} style={{ color: 'var(--kg-accent)' }} />
-            <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>Mises à jour automatiques</span>
-            <span
-              className="tabular-nums"
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                padding: '2px 7px',
-                borderRadius: 99,
-                background: 'rgba(255,255,255,0.06)',
-                color: 'var(--kg-text-muted)',
-              }}
-            >
-              v{appVersion}
-            </span>
-          </div>
-          <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
-            {updateInfo?.hasUpdate ? (
-              <span style={{ color: '#c4b5fd', fontWeight: 600 }}>
-                Nouvelle version <strong>v{updateInfo.latestVersion}</strong> prête à télécharger directement dans DODEX.
-              </span>
-            ) : updateCheckMsg ? (
-              <span style={{ color: '#6ee7b7', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <CheckCircle2 size={12} /> {updateCheckMsg}
-              </span>
-            ) : (
-              'DODEX vérifie automatiquement les nouvelles releases GitHub au lancement.'
-            )}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {updateProgress?.status === 'ready' && onInstallUpdate ? (
-            <button type="button" className="dofus-btn dofus-btn-emerald" onClick={onInstallUpdate}>
-              <Rocket size={13} /> Installer & Redémarrer
-            </button>
-          ) : updateInfo?.hasUpdate && onStartUpdateDownload ? (
-            <button
-              type="button"
-              className="dofus-btn dofus-btn-primary"
-              onClick={onStartUpdateDownload}
-              disabled={updateProgress?.status === 'downloading'}
-            >
-              {updateProgress?.status === 'downloading' ? (
-                <>
-                  <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> {updateProgress.percent}%
-                </>
-              ) : (
-                <>
-                  <Download size={13} /> Télécharger v{updateInfo.latestVersion}
-                </>
-              )}
-            </button>
-          ) : null}
-
-          {onCheckUpdates && (
-            <button
-              type="button"
-              className="dofus-btn"
-              onClick={onCheckUpdates}
-              disabled={Boolean(checkingUpdate)}
-            >
-              <RefreshCw size={13} style={checkingUpdate ? { animation: 'spin 1s linear infinite' } : undefined} />
-              {checkingUpdate ? 'Vérification…' : 'Vérifier les MAJ'}
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div className="dd-settings anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+      <header className="dd-preferences">
+        <h2><Sliders size={19}/> Paramètres</h2>
+        <SectionNav variant="plain" label="Catégories de paramètres">
+          {[{name:'Interface',Icon:Palette},{name:'Déplacements',Icon:Navigation},
+            {name:'Oracle IA',Icon:Bot},{name:'Sauvegardes',Icon:Cloud},{name:'Application',Icon:Monitor}].map(({name,Icon})=>
+            <button type="button" key={name} aria-pressed={section===name} onClick={()=>setSection(name)}>
+              <Icon size={15}/>{name}
+            </button>)}
+        </SectionNav>
+      </header>
+      {section==='Interface' && <>
       {/* Theme & UI Customization — Ultra-Compact Cohesive 5x2 Accent Picker */}
       <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 11 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -253,7 +161,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 border: '1px solid color-mix(in srgb, var(--kg-accent) 42%, transparent)',
               }}
             >
-              {getThemePreset(settings.themePreset).name}
+              {settings.accentColor.toLowerCase() === getThemePreset(settings.themePreset).accent.toLowerCase() ? getThemePreset(settings.themePreset).name : 'Personnalisé'}
             </span>
           </div>
           <label
@@ -288,7 +196,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Clean 5x2 Tri-Tone Jewel Swatch Grid */}
-        <div
+        <FilterGroup label="Thème de l’interface"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(146px, 1fr))',
@@ -296,13 +204,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
         >
           {THEME_PRESETS.map((preset) => {
-            const active = getThemePreset(settings.themePreset).id === preset.id;
+            const active = settings.themePreset === preset.id && settings.accentColor.toLowerCase() === preset.accent.toLowerCase();
             return (
               <button
                 key={preset.id}
                 type="button"
                 title={`${preset.name} — ${preset.subtitle}`}
-                className="theme-pill-card"
+                aria-pressed={active} className="theme-pill-card"
                 onClick={() =>
                   onUpdateSettings({
                     themePreset: preset.id,
@@ -351,7 +259,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             );
           })}
-        </div>
+        </FilterGroup>
 
         {/* Compact 2-Column Sliders Bar: Zoom UI + Opacité Overlay */}
         <div
@@ -405,11 +313,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      </>}
+      {section==='Déplacements' && <>
       {/* Auto-Travel Engine Settings */}
       <div className="dofus-panel" style={{ padding: 15 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <Navigation size={16} /> Moteur Auto-Travel 1-Clic <span className="font-mono-coord" style={{ fontSize: 11.5, padding: '1px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', color: '#e2e8f0' }}>/travel x y</span>
+            <Navigation size={16} /> Voyage en jeu <span className="font-mono-coord" style={{ fontSize: 11.5, padding: '1px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', color: '#e2e8f0' }}>/travel x y</span>
           </h3>
           <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 11 }} onClick={onRefreshWindows}>
             <RefreshCw size={11} /> Fenêtres Dofus ({dofusWindows.length})
@@ -491,10 +401,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      </>}
+      {section==='Oracle IA' && <>
       {/* AI Engine Settings */}
       <div className="dofus-panel" style={{ padding: 15 }}>
         <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Bot size={16} /> Configuration de l'Oracle IA DODEX
+          <Bot size={16} /> Fournisseur et modèle
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 11 }}>
           <div>
@@ -564,29 +476,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 1-Click Zaap Directory */}
-      <div className="dofus-panel" style={{ padding: 15 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <Compass size={16} /> Annuaire Rapide des Zaaps (Auto-Travel 1-Clic)
-          </h3>
-          <input
-            type="text"
-            className="dofus-input"
-            style={{ width: 220 }}
-            placeholder="Filtrer un Zaap (ex: Frigost, Crocuzko...)"
-            value={zaapSearch}
-            onChange={(e) => setZaapSearch(e.target.value)}
-          />
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11, maxHeight: 190, overflowY: 'auto' }}>
-          {filteredZaaps.map((z) => (
-            <CoordChip key={`${z.x},${z.y}`} x={z.x} y={z.y} label={z.name} onTravel={onTravel} />
-          ))}
-        </div>
-      </div>
-
+      </>}
+      {section==='Sauvegardes' && <>
       {/* Cloud Sync (Supabase) */}
       <div className="dofus-panel" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 11 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -682,11 +573,97 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      </>}
+      {section==='Application' && <>
+      {/* Automatic GitHub Updates Card */}
+      <div
+        className="dofus-panel"
+        style={{
+          padding: 15,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={15} style={{ color: 'var(--kg-accent)' }} />
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>Mises à jour automatiques</span>
+            <span
+              className="tabular-nums"
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '2px 7px',
+                borderRadius: 99,
+                background: 'rgba(255,255,255,0.06)',
+                color: 'var(--kg-text-muted)',
+              }}
+            >
+              v{appVersion}
+            </span>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
+            {updateInfo?.hasUpdate ? (
+              <span style={{ color: '#c4b5fd', fontWeight: 600 }}>
+                Nouvelle version <strong>v{updateInfo.latestVersion}</strong> prête à télécharger directement dans DODEX.
+              </span>
+            ) : updateCheckMsg ? (
+              <span style={{ color: '#6ee7b7', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <CheckCircle2 size={12} /> {updateCheckMsg}
+              </span>
+            ) : (
+              'DODEX vérifie automatiquement les nouvelles releases GitHub au lancement.'
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {updateProgress?.status === 'ready' && onInstallUpdate ? (
+            <button type="button" className="dofus-btn dofus-btn-accent" onClick={onInstallUpdate}>
+              <Rocket size={13} /> Installer & Redémarrer
+            </button>
+          ) : updateInfo?.hasUpdate && onStartUpdateDownload ? (
+            <button
+              type="button"
+              className="dofus-btn dofus-btn-primary"
+              onClick={onStartUpdateDownload}
+              disabled={updateProgress?.status === 'downloading'}
+            >
+              {updateProgress?.status === 'downloading' ? (
+                <>
+                  <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> {updateProgress.percent}%
+                </>
+              ) : (
+                <>
+                  <Download size={13} /> Télécharger v{updateInfo.latestVersion}
+                </>
+              )}
+            </button>
+          ) : null}
+
+          {onCheckUpdates && (
+            <button
+              type="button"
+              className="dofus-btn"
+              onClick={onCheckUpdates}
+              disabled={Boolean(checkingUpdate)}
+            >
+              <RefreshCw size={13} style={checkingUpdate ? { animation: 'spin 1s linear infinite' } : undefined} />
+              {checkingUpdate ? 'Vérification…' : 'Vérifier les MAJ'}
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Shortcuts & Attribution */}
       <div style={{ fontSize: 11, color: 'var(--kg-text-dim)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <span>Raccourcis globaux : Alt+G (Afficher/Masquer) • Alt+H (Mode HUD Compact) • Alt+L (Verrouiller clics)</span>
         <span>Données & icônes issues de DofusDB (LPNC-IA 1.0) — Dofus est une marque d'Ankama Games.</span>
       </div>
+      </>}
     </div>
   );
 };

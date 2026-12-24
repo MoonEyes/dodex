@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
 
@@ -71,21 +71,16 @@ export function useAppState() {
 
   const [settings, setSettings] = useState<AppSettings>(() => {
     const stored = loadJson<Partial<AppSettings>>(STORAGE_SETTINGS, {});
-    // Auto-migrate to the new flagship OLED Nébuleuse Royale palette once
-    const migratedFlag = localStorage.getItem('dodex_theme_nebula_v2');
-    if (!migratedFlag) {
-      localStorage.setItem('dodex_theme_nebula_v2', '1');
-      return {
-        ...DEFAULT_SETTINGS,
-        ...stored,
-        themePreset: 'unity-gold',
-        accentColor: DEFAULT_SETTINGS.accentColor,
-        secondaryColor: DEFAULT_SETTINGS.secondaryColor,
-      };
-    }
+    const preset = getThemePreset(stored.themePreset ?? DEFAULT_SETTINGS.themePreset);
+    // Previous installations could pair the default blue with the purple preset.
+    const mismatch = stored.themePreset === 'unity-gold' &&
+      stored.accentColor === DEFAULT_SETTINGS.accentColor && stored.secondaryColor === DEFAULT_SETTINGS.secondaryColor;
     return {
       ...DEFAULT_SETTINGS,
       ...stored,
+      themePreset: preset.id,
+      accentColor: mismatch ? preset.accent : stored.accentColor ?? preset.accent,
+      secondaryColor: mismatch ? preset.secondary : stored.secondaryColor ?? preset.secondary,
     };
   });
 
@@ -104,20 +99,32 @@ export function useAppState() {
     localStorage.setItem(STORAGE_ACTIVE_PROFILE, activeProfile.id);
   }, [activeProfile.id]);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
+  useLayoutEffect(() => {
     const preset = getThemePreset(settings.themePreset);
     const root = document.documentElement;
     root.style.setProperty('--kg-accent', settings.accentColor);
     root.style.setProperty('--kg-secondary', settings.secondaryColor);
-    root.style.setProperty('--kg-highlight', preset.highlight);
-    root.style.setProperty('--kg-on-accent', preset.onAccent);
+    const custom = settings.accentColor.toLowerCase() !== preset.accent.toLowerCase();
+    const [r,g,b] = [1,3,5].map(i => {
+      const c = parseInt(settings.accentColor.slice(i,i+2),16)/255;
+      return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+    });
+    const luminance = .2126*r + .7152*g + .0722*b;
+    const foreground = luminance > .18 ? '#08080c' : '#ffffff';
+    root.style.setProperty('--kg-highlight', custom ? 'color-mix(in srgb,var(--kg-accent) 25%,white)' : preset.highlight);
+    root.style.setProperty('--kg-on-accent', custom ? foreground : preset.onAccent);
+    if (custom && luminance < .15) root.style.setProperty('--kg-bright','color-mix(in srgb,var(--kg-accent) 35%,white)');
+    else root.style.removeProperty('--kg-bright');
     root.style.setProperty('--kg-bg-base', preset.bgBase);
     root.style.setProperty('--kg-bg-panel', preset.bgPanel);
     root.style.setProperty('--kg-bg-elevated', preset.bgElevated);
     root.style.setProperty('--kg-surface-alpha', String(settings.surfaceOpacity));
     root.style.setProperty('--kg-scale', String(settings.uiScale));
 
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
     if (window.krosmoAPI) {
       window.krosmoAPI.setOpacity(settings.windowOpacity);
       window.krosmoAPI.setAlwaysOnTop(settings.alwaysOnTop);

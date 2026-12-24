@@ -78,6 +78,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const [showAllSteps, setShowAllSteps] = useState(mode !== 'micro');
   const [showPrepDrawer, setShowPrepDrawer] = useState(mode === 'full');
   // Floating Immersive Hint Bubble state (used in browser; in Electron opens a native floating bubble window!)
+  const [microDetail,setMicroDetail]=useState<string>();
   const [bubbleState, setBubbleState] = useState<{
     stepKey: string;
     images: DplnHintImage[];
@@ -199,6 +200,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
 
   // Snap focused step to the first pending objective whenever questId or loaded guide source changes
   useEffect(() => {
+    setMicroDetail(undefined);
     setFocusedObjIdx(stats.firstPendingIndex);
   }, [questId, liveDetail?.id, dplnGuide?.slug, preferRawDofusDb]);
 
@@ -289,225 +291,51 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // MICRO MODE (Ultra-compact in-game GPS card — 248px-wide friendly!)
   // =========================================================================
   if (mode === 'micro') {
+    if (!activeObj) return <div className="xs-empty">{loading || loadingDpln ? 'Chargement des étapes…' : 'Aucune étape disponible.'}</div>;
+    const open = microDetail === activeObj.stepKey;
+    const zaap = activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0
+      ? activeObj.route.nearestZaap : undefined;
+    const hints = getObjImages(activeObj);
+    const finish = allStepsDone && !isQuestDone;
+    const count = walkthrough.objectives.length;
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {/* Clear Step Counter + Visible Prev/Next Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-            <button
-              type="button"
-              className="dofus-btn"
-              style={{
-                width: 28,
-                height: 26,
-                padding: 0,
-                opacity: safeObjIdx <= 0 ? 0.35 : 1,
-                borderColor: safeObjIdx <= 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)',
-              }}
-              disabled={safeObjIdx <= 0}
-              onClick={() => setFocusedObjIdx((i) => Math.max(0, i - 1))}
-              title="Étape précédente"
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>
-              Étape {safeObjIdx + 1}/{Math.max(1, walkthrough.objectives.length)}
-            </span>
-            <button
-              type="button"
-              className="dofus-btn"
-              style={{
-                width: 28,
-                height: 26,
-                padding: 0,
-                opacity: safeObjIdx >= walkthrough.objectives.length - 1 ? 0.35 : 1,
-                borderColor:
-                  safeObjIdx >= walkthrough.objectives.length - 1 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)',
-              }}
-              disabled={safeObjIdx >= walkthrough.objectives.length - 1}
-              onClick={() => setFocusedObjIdx((i) => Math.min(walkthrough.objectives.length - 1, i + 1))}
-              title="Étape suivante"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
-          <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: allStepsDone ? '#34d399' : 'var(--kg-text-muted)' }}>
-            {stats.done}/{stats.total} ✓
-          </span>
+      <section className="xs-step">
+        <div className="xs-status">
+          <img src={activeObj.actionIconUrl} alt=""/>
+          <strong>{activeObj.actionLabel}</strong>
+          <span>Étape {safeObjIdx+1}/{count}</span>
+          <button type="button" aria-expanded={open} onClick={()=>setMicroDetail(open?undefined:activeObj.stepKey)}>
+            {open?'Retour':'Détails'}<ChevronDown size={11}/>
+          </button>
         </div>
-
-        <div className="dofus-progress-track" style={{ height: 3 }}>
-          <div className="dofus-progress-fill" style={{ width: `${stats.pct}%` }} />
+        <div className="xs-track" role="progressbar" aria-label="Étapes validées" aria-valuenow={stats.done} aria-valuemax={stats.total}>
+          <i style={{width:stats.pct+'%'}}/>
         </div>
-
-        {activeObj ? (
-          <div
-            className="hud-step-focus-card"
-            style={{
-              padding: '7px 8px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-            }}
-          >
-            {/* Action badge + objective text */}
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-              <img
-                src={activeObj.actionIconUrl}
-                alt=""
-                style={{ width: 18, height: 18, objectFit: 'contain', flexShrink: 0, marginTop: 1 }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                  <span
-                    style={{
-                      fontSize: 8.5,
-                      fontWeight: 800,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      color: ACTION_META[activeObj.actionKind].color,
-                    }}
-                  >
-                    {activeObj.actionLabel}
-                  </span>
-                  {activeObj.subAreaName && (
-                    <span style={{ fontSize: 8.5, color: 'var(--kg-text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      · {activeObj.subAreaName}
-                    </span>
-                  )}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: '#fff',
-                    lineHeight: 1.32,
-                    marginTop: 1,
-                    textDecoration: activeObjDone ? 'line-through' : 'none',
-                    opacity: activeObjDone ? 0.65 : 1,
-                  }}
-                >
-                  {activeObj.title}
-                </div>
-              </div>
-            </div>
-
-            {/* Required items for this objective */}
-            {activeObj.items.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {activeObj.items.map((it, idx) => (
-                  <span key={idx} className="dofus-badge dofus-badge-gold" style={{ fontSize: 9.5, gap: 4, padding: '1.5px 6px' }}>
-                    {it.iconUrl && <img src={it.iconUrl} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />}
-                    {it.qty}× {it.name}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Most important route / combat hint */}
-            {activeObj.guidanceTips.length > 0 && (
-              <div
-                style={{
-                  fontSize: 9.8,
-                  color:
-                    activeObj.guidanceTips[0].tone === 'combat'
-                      ? '#fca5a5'
-                      : activeObj.guidanceTips[0].tone === 'route'
-                        ? '#c4b5fd'
-                        : 'var(--kg-text-muted)',
-                  lineHeight: 1.32,
-                  padding: '4px 6px',
-                  borderRadius: 6,
-                  background: 'rgba(0,0,0,0.34)',
-                  border: '1px solid rgba(255,255,255,0.05)',
-                }}
-              >
-                {activeObj.guidanceTips[0].text}
-              </div>
-            )}
-
-            {/* 1-click Auto-Travel (ALL coords for this step!) + Zaap + Floating Indice Bubble + Validate CTA */}
-            {(() => {
-              const activeImgs = getObjImages(activeObj);
-              const hintOpen = bubbleState?.stepKey === activeObj.stepKey;
-              return (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                    {activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0 && (
-                      <button
-                        type="button"
-                        className="dofus-btn"
-                        style={{ padding: '3px 6px', fontSize: 9.5, gap: 4 }}
-                        onClick={() =>
-                          onTravel(
-                            activeObj.route!.nearestZaap.x,
-                            activeObj.route!.nearestZaap.y,
-                            `Zaap ${activeObj.route!.nearestZaap.name}`
-                          )
-                        }
-                        title={`Zaap ${activeObj.route.nearestZaap.name} [${activeObj.route.nearestZaap.x},${activeObj.route.nearestZaap.y}]`}
-                      >
-                        <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 11, height: 11, objectFit: 'contain' }} />
-                        Zaap
-                      </button>
-                    )}
-                    {activeObj.coords.map((c, ci) => (
-                      <CoordChip key={ci} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact />
-                    ))}
-                    {activeImgs.length > 0 && (
-                      <button
-                        type="button"
-                        className={`dofus-btn ${hintOpen ? 'dofus-btn-primary' : ''}`}
-                        style={{
-                          padding: '3px 7px',
-                          fontSize: 9.5,
-                          gap: 3.5,
-                          background: hintOpen ? undefined : 'rgba(56,189,248,0.1)',
-                          borderColor: hintOpen ? undefined : 'rgba(56,189,248,0.38)',
-                          color: hintOpen ? undefined : '#7dd3fc',
-                        }}
-                        title="Ouvrir la bulle flottante avec la capture d'écran"
-                        onClick={() => openHintBubbleForObj(activeObj, 0)}
-                      >
-                        <Eye size={10.5} />
-                        Indice{activeImgs.length > 1 ? ` (${activeImgs.length})` : ''}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={`dofus-btn ${activeObjDone ? '' : 'dofus-btn-emerald'}`}
-                      style={{ width: '100%', padding: '7.5px 10px', fontSize: 11.5, fontWeight: 800, marginTop: 2 }}
-                      onClick={() => {
-                        if (allStepsDone && !isQuestDone) {
-                          handleValidateWholeQuest();
-                        } else {
-                          toggleObjective(activeObj, safeObjIdx, true);
-                        }
-                      }}
-                    >
-                      <Check size={14} />
-                      {allStepsDone && !isQuestDone
-                        ? hasNextQuestInSeries
-                          ? 'Terminer → Quête suivante'
-                          : 'Terminer la quête'
-                        : activeObjDone
-                          ? 'Étape validée (décocher)'
-                          : safeObjIdx < walkthrough.objectives.length - 1
-                            ? 'Valider → Étape suivante'
-                            : 'Valider dernière étape'}
-                    </button>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        ) : (
-          loading && (
-            <div className="dodex-skeleton" style={{ height: 68, borderRadius: 9 }} />
-          )
-        )}
+        <div className="xs-text" key={activeObj.stepKey+String(open)} tabIndex={0} aria-live="polite">
+          {open && activeObj.subAreaName && <small>{activeObj.subAreaName}</small>}
+          <strong>{activeObj.title}</strong>
+          {open && <>
+            {activeObj.items.map((it,i)=><div key={i}>{it.qty} × {it.name}</div>)}
+            {activeObj.guidanceTips.map((tip,i)=><p key={i}>{tip.text}</p>)}
+            <small>{stats.done}/{stats.total} étapes validées</small>
+          </>}
+        </div>
+        {!open && <div className="xs-links">
+          {activeObj.coords.map((c,i)=><CoordChip key={i} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact/>)}
+          {zaap && <button type="button" title={'Zaap '+zaap.name+' ['+zaap.x+', '+zaap.y+']'} onClick={()=>onTravel(zaap.x,zaap.y,'Zaap '+zaap.name)}>
+            <img src={DOFUS_UI_ICONS.zaapPortal} alt=""/>Zaap</button>}
+          {hints.length>0 && <button type="button" title="Afficher les indices" onClick={()=>openHintBubbleForObj(activeObj,0)}><Eye size={12}/>Indice</button>}
+        </div>}
+        <div className="xs-actions">
+          <button type="button" disabled={!safeObjIdx} title="Étape précédente" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx-1)}}><ChevronLeft size={16}/></button>
+          <button type="button" className="xs-confirm" aria-pressed={activeObjDone && !finish}
+            onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
+            <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
+          </button>
+          <button type="button" disabled={safeObjIdx>=count-1} title="Étape suivante" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx+1)}}><ChevronRight size={16}/></button>
+        </div>
         {renderFloatingBubble()}
-      </div>
+      </section>
     );
   }
 
@@ -568,7 +396,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               {dplnGuide && liveDetail && (
                 <button
                   type="button"
-                  onClick={() => setPreferRawDofusDb((v) => !v)}
+                  className="dd-guide-source" onClick={() => setPreferRawDofusDb((v) => !v)}
                   title={
                     preferRawDofusDb
                       ? 'Revenir au guide détaillé DofusPourLesNoobs avec images'
@@ -583,9 +411,9 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                     fontSize: 9.2,
                     fontWeight: 700,
                     cursor: 'pointer',
-                    background: !preferRawDofusDb ? 'rgba(56,189,248,0.14)' : 'rgba(255,255,255,0.05)',
-                    border: !preferRawDofusDb ? '1px solid rgba(56,189,248,0.36)' : '1px solid rgba(255,255,255,0.1)',
-                    color: !preferRawDofusDb ? '#7dd3fc' : 'var(--kg-text-muted)',
+                    background: !preferRawDofusDb ? 'color-mix(in srgb,var(--kg-accent) 14%,transparent)' : 'rgba(255,255,255,0.05)',
+                    border: !preferRawDofusDb ? '1px solid color-mix(in srgb,var(--kg-accent) 36%,transparent)' : '1px solid rgba(255,255,255,0.1)',
+                    color: !preferRawDofusDb ? 'var(--kg-bright)' : 'var(--kg-text-muted)',
                   }}
                 >
                   <ImageIcon size={9.5} />
@@ -708,41 +536,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                <button
-                  type="button"
-                  className="dofus-btn"
-                  style={{
-                    width: 28,
-                    height: 26,
-                    padding: 0,
-                    opacity: safeObjIdx <= 0 ? 0.35 : 1,
-                    borderColor: safeObjIdx <= 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)',
-                  }}
-                  disabled={safeObjIdx <= 0}
-                  onClick={() => setFocusedObjIdx((i) => Math.max(0, i - 1))}
-                  title="Étape précédente"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="dofus-btn"
-                  style={{
-                    width: 28,
-                    height: 26,
-                    padding: 0,
-                    opacity: safeObjIdx >= walkthrough.objectives.length - 1 ? 0.35 : 1,
-                    borderColor:
-                      safeObjIdx >= walkthrough.objectives.length - 1 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)',
-                  }}
-                  disabled={safeObjIdx >= walkthrough.objectives.length - 1}
-                  onClick={() => setFocusedObjIdx((i) => Math.min(walkthrough.objectives.length - 1, i + 1))}
-                  title="Étape suivante"
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
+              <span className="dd-count" title="Étapes validées"><Check size={11}/>{stats.done}/{stats.total}</span>
             </div>
 
             {/* Clear Primary Objective Instruction */}
@@ -767,6 +561,131 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               </div>
             </div>
 
+              {(activeObj.coords.length > 0 || getObjImages(activeObj).length > 0) && (
+                <div className="dd-locations" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  {activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0 && (
+                    <button
+                      type="button"
+                      className="dofus-btn"
+                      style={{ padding: '4px 8px', fontSize: 10.5, gap: 4 }}
+                      onClick={() =>
+                        onTravel(
+                          activeObj.route!.nearestZaap.x,
+                          activeObj.route!.nearestZaap.y,
+                          `Zaap ${activeObj.route!.nearestZaap.name}`
+                        )
+                      }
+                      title={`Zaap ${activeObj.route.nearestZaap.name} (${activeObj.route.zaapDistance} maps)`}
+                    >
+                      <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
+                      Zaap
+                    </button>
+                  )}
+                  {activeObj.coords.map((c, ci) => (
+                    <CoordChip key={ci} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact />
+                  ))}
+                  {(() => {
+                    const imgs = getObjImages(activeObj);
+                    if (imgs.length === 0) return null;
+                    const open = bubbleState?.stepKey === activeObj.stepKey;
+                    return (
+                      <button
+                        type="button"
+                        className={`dofus-btn ${open ? 'dofus-btn-primary' : ''}`}
+                        style={{
+                          padding: '4px 9px',
+                          fontSize: 10.5,
+                          gap: 4.5,
+                          background: open ? undefined : 'var(--mist)',
+                          borderColor: open ? undefined : 'var(--line)',
+                          color: open ? undefined : 'var(--sun)',
+                        }}
+                        title="Ouvrir la bulle flottante avec la capture d'écran de cette étape"
+                        onClick={() => openHintBubbleForObj(activeObj, 0)}
+                      >
+                        <Eye size={12} />
+                        Indice
+                      </button>
+                    );
+                  })()}
+                </div>
+              )}
+
+            {/* Step navigation */}
+            <div className="dd-step-nav"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                paddingTop: 6,
+                borderTop: '1px solid rgba(255,255,255,0.07)',
+              }}
+            >
+              {/* Prominent, Unmistakable Step Advance Controls */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  className="dofus-btn"
+                  style={{
+                    padding: '7.5px 9px',
+                    fontSize: 11,
+                    opacity: safeObjIdx <= 0 ? 0.35 : 1,
+                    flexShrink: 0,
+                  }}
+                  disabled={safeObjIdx <= 0}
+                  onClick={() => setFocusedObjIdx((i) => Math.max(0, i - 1))}
+                  title="Revenir à l'étape précédente"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+
+                <button
+                  type="button"
+                  className="dofus-btn dd-advance"
+                  style={{
+                    flex: 1,
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    justifyContent: 'center',
+                  }}
+                  onClick={() => {
+                    if (allStepsDone && !isQuestDone) {
+                      handleValidateWholeQuest();
+                    } else {
+                      toggleObjective(activeObj, safeObjIdx, true);
+                    }
+                  }}
+                >
+                  {activeObjDone ? <CheckCircle2 size={14} style={{ color: '#34d399' }} /> : <Check size={14} />}
+                  {allStepsDone && !isQuestDone
+                    ? hasNextQuestInSeries
+                      ? 'Finir → Quête suivante'
+                      : 'Terminer la quête'
+                    : activeObjDone
+                      ? 'Validée (décocher)'
+                      : safeObjIdx < walkthrough.objectives.length - 1
+                        ? 'Valider l’étape'
+                        : 'Valider l’étape'}
+                </button>
+
+                <button
+                  type="button"
+                  className="dofus-btn"
+                  style={{
+                    padding: '7.5px 9px',
+                    fontSize: 11,
+                    opacity: safeObjIdx >= walkthrough.objectives.length - 1 ? 0.35 : 1,
+                    flexShrink: 0,
+                  }}
+                  disabled={safeObjIdx >= walkthrough.objectives.length - 1}
+                  onClick={() => setFocusedObjIdx((i) => Math.min(walkthrough.objectives.length - 1, i + 1))}
+                  title="Passer à l'étape suivante sans valider"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
             {/* Step Items Required */}
             {activeObj.items.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -811,131 +730,6 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               </div>
             )}
 
-            {/* UNIFIED BOTTOM ACTION DOCK: Coords + Zaap + Floating Indice Bubble (Top) | Big Clear Step Navigation Bar (Bottom) */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                paddingTop: 6,
-                borderTop: '1px solid rgba(255,255,255,0.07)',
-              }}
-            >
-              {(activeObj.coords.length > 0 || getObjImages(activeObj).length > 0) && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  {activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0 && (
-                    <button
-                      type="button"
-                      className="dofus-btn"
-                      style={{ padding: '4px 8px', fontSize: 10.5, gap: 4 }}
-                      onClick={() =>
-                        onTravel(
-                          activeObj.route!.nearestZaap.x,
-                          activeObj.route!.nearestZaap.y,
-                          `Zaap ${activeObj.route!.nearestZaap.name}`
-                        )
-                      }
-                      title={`Zaap ${activeObj.route.nearestZaap.name} (${activeObj.route.zaapDistance} maps)`}
-                    >
-                      <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
-                      Zaap
-                    </button>
-                  )}
-                  {activeObj.coords.map((c, ci) => (
-                    <CoordChip key={ci} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact />
-                  ))}
-                  {(() => {
-                    const imgs = getObjImages(activeObj);
-                    if (imgs.length === 0) return null;
-                    const open = bubbleState?.stepKey === activeObj.stepKey;
-                    return (
-                      <button
-                        type="button"
-                        className={`dofus-btn ${open ? 'dofus-btn-primary' : ''}`}
-                        style={{
-                          padding: '4px 9px',
-                          fontSize: 10.5,
-                          gap: 4.5,
-                          background: open ? undefined : 'rgba(56,189,248,0.1)',
-                          borderColor: open ? undefined : 'rgba(56,189,248,0.4)',
-                          color: open ? undefined : '#7dd3fc',
-                        }}
-                        title="Ouvrir la bulle flottante avec la capture d'écran de cette étape"
-                        onClick={() => openHintBubbleForObj(activeObj, 0)}
-                      >
-                        <Eye size={12} />
-                        Indice{imgs.length > 1 ? ` (${imgs.length})` : ''}
-                      </button>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {/* Prominent, Unmistakable Step Advance Controls */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  className="dofus-btn"
-                  style={{
-                    padding: '7.5px 9px',
-                    fontSize: 11,
-                    opacity: safeObjIdx <= 0 ? 0.35 : 1,
-                    flexShrink: 0,
-                  }}
-                  disabled={safeObjIdx <= 0}
-                  onClick={() => setFocusedObjIdx((i) => Math.max(0, i - 1))}
-                  title="Revenir à l'étape précédente"
-                >
-                  <ChevronLeft size={14} /> Préc.
-                </button>
-
-                <button
-                  type="button"
-                  className={`dofus-btn ${activeObjDone ? '' : 'dofus-btn-emerald'}`}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    justifyContent: 'center',
-                  }}
-                  onClick={() => {
-                    if (allStepsDone && !isQuestDone) {
-                      handleValidateWholeQuest();
-                    } else {
-                      toggleObjective(activeObj, safeObjIdx, true);
-                    }
-                  }}
-                >
-                  {activeObjDone ? <CheckCircle2 size={14} style={{ color: '#34d399' }} /> : <Check size={14} />}
-                  {allStepsDone && !isQuestDone
-                    ? hasNextQuestInSeries
-                      ? 'Finir → Quête suivante'
-                      : 'Terminer la quête'
-                    : activeObjDone
-                      ? 'Validée (décocher)'
-                      : safeObjIdx < walkthrough.objectives.length - 1
-                        ? 'Valider → Suivante'
-                        : 'Valider l’étape'}
-                </button>
-
-                <button
-                  type="button"
-                  className="dofus-btn"
-                  style={{
-                    padding: '7.5px 9px',
-                    fontSize: 11,
-                    opacity: safeObjIdx >= walkthrough.objectives.length - 1 ? 0.35 : 1,
-                    flexShrink: 0,
-                  }}
-                  disabled={safeObjIdx >= walkthrough.objectives.length - 1}
-                  onClick={() => setFocusedObjIdx((i) => Math.min(walkthrough.objectives.length - 1, i + 1))}
-                  title="Passer à l'étape suivante sans valider"
-                >
-                  Suiv. <ChevronRight size={14} />
-                </button>
-              </div>
-            </div>
           </div>
         )}
 
@@ -1028,8 +822,8 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                           title={`${imgCount} indice${imgCount > 1 ? 's' : ''} visuel${imgCount > 1 ? 's' : ''}`}
                           style={{
                             border: 'none',
-                            background: 'rgba(56,189,248,0.12)',
-                            color: '#7dd3fc',
+                            background: 'color-mix(in srgb,var(--kg-accent) 12%,transparent)',
+                            color: 'var(--kg-bright)',
                             borderRadius: 5,
                             padding: '2px 4px',
                             cursor: 'pointer',
@@ -1097,7 +891,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                     : walkthrough.source === 'live'
                       ? '· DofusDB Live'
                       : ''}
-                {loadingDpln && <span style={{ color: '#7dd3fc', fontWeight: 600 }}>· Chargement DPLN…</span>}
+                {loadingDpln && <span style={{ color: 'var(--kg-bright)', fontWeight: 600 }}>· Chargement DPLN…</span>}
               </span>
               <span className="tabular-nums" style={{ color: allStepsDone ? '#34d399' : 'var(--kg-accent)' }}>
                 {stats.done}/{stats.total} étapes ({stats.pct}%)
@@ -1404,9 +1198,9 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                               padding: '4px 9px',
                               fontSize: 11,
                               gap: 4.5,
-                              background: hintOpen ? undefined : 'rgba(56,189,248,0.1)',
-                              borderColor: hintOpen ? undefined : 'rgba(56,189,248,0.4)',
-                              color: hintOpen ? undefined : '#7dd3fc',
+                              background: hintOpen ? undefined : 'color-mix(in srgb,var(--kg-accent) 10%,transparent)',
+                              borderColor: hintOpen ? undefined : 'color-mix(in srgb,var(--kg-accent) 40%,transparent)',
+                              color: hintOpen ? undefined : 'var(--kg-bright)',
                             }}
                             title="Ouvrir la bulle flottante avec la capture d'écran"
                             onClick={() => openHintBubbleForObj(obj, 0)}
@@ -1450,7 +1244,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                     </span>
                     <button
                       type="button"
-                      className="dofus-btn dofus-btn-emerald guide-next"
+                      className="dofus-btn dofus-btn-accent guide-next"
                       style={{
                         padding: '8.5px 16px',
                         fontSize: 12.5,

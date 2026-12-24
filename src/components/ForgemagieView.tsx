@@ -1,3 +1,4 @@
+import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -193,7 +194,7 @@ export const ForgemagieView: React.FC = () => {
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   <button
                     type="button"
-                    className="dofus-btn dofus-btn-emerald"
+                    className="dofus-btn dofus-btn-accent"
                     style={{ padding: '4px 9px', fontSize: 11 }}
                     onClick={() => applyEvent('Chute PA (+100)', 100, 'sn')}
                   >
@@ -201,7 +202,7 @@ export const ForgemagieView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    className="dofus-btn dofus-btn-emerald"
+                    className="dofus-btn dofus-btn-accent"
                     style={{ padding: '4px 9px', fontSize: 11 }}
                     onClick={() => applyEvent('Chute PM (+90)', 90, 'sn')}
                   >
@@ -209,7 +210,7 @@ export const ForgemagieView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    className="dofus-btn dofus-btn-emerald"
+                    className="dofus-btn dofus-btn-accent"
                     style={{ padding: '4px 9px', fontSize: 11 }}
                     onClick={() => applyEvent('Chute PO (+51)', 51, 'sn')}
                   >
@@ -218,7 +219,7 @@ export const ForgemagieView: React.FC = () => {
                   <button
                     type="button"
                     className="dofus-btn"
-                    style={{ padding: '4px 9px', fontSize: 11, color: '#fbbf24' }}
+                    style={{ padding: '4px 9px', fontSize: 11, color: 'var(--kg-bright)' }}
                     onClick={() => applyEvent('Chute Invo (+30)', 30, 'sn')}
                   >
                     +30 Invo
@@ -488,12 +489,12 @@ export const ForgemagieView: React.FC = () => {
                 <Info size={13} style={{ color: 'var(--kg-accent)' }} />
                 Méthode Pro Exo / Over
               </span>
-              <div style={{ display: 'flex', gap: 3 }}>
+              <FilterGroup label="Objectif de forgemagie" mini style={{ display: 'flex', gap: 3 }}>
                 {(['PA', 'PM', 'PO', 'Vita', 'Trans'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setExoTarget(t)}
+                    aria-pressed={exoTarget === t} onClick={() => setExoTarget(t)}
                     style={{
                       padding: '2.5px 7px',
                       borderRadius: 6,
@@ -508,7 +509,7 @@ export const ForgemagieView: React.FC = () => {
                     {t}
                   </button>
                 ))}
-              </div>
+              </FilterGroup>
             </div>
 
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.48, display: 'flex', flexDirection: 'column', gap: 5 }}>

@@ -15,7 +15,7 @@
   inset: 0 6% auto;
   height: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--kg-accent), #fff7dd, var(--kg-accent), transparent);
+  background: linear-gradient(90deg, transparent, var(--kg-accent), var(--kg-highlight), var(--kg-accent), transparent);
   opacity: .32;
   transform: scaleX(.46);
   transition: transform .45s, opacity .3s;

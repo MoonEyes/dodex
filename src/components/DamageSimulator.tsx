@@ -1,4 +1,4 @@
-import { SectionNav, ChoicePanel } from './EclipseNav';
+import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Crosshair,
@@ -302,7 +302,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                 background: `linear-gradient(90deg, var(--kg-accent) ${poutchRes * 2}%, rgba(255,255,255,0.12) ${poutchRes * 2}%)`,
               }}
             />
-            <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+            <FilterGroup label="Résistance de la cible" mini style={{ display: 'flex', gap: 4, marginTop: 6 }}>
               {[
                 { l: 'Poutch 0%', v: 0 },
                 { l: 'Mob 20%', v: 20 },
@@ -312,23 +312,23 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                 <button
                   key={p.l}
                   type="button"
-                  className={`dofus-btn ${poutchRes === p.v ? 'dofus-btn-primary' : ''}`}
+                  aria-pressed={poutchRes === p.v} className={`dofus-btn ${poutchRes === p.v ? 'dofus-btn-primary' : ''}`}
                   style={{ padding: '2px 5px', fontSize: 9.5, flex: 1 }}
                   onClick={() => setPoutchRes(p.v)}
                 >
                   {p.l}
                 </button>
               ))}
-            </div>
+            </FilterGroup>
           </div>
 
           <div style={{ padding: '8px 10px', borderRadius: 9, background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Position</span>
-              <div style={{ display: 'flex', gap: 4 }}>
+              <FilterGroup label="Position de combat" mini style={{ display: 'flex', gap: 4 }}>
                 <button
                   type="button"
-                  className={`dofus-btn ${rangeMode === 'distance' ? 'dofus-btn-primary' : ''}`}
+                  aria-pressed={rangeMode === 'distance'} className={`dofus-btn ${rangeMode === 'distance' ? 'dofus-btn-primary' : ''}`}
                   style={{ padding: '3px 8px', fontSize: 10 }}
                   onClick={() => setRangeMode('distance')}
                 >
@@ -336,13 +336,13 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                 </button>
                 <button
                   type="button"
-                  className={`dofus-btn ${rangeMode === 'melee' ? 'dofus-btn-primary' : ''}`}
+                  aria-pressed={rangeMode === 'melee'} className={`dofus-btn ${rangeMode === 'melee' ? 'dofus-btn-primary' : ''}`}
                   style={{ padding: '3px 8px', fontSize: 10 }}
                   onClick={() => setRangeMode('melee')}
                 >
                   Mêlée ({stats.doMelee >= 0 ? `+${stats.doMelee}%` : `${stats.doMelee}%`})
                 </button>
-              </div>
+              </FilterGroup>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5 }}>
               <label style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>

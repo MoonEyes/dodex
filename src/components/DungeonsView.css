@@ -25,7 +25,7 @@
 }
 .boss-portrait {
   position:relative;
-  background:radial-gradient(ellipse at 50% 80%,var(--boss-light),#080707 85%);
+  background:radial-gradient(ellipse at 50% 80%,var(--boss-light),var(--kg-bg-panel) 85%);
   box-shadow:0 6px 26px var(--boss-light),inset 0 0 18px var(--boss-light);
   border:1px solid var(--boss-rim);
 }

@@ -1,4 +1,4 @@
-import { SectionNav, ChoicePanel } from './EclipseNav';
+import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -195,7 +195,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           </p>
         </div>
 
-        <div className="studio-seg-track" style={{ padding: 3, gap: 3 }}>
+        <SectionNav variant="studio-seg-track" label="Activités">
           <button
             type="button"
             onClick={() => setSubTab('wanted')}
@@ -214,7 +214,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
             <img src={DOFUS_UI_ICONS.runeGaPa} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
             Brisage & Runes
           </button>
-        </div>
+        </SectionNav>
       </div>
 
       {/* ================= TAB 1: AVIS DE RECHERCHE ================= */}
@@ -466,11 +466,11 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--kg-text-muted)', marginBottom: 6 }}>
                     Option Focus (clique sur une ligne pour concentrer 50 % du poids des autres lignes dessus) :
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <FilterGroup label="Focus de brisage" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     <button
                       type="button"
                       onClick={() => setFocusCharId(null)}
-                      className={`dofus-btn ${focusCharId === null ? 'dofus-btn-primary' : ''}`}
+                      aria-pressed={focusCharId === null} className={`dofus-btn ${focusCharId === null ? 'dofus-btn-primary' : ''}`}
                       style={{ padding: '4px 9px', fontSize: 11 }}
                     >
                       Sans Focus (Global)
@@ -480,13 +480,13 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                         key={line.charId}
                         type="button"
                         onClick={() => setFocusCharId(line.charId)}
-                        className={`dofus-btn ${focusCharId === line.charId ? 'dofus-btn-primary' : ''}`}
+                        aria-pressed={focusCharId === line.charId} className={`dofus-btn ${focusCharId === line.charId ? 'dofus-btn-primary' : ''}`}
                         style={{ padding: '4px 9px', fontSize: 11 }}
                       >
                         Focus {line.label} ({line.avgJet})
                       </button>
                     ))}
-                  </div>
+                  </FilterGroup>
                 </div>
 
                 {/* Big KPI Result Cards */}

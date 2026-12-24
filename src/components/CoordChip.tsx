@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Compass, Navigation } from 'lucide-react';
+import { Map as MapIcon, ArrowUpRight, Compass, Navigation } from 'lucide-react';
 import { findNearestZaap } from '../data/zaaps';
 import { DofusTooltip } from './DofusTooltip';
 
@@ -15,7 +15,7 @@ export const CoordChip: React.FC<CoordChipProps> = ({ x, y, label, onTravel, com
   const { zaap, distance } = findNearestZaap(x, y);
 
   return (
-    <DofusTooltip
+    <span className="atlas-link"><DofusTooltip
       position="top"
       content={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -68,5 +68,8 @@ export const CoordChip: React.FC<CoordChipProps> = ({ x, y, label, onTravel, com
         <ArrowUpRight size={compact ? 10 : 11} style={{ opacity: 0.9, flexShrink: 0 }} />
       </button>
     </DofusTooltip>
+    <button type="button" className="atlas-open no-drag" title={'Voir sur la carte ['+x+', '+y+']'} onClick={e=>{
+      e.stopPropagation();window.dispatchEvent(new CustomEvent('dodex-atlas',{detail:{x,y,label}}))
+    }}><MapIcon size={12}/></button></span>
   );
 };

@@ -69,7 +69,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
   const [filter, setFilter] = useState<FilterMode>('all');
   const [allLiveDungeons, setAllLiveDungeons] = useState<LiveDungeonSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
-  const [selectedKey, setSelectedKey] = useState<string>(initialBossId ? `cur:${initialBossId}` : `cur:${DUNGEON_BOSSES[0].id}`);
+  const [selectedKey, setSelectedKey] = useState<string>(initialBossId ? (initialBossId.startsWith('live:') ? initialBossId : `cur:${initialBossId}`) : `cur:${DUNGEON_BOSSES[0].id}`);
   const [liveDetail, setLiveDetail] = useState<LiveDungeonDetail | null>(null);
   const [relatedQuests, setRelatedQuests] = useState<LiveQuestSummary[]>([]);
   const [loadingRelatedQuests, setLoadingRelatedQuests] = useState(false);
@@ -87,7 +87,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
 
   useEffect(() => {
     if (initialBossId) {
-      setSelectedKey(`cur:${initialBossId}`);
+      setSelectedKey((initialBossId.startsWith('live:') ? initialBossId : `cur:${initialBossId}`));
     }
   }, [initialBossId]);
 
@@ -159,7 +159,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
   }, [unifiedList, search, filter]);
 
   const activeItem =
-    unifiedList.find((u) => u.key === selectedKey) || filtered[0] || unifiedList[0];
+    unifiedList.find((u) => u.key === selectedKey || (u.liveSummary && 'live:'+u.liveSummary.id === selectedKey)) || filtered[0] || unifiedList[0];
 
   // Fetch live boss stats, resistances, drops, key & official achievements whenever activeItem changes
   useEffect(() => {
@@ -488,7 +488,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
             {/* CURATED PRO DELOCK & STRATEGY (if available) */}
             {activeItem.curated && (
               <>
-                <div className="boss-tactics" style={{ padding: 11, borderRadius: 9, background: 'rgba(229,169,60,0.08)', border: '1px solid rgba(229,169,60,0.3)' }}>
+                <div className="boss-tactics" style={{ padding: 11, borderRadius: 9, background: 'color-mix(in srgb,var(--kg-accent) 8%,transparent)', border: '1px solid color-mix(in srgb,var(--kg-accent) 30%,transparent)' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     <Swords size={14} /> Invulnérabilité & Délock
                   </div>

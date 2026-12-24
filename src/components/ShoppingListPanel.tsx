@@ -91,10 +91,9 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
         </div>
 
         {/* 1-click Auto-Travel to Major Resource HDVs */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          <CoordChip x={-32} y={-55} label="HDV Bonta" onTravel={onTravel} compact />
-          <CoordChip x={-25} y={36} label="HDV Brâkmar" onTravel={onTravel} compact />
-          <CoordChip x={4} y={-17} label="HDV Astrub" onTravel={onTravel} compact />
+        <div className={compact?'dd-places':undefined} style={compact?undefined:{display:'flex',flexWrap:'wrap',gap:4}}>
+          {[{x:-32,y:-55,name:'Bonta'},{x:-25,y:36,name:'Brâkmar'},{x:4,y:-17,name:'Astrub'}].map(p=>
+            <div key={p.name}>{compact&&<strong>{p.name}</strong>}<CoordChip {...p} label={'HDV '+p.name} onTravel={onTravel} compact/></div>)}
         </div>
       </div>
 
@@ -114,7 +113,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
           max={9999}
           className="dofus-input tabular-nums"
           style={{ width: 52, padding: '5px 6px', fontSize: 11, textAlign: 'center' }}
-          value={manualQty}
+          aria-label="Quantité" value={manualQty}
           onChange={(e) => setManualQty(Math.max(1, Number(e.target.value) || 1))}
         />
         <button type="submit" className="dofus-btn dofus-btn-primary" style={{ padding: '5px 8px', fontSize: 11 }} title="Ajouter">

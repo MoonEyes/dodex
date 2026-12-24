@@ -602,7 +602,7 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                     </button>
                     <button
                       type="button"
-                      className="dofus-btn dofus-btn-emerald gear-budget"
+                      className="dofus-btn dofus-btn-accent gear-budget"
                       style={{ padding: '7px 10px', fontSize: 11 }}
                       title={`Ouvrir la version économique : ${stuff.lowCostSwap}`}
                       onClick={() => onOpenBuildInStudio(stuff.id, true)}

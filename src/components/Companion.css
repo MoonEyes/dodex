@@ -1,0 +1,294 @@
+
+.dd-settings,.dd-hud {
+  --sun:var(--kg-bright);
+  --line:color-mix(in srgb,var(--sun) 23%,transparent);
+  --mist:color-mix(in srgb,var(--sun) 8%,transparent);
+}
+.dd-preferences {display:flex;flex-direction:column;gap:14px}
+.dd-preferences h2,.dd-preferences button {display:flex;align-items:center;gap:9px}
+.dd-preferences h2 {font-size:21px;letter-spacing:-.5px}
+.dd-preferences svg,.dd-settings .theme-pill-card[aria-pressed=true] {color:var(--sun)}
+.dd-preferences nav {display:flex;flex-wrap:wrap;gap:5px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--kg-bg-panel)}
+.dd-preferences button {
+  position:relative;flex:1;justify-content:center;white-space:nowrap;cursor:pointer;
+  background:none;border:1px solid transparent;color:var(--kg-text-muted);font:inherit;font-weight:600;font-size:12px;
+  border-radius:9px;padding:10px 12px;
+}
+.dd-preferences button[aria-pressed=true],.dd-hud .hud-tab-btn.active {
+  background:linear-gradient(180deg,var(--mist),var(--line));color:var(--sun);
+  border-color:var(--line);box-shadow:inset 0 -1px var(--sun),0 0 16px var(--mist)
+}
+.dd-settings>.dofus-panel,.dd-hud .hud-quest-hero {
+  border:1px solid var(--line);border-radius:15px;
+  background:radial-gradient(ellipse at 0 0,var(--mist),transparent 65%),linear-gradient(135deg,var(--kg-bg-elevated),var(--kg-bg-panel));
+  box-shadow:inset 0 1px #ffffff08,0 8px 20px #0003;
+}
+.dd-settings>.dofus-panel {padding:20px!important}
+.dd-settings>.dofus-panel:hover,.dd-hud .hud-quest-hero:hover {border-color:color-mix(in srgb,var(--sun) 45%,transparent)}
+.dd-settings label:has(input[type=checkbox]:checked) {background:var(--mist);border-color:var(--line)}
+.dd-settings :is(input,select,button):focus-visible,.dd-hud button:focus-visible {outline:2px solid var(--sun);outline-offset:1px}
+.dd-settings .theme-pill-card {min-height:44px}
+.dd-settings button:hover:enabled,.dd-hud button:hover:enabled {box-shadow:0 0 14px var(--mist),inset 0 0 12px var(--mist);color:var(--sun);border-color:var(--line)}
+.dd-hud .dofus-titlebar,.dd-hud .dd-hud-footer {background:var(--kg-bg-panel)!important;border-color:var(--line)!important;flex-shrink:0}
+.dd-hud .hud-tab-strip {background:var(--kg-bg-panel);border-color:var(--line);padding:4px 4px 5px;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.dd-hud .hud-tab-btn {min-width:0;border-radius:7px;border:1px solid transparent;padding:5px 0}
+.dd-hud .hud-tab-label {font-size:clamp(8px,2.95vw,11px);letter-spacing:0;text-transform:none}
+.dd-hud .hud-quest-hero {border-radius:11px}
+.dd-hud-body {min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
+.dd-hud .dd-hud-footer button {min-height:24px}
+.dd-hud[data-size=micro] .hud-quest-hero {border-radius:8px;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ .dd-settings button,.dd-settings>.dofus-panel,.dd-hud button,.dd-hud .hud-tab-btn img,.dd-hud .hud-quest-hero {transition:transform .19s ease,filter .2s,box-shadow .22s,border-color .2s,background-color .2s}
+ .dd-settings button:enabled:hover {transform:translateY(-2px);filter:brightness(1.13)}
+ .dd-hud .hud-tab-btn:hover img {transform:translateY(-1px) scale(1.14);filter:drop-shadow(0 0 4px var(--sun))}
+ .dd-settings button:enabled:active,.dd-hud button:enabled:active {transform:scale(.97)}
+ .dd-settings>.dofus-panel,.dd-hud-body {animation:ddReveal .23s ease-out}
+ @keyframes ddReveal {from {opacity:0;transform:translateY(4px)}}
+}
+
+/* Le compagnon hérite des couleurs du profil. */
+.dd-hud.hud-game-shell {
+ background:radial-gradient(ellipse at 12% 0,color-mix(in srgb,var(--kg-accent) 11%,transparent),transparent 58%),var(--kg-bg-base);
+ border:1px solid color-mix(in srgb,var(--kg-accent) 37%,transparent);box-shadow:inset 0 0 22px color-mix(in srgb,var(--kg-accent) 3%,transparent)
+}
+.dd-hud .dd-quest-heading {flex-direction:column;align-items:stretch!important}
+.dd-hud .dd-quest-heading>div:first-child {flex:auto!important}
+.dd-hud .dd-quest-name {white-space:normal!important;line-height:1.25;overflow-wrap:anywhere}
+.dd-hud .dd-quest-actions {display:flex;align-items:center;gap:4px}
+.dd-hud .dd-quest-actions button {height:24px!important;border-radius:7px!important}
+.dd-hud .dd-quest-actions .dofus-btn-icon {width:24px!important;background:color-mix(in srgb,var(--kg-accent) 4%,transparent);border:1px solid var(--line)}
+.dd-hud .dd-drawer {margin-left:auto;color:var(--sun)!important;border-color:var(--line)!important}
+.dd-hud .dd-series-track {height:2px;background:color-mix(in srgb,var(--kg-accent) 9%,transparent);margin-top:8px}
+.dd-hud .dd-series-track span {display:block;height:100%;background:var(--sun);box-shadow:0 0 7px var(--sun)}
+.dd-hud .hud-size-pill {background:var(--kg-bg-panel);border:1px solid var(--line);padding:2px}
+.dd-hud .hud-size-btn {min-width:20px;height:17px}
+.dd-hud .hud-size-btn.active {background:var(--kg-fill);color:var(--kg-on-accent);box-shadow:0 0 8px color-mix(in srgb,var(--kg-accent) 20%,transparent)}
+.dd-hud .hud-step-focus-card {border:1px solid var(--line);border-radius:12px;background:linear-gradient(140deg,var(--kg-bg-elevated),var(--kg-bg-panel) 48%);box-shadow:inset 0 1px color-mix(in srgb,var(--kg-accent) 5%,transparent)}
+.dd-hud .hud-step-focus-card:before {background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--kg-accent) 66%,transparent),transparent)}
+.dd-hud .dd-guide-source {background:var(--mist)!important;color:var(--sun)!important;border-color:var(--line)!important}
+.dd-hud .dd-hud-footer {padding:6px!important}
+.dd-hud .dd-hud-footer button {border:1px solid var(--line)!important;background:linear-gradient(var(--kg-tint),var(--kg-bg-elevated))!important;color:var(--kg-highlight)!important;min-height:27px}
+.dd-hud :is(.dd-quest-actions,.dd-hud-footer,.hud-step-focus-card,.hud-tab-strip,.dofus-titlebar) button:enabled:hover {
+ border-color:color-mix(in srgb,var(--kg-accent) 53%,transparent)!important;color:var(--kg-highlight)!important;box-shadow:inset 0 0 12px color-mix(in srgb,var(--kg-accent) 11%,transparent),0 0 9px color-mix(in srgb,var(--kg-accent) 13%,transparent)
+}
+.dd-hud[data-size=micro] .dd-quest-heading {flex-direction:row;align-items:center!important}
+.dd-hud[data-size=micro] .dd-quest-actions {gap:2px}
+.dd-hud[data-size=micro] .dd-quest-actions .dofus-btn-icon {width:19px!important}
+@media(prefers-reduced-motion:no-preference) {
+ .dd-hud .dd-series-track span {transition:width .4s ease}
+ .dd-hud button:enabled:hover svg {animation:ddSpark .42s ease-out}
+ .dd-hud :is(.dd-hud-footer,.dd-quest-actions) button:enabled:hover {translate:0 -1px}
+ .dd-hud :is(.dd-hud-footer,.dd-quest-actions) button {transition:translate .16s,box-shadow .2s,transform .15s}
+ .dd-hud .hud-step-focus-card:hover:before {animation:ddShine .8s ease-out}
+ @keyframes ddSpark {50%{scale:1.15;filter:drop-shadow(0 0 4px var(--sun))}}
+ @keyframes ddShine {from{translate:-75% 0}to{translate:0 0}}
+}
+
+/* Outils du compagnon */
+.dd-hud-body:not([data-tool=guide]) {
+
+ --ink:var(--kg-text);
+ --surface:var(--kg-raised);
+ color:var(--ink);
+}
+.dd-hud-body:not([data-tool=guide]) :is(.dofus-panel,.dofus-panel-accent,.dodex-surface-quiet,.dd-card,.dofus-picker-option,.dofus-picker-trigger,.dd-tactic) {
+ background:var(--surface)!important;border:1px solid var(--line)!important;
+ border-radius:11px!important;box-shadow:inset 0 1px color-mix(in srgb,var(--kg-accent) 4%,transparent),0 3px 8px #0002;
+}
+.dd-hud-body:not([data-tool=guide]) :is(.dofus-input,.dofus-picker-trigger) {
+ min-height:32px;border-radius:9px;min-width:0;background:var(--kg-bg-panel);border:1px solid var(--line);color:var(--ink)
+}
+.dd-hud-body:not([data-tool=guide]) .dofus-input:focus {border-color:var(--sun);outline:none;box-shadow:0 0 0 2px var(--mist)}
+.dd-hud-body:not([data-tool=guide]) .dofus-btn {border-radius:8px;min-height:25px}
+.dd-hud-body:not([data-tool=guide]) .dofus-btn-primary,.dd-hud-body[data-tool=stuff] .dofus-btn {
+ background:var(--kg-fill)!important;color:var(--kg-on-accent)!important;
+ border:1px solid var(--kg-bright)!important;box-shadow:0 2px 12px color-mix(in srgb,var(--kg-accent) 14%,transparent),inset 0 1px #fff6;
+}
+.dd-hud-body:not([data-tool=guide]) :is(button:enabled,.dd-card,.dd-places>div,.dofus-panel,.dodex-surface-quiet):hover {
+ border-color:color-mix(in srgb,var(--kg-accent) 57%,transparent)!important;box-shadow:inset 0 0 14px color-mix(in srgb,var(--kg-accent) 7%,transparent),0 0 10px color-mix(in srgb,var(--kg-accent) 8%,transparent)
+}
+.dd-caption {display:flex;align-items:center;gap:8px;margin:5px 1px 2px;font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:800;color:var(--sun)}
+.dd-caption:after {content:"";flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--kg-accent) 45%,transparent),transparent)}
+.dd-caption b,.dd-series b {background:var(--mist);border-radius:6px;padding:3px 6px;font-size:9px;white-space:nowrap;color:var(--sun)}
+.dd-card {min-width:0;text-align:left;color:var(--ink);font:inherit}
+button.dd-card {cursor:pointer}
+.dd-card small,.dd-ach span+span {display:block;color:var(--kg-text-muted);font-size:10px!important;line-height:1.45;font-weight:500;margin-top:3px}
+.dd-series {display:flex;align-items:center;gap:9px;padding:8px 10px;font-size:11.5px;font-weight:700}
+.dd-series span {flex:1}
+.dd-series img {width:29px;height:29px;object-fit:contain;filter:drop-shadow(0 2px 4px #0008)}
+.dd-series svg {color:var(--sun)}
+.dd-hud .dd-series[aria-current],.dd-hud .dd-ach[aria-pressed=true] {border-color:color-mix(in srgb,var(--kg-accent) 53%,transparent)!important;box-shadow:inset 3px 0 var(--sun),inset 0 0 20px var(--mist)}
+.dd-hud .dd-ach,.dd-hud .dd-zaap {padding:8px 10px!important;font-size:11px!important}
+.dd-ach span {display:block;line-height:1.45}
+.dd-tactic {padding:11px!important}
+.dd-tactic li {font-size:11px;line-height:1.5}
+.dd-tactic li::marker {color:var(--sun)}
+.dd-hud .hunt-compass-well {background:radial-gradient(circle,color-mix(in srgb,var(--kg-accent) 14%,transparent),transparent 65%),var(--kg-bg-panel);border-color:var(--line)}
+.dd-hud .hunt-compass-core {box-shadow:0 0 14px var(--mist);border-color:color-mix(in srgb,var(--kg-accent) 55%,transparent);color:var(--kg-highlight)}
+.dd-hud .hunt-dir-key:not(.dofus-btn-primary) {background:linear-gradient(var(--kg-tint),var(--kg-bg-elevated));border:1px solid var(--line);color:var(--kg-highlight)}
+.dd-hud .dd-places {display:grid;grid-template-columns:repeat(auto-fit,minmax(123px,1fr));gap:5px}
+.dd-places>div {display:flex;align-items:flex-start;flex-direction:column;gap:5px;background:#0003;border:1px solid var(--line);border-radius:9px;padding:6px}
+.dd-places strong {font-size:10.5px;color:var(--kg-highlight)}
+.dd-hud .dd-places .coord-chip {padding:3px 4px!important}
+.dd-hud .dd-places .atlas-open {color:var(--sun);border-color:var(--line);background:var(--mist)}
+.dd-zaap .font-mono-coord {white-space:nowrap;padding:4px 6px;border-radius:6px;background:var(--mist)}
+.dd-hud .dd-build {padding:11px!important}
+.dd-build strong {display:block;font-size:13px;margin:7px 0 10px;line-height:1.35}
+.dd-stats,.dd-gear {display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dd-stats {grid-template-columns:1fr 1fr 1.4fr}
+.dd-stats b {padding:6px 2px;text-align:center;background:color-mix(in srgb,var(--kg-accent) 14%,transparent);border:1px solid var(--line);border-radius:7px;color:var(--sun);font-size:11px}
+.dd-gear .dd-card {padding:8px 6px!important;min-height:49px}
+.dd-gear .dd-card img {width:25px!important;height:25px!important}
+.dd-gear .dd-card>div>div:first-child {font-size:9px!important;letter-spacing:.3px;margin-bottom:2px}
+.dd-gear .dd-card>div>div+div {font-size:10.5px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.3}
+.dd-build-top {display:flex;align-items:center;gap:6px}
+.dd-build-top .dd-caption {flex:1;margin:0}
+.dd-build-top .dofus-btn {font-size:10px;padding:4px 7px;white-space:nowrap}
+.dd-hud .dd-build {padding:8px 10px!important}
+.dd-gear .dd-card {padding-block:5px!important;min-height:45px}
+@media(max-width:335px) {
+ .dd-hud-body[data-tool=cart] .dd-places>div {flex-direction:row;align-items:center;justify-content:space-between}
+ .dd-hud-body[data-tool=zaaps] .dd-places {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .dd-hud-body:not([data-tool=guide]) :is(.dd-card,.dd-places>div,.dofus-panel,.dodex-surface-quiet,.dd-card img,.hunt-dir-key) {
+ transition:translate .18s ease,scale .2s ease,filter .22s,box-shadow .22s,border-color .2s
+ }
+ .dd-hud .dd-card:hover {translate:0 -1px}
+ .dd-hud .dd-card:hover img {scale:1.13;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--kg-accent) 44%,transparent))}
+ .dd-hud .hunt-dir-key:hover {scale:1.05;filter:brightness(1.18)}
+ .dd-hud .dd-series:hover svg,.dd-zaap:hover .font-mono-coord {translate:2px 0}
+ .dd-hud .dd-card {animation:ddReveal .2s ease backwards}
+ .dd-hud .dd-card:nth-child(2n) {animation-delay:35ms}
+ .dd-hud .dd-card:nth-child(3n) {animation-delay:65ms}
+}
+
+/* XS · suivi de quête */
+.dd-hud[data-size=micro] {
+ --edge:color-mix(in srgb,var(--kg-accent) 33%,transparent);
+
+ background:radial-gradient(ellipse at 0 25%,color-mix(in srgb,var(--kg-accent) 10%,transparent),transparent 70%),var(--kg-bg-panel);
+ border:1px solid color-mix(in srgb,var(--kg-accent) 35%,transparent);border-radius:12px;
+}
+.dd-hud[data-size=micro] .dofus-titlebar {height:29px;min-height:29px;padding:2px 6px!important;background:linear-gradient(var(--kg-bg-elevated),var(--kg-bg-panel))!important}
+.dd-hud[data-size=micro] .dd-hud-body {padding:4px 6px 6px!important}
+.dd-hud[data-size=micro] .dd-guide-layout:has(.dd-series-head) {flex:1 0 181px;gap:4px!important;min-height:181px}
+.dd-hud[data-size=micro] .dd-series-head {
+ flex:none;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--kg-accent) 19%,transparent),transparent 70%),linear-gradient(105deg,var(--kg-tint),var(--kg-bg-panel));
+ padding:4px 6px!important;border-radius:9px;border:1px solid var(--edge);box-shadow:inset 0 1px color-mix(in srgb,var(--kg-accent) 5%,transparent);
+}
+.dd-hud[data-size=micro] .dd-series-head .dd-quest-name {white-space:nowrap!important;font-size:12px!important}
+.dd-hud[data-size=micro] .dd-quest-heading>div:first-child {gap:4px!important}
+.dd-hud[data-size=micro] .dd-series-head .dd-quest-heading {gap:4px!important}
+.dd-hud[data-size=micro] .dd-series-head button[title$="Changer de série"] {font-size:9px!important}
+.dd-hud[data-size=micro] .dd-quest-heading>div:first-child button {cursor:pointer!important}
+.dd-hud[data-size=micro] .dd-quest-heading>div:first-child>button {
+ border-radius:50%!important;box-shadow:0 0 9px color-mix(in srgb,var(--kg-accent) 19%,transparent),inset 0 0 6px color-mix(in srgb,var(--kg-accent) 13%,transparent)!important
+}
+.dd-hud[data-size=micro] .dd-quest-actions .dofus-btn-icon {width:20px!important;height:22px!important}
+.xs-step {display:flex;flex-direction:column;flex:1;min-height:0;gap:4px;padding:0 2px;color:var(--kg-text)}
+.xs-step button:not(.coord-chip) {
+ display:inline-flex;justify-content:center;align-items:center;gap:3px;cursor:pointer;flex:none;
+ border-radius:7px;border:1px solid var(--edge);background:linear-gradient(var(--kg-tint),var(--kg-bg-elevated));
+ color:var(--kg-bright);font-weight:650;font-size:10px;padding:0 5px;box-shadow:inset 0 1px #ffffff08
+}
+.xs-step button:disabled {opacity:.33;cursor:default}
+.xs-status,.xs-links,.xs-actions {display:flex;align-items:center;gap:4px;flex-shrink:0}
+.xs-status {height:20px;font-size:10px;white-space:nowrap}
+.xs-status img {width:15px;height:15px;object-fit:contain}
+.xs-status strong {font-size:9px;color:var(--sun);letter-spacing:.65px;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+.xs-status span {margin-left:auto;color:var(--kg-text-muted);font-variant-numeric:tabular-nums}
+.xs-status button {height:20px}
+.xs-status button[aria-expanded=true] svg {rotate:180deg}
+.xs-track {height:2px;margin:1px 5px 2px;flex:none;background:linear-gradient(90deg,color-mix(in srgb,var(--kg-accent) 50%,transparent),color-mix(in srgb,var(--kg-accent) 28%,transparent),color-mix(in srgb,var(--kg-accent) 50%,transparent))}
+.xs-track i {display:block;position:relative;height:100%;background:var(--kg-bright);box-shadow:0 0 6px var(--kg-accent)}
+.xs-track i:after {content:"";position:absolute;right:-3px;top:-2px;transform:rotate(45deg);width:6px;height:6px;background:var(--kg-highlight);border:1px solid var(--kg-accent);box-shadow:0 0 6px color-mix(in srgb,var(--kg-accent) 67%,transparent)}
+.xs-text {flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--kg-accent) transparent;font-size:11.5px;line-height:1.26;overflow-wrap:anywhere;padding:0 2px;outline-offset:-1px}
+.xs-text strong {text-wrap:pretty;font-weight:650;color:var(--kg-text)}
+.xs-text div,.xs-text small {display:block;color:var(--sun);margin:4px 0}
+.xs-text p {margin:5px 0;color:var(--kg-text-muted);line-height:1.4}
+.xs-links {justify-content:space-between;flex-wrap:wrap;max-height:48px;overflow:auto;scrollbar-width:thin}
+.xs-links:empty {display:none}
+.xs-links button {height:22px}
+.xs-links>button:not(.coord-chip) {flex:1 0 auto}
+.xs-links .atlas-link {gap:4px}
+.xs-links img {width:12px;height:12px}
+.xs-links .coord-chip {padding:2px 5px!important;border-radius:7px;color:var(--sun)}
+.xs-links .atlas-open {padding:3px!important}
+.xs-actions {gap:5px}
+.xs-actions button {height:29px;width:32px}
+.xs-actions button.xs-confirm {position:relative;overflow:hidden;flex:1;background:var(--kg-fill);color:var(--kg-on-accent);border-color:var(--kg-highlight);font-size:11.5px;font-weight:800;box-shadow:0 2px 10px color-mix(in srgb,var(--kg-accent) 16%,transparent),inset 0 1px #fff9}
+.xs-actions button[aria-pressed=true] {background:#143026;border-color:#6ebe90;color:#aeefc9}
+.dd-hud .xs-step button:enabled:hover {border-color:var(--kg-bright);filter:brightness(1.13);box-shadow:0 0 10px color-mix(in srgb,var(--kg-accent) 27%,transparent),inset 0 0 9px color-mix(in srgb,var(--kg-accent) 9%,transparent)}
+.xs-empty {font-size:11px;text-align:center;padding:12px}
+@media(prefers-reduced-motion:no-preference){
+ .xs-track i {transition:width .34s ease}
+ .xs-text {animation:ddReveal .18s ease-out}
+ .xs-confirm:after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,#fffa 50%,transparent 75%);translate:-110% 0}
+ .xs-confirm:hover:after {translate:110% 0;transition:translate .52s}
+ .xs-actions button:hover:enabled {translate:0 -1px}
+ .dd-hud[data-size=micro] .dd-series-head:hover img {filter:drop-shadow(0 0 4px var(--sun))}
+}
+
+/* Les outils restent accessibles pendant le défilement. */
+.dd-hud .hud-tab-strip {flex:none;gap:3px;padding:4px 6px 6px;background:linear-gradient(var(--kg-bg-panel),var(--kg-bg-base))}
+.dd-hud .hud-tab-btn {color:var(--kg-text-muted);padding:5px 0 6px}
+.dd-hud .hud-tab-btn.active {color:var(--kg-highlight);background:linear-gradient(var(--mist),var(--line))}
+.dd-hud .hud-tab-btn.active img {filter:drop-shadow(0 0 5px var(--kg-border-accent))}
+
+.dd-hud .hud-tab-btn:hover {background-color:var(--mist)}
+.dd-hud .hud-tab-label {font-size:clamp(9px,2.95vw,11px);font-weight:600}
+.dd-hud .dd-hud-footer {display:grid!important;grid-template-columns:2fr 1fr}
+.dd-hud .dd-hud-footer>div {display:grid!important;grid-template-columns:auto 1fr}
+.dd-hud .dd-hud-footer button {display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;font-size:10px!important}
+.dd-hud .dd-hud-footer>div>button:last-child {color:var(--sun)!important;border-color:var(--line)!important;background:var(--kg-raised)!important}
+.dd-hud .dd-count {margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--sun);white-space:nowrap}
+.dd-hud .dd-quest-actions button {white-space:nowrap}
+.dd-hud .dd-quest-actions button[aria-pressed=true] {color:var(--sun)!important;background:var(--mist)!important;border-color:var(--line)!important}
+.dd-hud .dd-step-nav button {padding:0 6px!important;height:32px;min-width:32px;border-radius:8px;font-size:11px!important}
+.dd-hud .dd-step-nav .dd-advance,.dd-hud .dd-step-nav .dd-advance:hover:enabled {
+ background:var(--kg-fill);color:var(--kg-on-accent)!important;border:1px solid var(--kg-border-accent);box-shadow:0 3px 14px var(--mist)
+}
+.dd-hud .dd-step-nav .dd-advance:hover:enabled {filter:brightness(1.1);box-shadow:0 0 13px var(--line)}
+.dd-hud .dd-series-head {background:var(--kg-raised)}
+.dd-hud .dd-series-track span {background:linear-gradient(90deg,var(--kg-secondary),var(--kg-accent));position:relative}
+.dd-hud .dd-series-track span:after {content:"";position:absolute;right:-2px;top:-1px;width:4px;height:4px;rotate:45deg;background:var(--kg-highlight);box-shadow:0 0 5px var(--sun)}
+.dd-hud .dd-locations .atlas-open {background:var(--mist);border-color:var(--line);color:var(--sun)}
+.dd-hud .dd-locations .dofus-btn {padding:4px 6px!important}
+.dd-hud .dd-guide-layout .hud-step-focus-card {background:var(--kg-raised)}
+.dd-hud[data-size=compact] .dd-hud-body {padding:6px!important}
+.dd-hud[data-size=compact] .dd-series-head {padding:6px 8px!important}
+.dd-hud[data-size=compact] .dd-quest-heading,.dd-hud[data-size=compact] .dd-guide-layout {gap:5px!important}
+.dd-hud[data-size=compact] .dd-series-track {margin-top:5px}
+.dd-hud[data-size=compact] .hud-step-focus-card {padding:7px 8px!important;gap:6px!important}
+.dd-hud[data-size=compact] .dd-locations {gap:4px!important}
+.dd-hud[data-size=compact] .dd-locations .dofus-btn {font-size:10px!important;padding:4px 5px!important}
+.dd-hud[data-size=compact] .dd-hud-footer {padding:4px!important}
+.dd-hud[data-size=compact] .hud-tab-btn {padding:3px 0 4px}
+.dd-hud[data-size=compact] .dd-step-nav {padding-top:4px!important}
+
+/* Même cristal que le rail latéral, pivoté sous l’outil actif. */
+.dd-hud .hud-tab-strip {padding-bottom:8px}
+.dd-hud .hud-tab-btn.active {box-shadow:inset 0 0 12px var(--mist);border-bottom-color:transparent}
+.hud-crest-track {
+  position:absolute;bottom:7px;inset-inline:4.5px;height:0;
+  pointer-events:none;z-index:4;
+}
+.hud-crest-track span {position:relative;display:block;height:1px}
+.hud-crest-track span:before {
+  content:"";position:absolute;inset:0 1px;
+  background:linear-gradient(90deg,transparent,var(--kg-accent),var(--kg-highlight),var(--kg-secondary),transparent);
+  box-shadow:0 0 7px var(--kg-border-accent)
+}
+.hud-crest-track .nav-rail-crest {
+  left:50%;width:11px;height:36px;transform:translate(-50%,-50%) rotate(-90deg);
+  animation:crestBreath 3.2s ease-in-out infinite;
+}
+.dd-hud[data-size=micro] :is(.dd-series-head,.dd-custom-head) {padding-left:14px!important}
+.dd-hud[data-size=micro] .nav-rail-crest {width:10px;height:33px;left:1px;animation:crestBreath 3.2s ease-in-out infinite}
+@media(prefers-reduced-motion:no-preference){
+ .hud-crest-track span {transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+}
+@media(prefers-reduced-motion:reduce){
+ .dd-hud .nav-rail-crest,.dd-hud .nav-rail-crest-core {animation:none!important}
+}

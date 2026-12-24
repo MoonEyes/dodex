@@ -832,7 +832,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    className="dofus-btn dofus-btn-emerald"
+                    className="dofus-btn dofus-btn-accent"
                     style={{ padding: '3px 7px', fontSize: 10, whiteSpace: 'nowrap' }}
                     onClick={handleCompleteHunt}
                     title="Marquer cette chasse comme terminée"
@@ -1046,7 +1046,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          className="dofus-btn dofus-btn-emerald"
+                          className="dofus-btn dofus-btn-accent"
                           style={{ padding: '3px 7px', fontSize: 10 }}
                           onClick={() => handlePhorreurJump(step, true)}
                           title="Valider que le Phorreur est sur cette map"

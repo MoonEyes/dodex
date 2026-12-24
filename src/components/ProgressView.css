@@ -1,0 +1,74 @@
+.pg{--jewel:var(--kg-accent);--gold:var(--kg-bright);--rim:color-mix(in srgb,var(--kg-accent) 17%,transparent);color:var(--kg-text);font-size:12px;container-type:inline-size;padding-bottom:24px}
+.pg header,.pg aside,.pg article,.pg-egg{position:relative;isolation:isolate;border:1px solid var(--rim);border-radius:16px;background:linear-gradient(140deg,var(--kg-bg-elevated),var(--kg-bg-panel) 80%);overflow:hidden}
+.pg header{display:flex;align-items:center;gap:22px;padding:24px;background:radial-gradient(ellipse at 9% 120%,color-mix(in srgb,var(--kg-accent) 13%,transparent),transparent 58%),linear-gradient(112deg,var(--kg-bg-elevated),var(--kg-bg-panel));border-color:color-mix(in srgb,var(--kg-accent) 32%,transparent)}
+.pg header:before,.pg-egg:before,.pg aside:before,.pg article:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--jewel) 16%,transparent),transparent 74%);transition:opacity .28s}
+.pg header:before{background:radial-gradient(circle,color-mix(in srgb,var(--kg-accent) 54%,transparent) 1px,transparent 1.4px) 0 0/123px 71px,radial-gradient(circle,color-mix(in srgb,var(--kg-accent) 27%,transparent) .7px,transparent 1px) 7px 21px/52px 63px;animation:pgStars 20s linear infinite}
+.pg h2{font-size:clamp(20px,2.4vw,32px);line-height:1.15;letter-spacing:-.04em;margin:5px 0;overflow-wrap:anywhere}
+.pg p,.pg footer{color:var(--kg-text-muted);line-height:1.5;font-size:11.5px;margin:6px 0}
+.pg small{color:var(--gold);font-size:10px;font-weight:700;letter-spacing:1.25px;text-transform:uppercase;display:flex;gap:6px;align-items:center}
+.pg button{cursor:pointer;color:inherit;font:inherit}
+.pg-seal,.pg-medal{display:grid;place-items:center;flex:none;color:var(--gold);width:88px;height:88px;border-radius:50%;background:conic-gradient(var(--kg-bright) var(--angle),var(--kg-tint) 0);box-shadow:0 0 26px color-mix(in srgb,var(--kg-accent) 16%,transparent);outline:1px solid color-mix(in srgb,var(--kg-accent) 38%,transparent);outline-offset:5px}
+.pg-seal span{width:calc(100% - 6px);height:calc(100% - 6px);border-radius:50%;background:radial-gradient(circle at 50% 95%,color-mix(in srgb,var(--kg-accent) 45%,var(--kg-bg-panel)),var(--kg-bg-panel) 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:26px;font-weight:800}
+.pg-id{flex:1;min-width:145px;max-width:380px}
+.pg-meter{height:4px;background:#fff1;border-radius:10px;margin:10px 0 4px;overflow:hidden}
+.pg-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--jewel),var(--kg-highlight));transition:width .5s ease}
+.pg-summary,.pg-tools,.pg-switch,.pg-boss,.pg-actions{display:flex;gap:7px;align-items:center}
+.pg-summary{flex:1;justify-content:center}
+.pg-summary button,.pg-goal,.pg-switch button,.pg-tools input,.pg-tools select{background:var(--kg-bg-panel);border:1px solid var(--rim);border-radius:11px;padding:12px;color:var(--kg-text-muted);transition:background .22s,border-color .22s,transform .25s}
+.pg-summary button{display:grid;gap:6px;justify-items:center;flex:1;max-width:140px;font-size:11px}
+.pg-summary svg,.pg-won .pg-boss,.pg-won .dofus-btn,.pg-badge .dofus-btn[aria-pressed=true]{color:var(--gold)}
+.pg-summary strong{font-size:22px;color:var(--kg-text)}
+.pg em{font-size:12px;font-style:normal;color:var(--kg-text-muted)}
+.pg-goal{flex:1;max-width:315px;text-align:left;padding:16px;min-width:170px}
+.pg-goal strong{display:flex;justify-content:space-between;font-size:15px;color:var(--kg-text);margin-top:12px}
+.pg-tools{justify-content:space-between;flex-wrap:wrap;margin:15px 0}
+.pg-switch button{padding:7px 11px;font-size:11px}
+.pg button:is(.pg-goal,.pg-summary button,.pg-switch button):is(:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--kg-accent) 14%,transparent);border-color:color-mix(in srgb,var(--kg-accent) 40%,transparent);color:var(--gold)}
+.pg-shelf{display:grid;grid-template-columns:1fr clamp(258px,24%,330px);gap:14px;align-items:start}
+.pg-grid,.pg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(141px,1fr));gap:11px}
+.pg-cards{grid-template-columns:repeat(auto-fill,minmax(245px,1fr));margin-top:14px}
+.pg-egg,.pg article,.pg aside{animation:pgAppear .32s ease backwards;padding:17px;transition:transform .26s,border-color .26s,box-shadow .26s}
+.pg-egg{padding:14px 12px;text-align:center;min-height:180px}
+.pg-egg>span{position:absolute;right:11px;top:11px;color:var(--kg-text-muted)}
+.pg-won>span{color:var(--kg-bright)}
+.pg-egg:before{opacity:.42}
+.pg-egg:is(:hover,[aria-pressed=true],.pg-won):before{opacity:1}
+.pg-egg:is(:hover,[aria-pressed=true]),.pg article:hover,.pg-won{border-color:color-mix(in srgb,var(--jewel) 63%,color-mix(in srgb,var(--kg-accent) 20%,transparent));box-shadow:0 6px 19px #0005,inset 0 0 21px color-mix(in srgb,var(--jewel) 10%,transparent)}
+.pg-egg:hover,.pg article:hover{transform:translateY(-3px)}
+.pg-egg:after,.pg article:after{content:'';position:absolute;inset:0;pointer-events:none;translate:-110%;background:linear-gradient(115deg,transparent 35%,color-mix(in srgb,var(--kg-accent) 7%,transparent) 50%,transparent 65%)}
+.pg-egg:hover:after,.pg article:hover:after{animation:pgGleam .68s ease-out}
+.pg-orb{display:grid;place-items:center;width:78px;height:78px;margin:9px auto 16px;position:relative;border-radius:50%;background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--jewel) 27%,transparent),var(--kg-bg-panel) 75%);box-shadow:0 0 21px color-mix(in srgb,var(--jewel) 13%,transparent)}
+.pg-orb:before{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px solid color-mix(in srgb,var(--jewel) 40%,transparent);border-top-color:var(--kg-highlight);transition:transform .55s}
+.pg-egg:hover .pg-orb:before{transform:rotate(130deg)}
+.pg-orb img{width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 5px 8px #0009);transition:scale .3s,filter .3s}
+.pg-egg:not(.pg-won):not(:hover):not([aria-pressed=true]) img{filter:saturate(.6) brightness(.8)}
+.pg-egg:hover img,.pg-won img{scale:1.1;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--jewel) 55%,transparent))}
+.pg aside{position:sticky;top:0;padding:19px}
+.pg aside .pg-orb{width:113px;height:113px;margin:24px auto;animation:pgFloat 4s ease-in-out infinite alternate}
+.pg aside h2{font-size:21px}
+.pg hr{border:0;border-top:1px solid var(--rim);margin:16px 0}
+.pg aside button,.pg article .dofus-btn{width:100%;justify-content:center;margin-top:10px}
+.pg .dofus-btn-primary{color:var(--kg-on-accent);font-weight:700}
+.pg article{display:flex;flex-direction:column;align-items:stretch}
+.pg article h3{margin-top:7px;font-size:16px}
+.pg article p{flex:1}
+.pg-boss{background:transparent;border:none;text-align:left;padding-bottom:12px}
+.pg-boss img{width:42px;height:42px;object-fit:contain}
+.pg-boss:hover{color:var(--gold)}
+.pg-medal{width:60px;height:60px;margin:8px auto 22px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--jewel) 22%,var(--kg-bg-elevated)),var(--kg-bg-panel));color:var(--jewel);outline-color:var(--jewel);transition:transform .25s}
+.pg-badge:not(.pg-won) .pg-medal{filter:grayscale(.8);opacity:.67}
+.pg-badge:hover .pg-medal{transform:scale(1.09) rotate(5deg)}
+.pg button:disabled{cursor:default}
+.pg footer,.pg-empty{padding:18px;text-align:center}
+@container(max-width:920px){.pg header{flex-wrap:wrap;gap:14px;padding:16px}.pg-seal{width:69px;height:69px}.pg-goal{min-width:170px;padding:10px}.pg-summary button{padding:9px}.pg-grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}}
+@container(max-width:680px){.pg-shelf{grid-template-columns:1fr}.pg aside{grid-row:1;position:relative}.pg-goal{max-width:none}.pg-summary{min-width:260px}}
+@keyframes pgAppear{from{opacity:0;transform:translateY(7px)}}
+@keyframes pgGleam{to{translate:110%}}
+@keyframes pgStars{to{background-position:123px -71px,59px -42px}}
+@keyframes pgFloat{to{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.pg *,.pg *:before,.pg *:after{animation:none!important;transition:none!important}}
+
+.pg-medal{position:relative}
+.pg-medal b{position:absolute;bottom:-12px;background:var(--kg-bg-elevated);border:1px solid var(--jewel);border-radius:8px;min-width:26px;font-size:10px;padding:2px 6px;text-align:center}
+.pg-egg.pg-won>span{animation:pgUnlock .55s ease-out}
+@keyframes pgUnlock{from{transform:scale(2.4) rotate(-35deg);opacity:0}to{transform:none;opacity:1}}

@@ -1,3 +1,4 @@
+import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, Sparkles, Trash2, Users } from 'lucide-react';
 import { CharacterProfile, DofusWindowInfo } from '../types/dofus';
@@ -158,10 +159,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)' }}>
               {editingId ? 'Modifier le personnage' : 'Créer un nouveau personnage'}
             </h3>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <FilterGroup label="Genre du personnage" style={{ display: 'flex', gap: 6 }}>
               <button
                 type="button"
-                className={`dofus-btn ${gender === 'male' ? 'dofus-btn-primary' : ''}`}
+                aria-pressed={gender === 'male'} className={`dofus-btn ${gender === 'male' ? 'dofus-btn-primary' : ''}`}
                 style={{ padding: '4px 10px', fontSize: 11 }}
                 onClick={() => setGender('male')}
               >
@@ -169,13 +170,13 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               </button>
               <button
                 type="button"
-                className={`dofus-btn ${gender === 'female' ? 'dofus-btn-primary' : ''}`}
+                aria-pressed={gender === 'female'} className={`dofus-btn ${gender === 'female' ? 'dofus-btn-primary' : ''}`}
                 style={{ padding: '4px 10px', fontSize: 11 }}
                 onClick={() => setGender('female')}
               >
                 Féminin
               </button>
-            </div>
+            </FilterGroup>
           </div>
 
           {/* 20 Official Dofus Classes Grid */}
@@ -467,13 +468,13 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                         width: 28,
                         height: 28,
                         borderRadius: 7,
-                        background: unlocked ? `${rm.bannerAccent}2c` : 'rgba(0,0,0,0.48)',
+                        background: unlocked ? `color-mix(in srgb,var(--kg-accent) 17%,transparent)` : 'rgba(0,0,0,0.48)',
                         border: unlocked
-                          ? `1px solid ${rm.bannerAccent}`
+                          ? `1px solid var(--kg-accent)`
                           : inProgress
                             ? '1px dashed color-mix(in srgb, var(--kg-accent) 60%, transparent)'
                             : '1px solid rgba(255,255,255,0.065)',
-                        boxShadow: unlocked ? `0 0 10px ${rm.bannerAccent}38` : 'none',
+                        boxShadow: unlocked ? `0 0 10px color-mix(in srgb,var(--kg-accent) 22%,transparent)` : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',

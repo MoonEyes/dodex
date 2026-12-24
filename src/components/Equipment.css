@@ -35,7 +35,7 @@
   height: 1px;
   opacity: .35;
   transform: scaleX(.35);
-  background: linear-gradient(90deg, transparent, var(--kg-accent), #fffce5, var(--kg-accent), transparent);
+  background: linear-gradient(90deg, transparent, var(--kg-accent), var(--kg-highlight), var(--kg-accent), transparent);
   transition: transform .48s ease-out, opacity .28s;
 }
 .gear-build:is(:hover,:focus-within)::after { transform: scaleX(1); opacity: 1; }

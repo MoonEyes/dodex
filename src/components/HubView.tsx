@@ -1,3 +1,4 @@
+import {progress} from './progress';
 import { DofusUnityCanvas, getOfficialUnityColors } from './DofusUnityCanvas';
 import { getWearableUnitySkins } from './CosmeticShowroom';
 import { SectionNav } from './EclipseNav';
@@ -38,7 +39,7 @@ interface HubViewProps {
   activeRoadmap: DofusRoadmap;
   guideFocus: ActiveGuideFocus;
   dofusWindows: DofusWindowInfo[];
-  onNavigate: (tab: 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
+  onNavigate: (tab: 'progress' | 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
   onResumeActiveGuide: () => void;
   onFollowInHud: (focus: ActiveGuideFocus) => void;
@@ -78,12 +79,9 @@ export const HubView: React.FC<HubViewProps> = ({
     allActiveQuests.find((q) => !profile.completedQuestIds.includes(q.dofusdbId));
   const nextCoord = nextQuest?.steps[0]?.coords?.[0];
 
-  const unlockedDofusCount = DOFUS_ROADMAPS.filter((rm) => {
-    const qList = rm.phases.flatMap((p) => p.quests);
-    return qList.length > 0 && qList.every((q) => profile.completedQuestIds.includes(q.dofusdbId));
-  }).length;
+  const {owned:unlockedDofusCount,title:badgeTitle,rank}=progress(profile);
 
-  const doneAchCount = (profile.completedAchievements || []).length;
+  const doneAchCount = DUNGEON_BOSSES.flatMap(b=>b.achievements).filter(a=>profile.completedAchievements?.includes(a.id)).length;
   const totalAchCount = DUNGEON_BOSSES.reduce((acc, b) => acc + b.achievements.length, 0);
 
   const eligible = META_STUFFS.filter(s => s.levelBracket <= profile.level);
@@ -162,7 +160,7 @@ export const HubView: React.FC<HubViewProps> = ({
             {[-1,1].map(d=><button key={d} aria-label={d<0?'Rotation gauche':'Rotation droite'} onClick={()=>turn(a=>(a+d+8)%8)}>{d<0?'‹':'›'}</button>)}
           </div>
           <div className="ec-intro">
-            <small>{cls.name} · Niv. {profile.level} · {profile.server}</small>
+            <small>{cls.name} · Niv. {profile.level} · {profile.server} · Rang {rank}{badgeTitle?' · '+badgeTitle:''}</small>
             <h1 className="font-dofus">Bienvenue, {profile.name}</h1>
             <p>{dofusWindows.length ? 'Dofus ouvert' : 'Dofus hors ligne'} · {profile.pinnedQuestIds.length === 0 ? 'Aucune quête épinglée' : profile.pinnedQuestIds.length === 1 ? '1 quête épinglée' : profile.pinnedQuestIds.length + ' quêtes épinglées'}</p>
             <div>
@@ -180,10 +178,10 @@ export const HubView: React.FC<HubViewProps> = ({
         {/* QUIET BORDERLESS TONAL KPI STRIP (Staggered Entrance!) */}
         <div className="stagger-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10, position: 'relative', zIndex: 2 }}>
           {[
-            { icon: ScrollText, label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: '#faf9fd', onClick: () => onNavigate('quests') },
-            { icon: Egg, label: 'Dofus complétés', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', onClick: () => onNavigate('dofus') },
+            { icon: ScrollText, label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: 'var(--kg-highlight)', onClick: () => onNavigate('quests') },
+            { icon: Egg, label: 'Dofus obtenus', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', onClick: () => onNavigate('progress') },
             { icon: Swords, label: 'Succès Boss', value: `${doneAchCount} / ${totalAchCount}`, sub: 'Donjons & Délocks', color: 'var(--kg-secondary)', onClick: () => onNavigate('dungeons') },
-            { icon: Flame, label: 'Série en cours', value: `${pctActive}%`, sub: `${doneActive}/${allActiveQuests.length} · ${activeRoadmap.name}`, color: '#4ade80', onClick: onResumeActiveGuide },
+            { icon: Flame, label: 'Série en cours', value: `${pctActive}%`, sub: `${doneActive}/${allActiveQuests.length} · ${activeRoadmap.name}`, color: 'var(--kg-accent)', onClick: onResumeActiveGuide },
           ].map((kpi) => (
             <button
               key={kpi.label}
@@ -247,7 +245,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 style={{ width: 46, height: 46, objectFit: 'contain' }}
               />
               <div>
-                <h3 className="font-dofus" style={{ fontSize: 16, color: '#fff' }}>
+                <h3 className="font-dofus" style={{ fontSize: 16, color: 'var(--kg-accent)' }}>
                   {guideFocus.kind === 'category' ? guideFocus.categoryName : activeRoadmap.name}
                 </h3>
                 <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
@@ -255,7 +253,7 @@ export const HubView: React.FC<HubViewProps> = ({
                     ? 'Série officielle DofusDB · Synchronisée avec le HUD'
                     : (
                       <>
-                        Prochaine étape : <strong style={{ color: '#fff' }}>{nextQuest?.name || 'Terminé !'}</strong>
+                        Prochaine étape : <strong style={{ color: 'var(--kg-accent)' }}>{nextQuest?.name || 'Terminé !'}</strong>
                       </>
                     )}
                 </div>
@@ -571,7 +569,7 @@ export const HubView: React.FC<HubViewProps> = ({
             title: 'Guides & Quêtes',
             desc: 'Suivi actif, 14 Dofus, séries par zone, 1 998 quêtes & débutant',
             img: DOFUS_UI_ICONS.guidesDofus,
-            accent: '#E5A93C',
+            accent: 'var(--kg-accent)',
             tab: 'dofus' as const,
           },
           {
@@ -592,7 +590,7 @@ export const HubView: React.FC<HubViewProps> = ({
             title: 'Farm & Ocre',
             desc: 'Chasse au Trésor, 286 Archis Ocre, Avis & Songes 200',
             img: DOFUS_UI_ICONS.dofusOcre,
-            accent: '#F59E0B',
+            accent: 'var(--kg-secondary)',
             tab: 'ocre' as const,
           },
         ].map((card) => (
@@ -608,7 +606,7 @@ export const HubView: React.FC<HubViewProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
-              ['--mod-glow' as string]: `${card.accent}44`,
+              ['--mod-glow' as string]: `color-mix(in srgb, ${card.accent} 27%, transparent)`,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -618,8 +616,8 @@ export const HubView: React.FC<HubViewProps> = ({
                   width: 38,
                   height: 38,
                   borderRadius: 10,
-                  background: `linear-gradient(180deg, ${card.accent}24 0%, ${card.accent}0c 100%)`,
-                  border: `1px solid ${card.accent}52`,
+                  background: `linear-gradient(180deg, color-mix(in srgb, ${card.accent} 14%, transparent) 0%, color-mix(in srgb, ${card.accent} 5%, transparent) 100%)`,
+                  border: `1px solid color-mix(in srgb, ${card.accent} 32%, transparent)`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -693,9 +691,9 @@ export const HubView: React.FC<HubViewProps> = ({
             type="button"
             className="dofus-btn"
             style={{ padding: '3px 9px', fontSize: 10.5 }}
-            onClick={() => onNavigate('dofus')}
+            onClick={() => onNavigate('progress')}
           >
-            Tous les guides
+            Ma collection
           </button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
@@ -703,7 +701,7 @@ export const HubView: React.FC<HubViewProps> = ({
             const qs = rm.phases.flatMap((ph) => ph.quests);
             const done = qs.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length;
             const pct = qs.length > 0 ? Math.round((done / qs.length) * 100) : 0;
-            const unlocked = pct === 100;
+            const unlocked = pct === 100 || profile.ownedEggs?.includes(rm.id);
             const isCurrent = activeRoadmap.id === rm.id;
             return (
               <button
@@ -723,14 +721,14 @@ export const HubView: React.FC<HubViewProps> = ({
                   alignItems: 'center',
                   gap: 4,
                   border: unlocked
-                    ? `1px solid ${rm.bannerAccent}`
+                    ? `1px solid var(--kg-accent)`
                     : isCurrent
-                      ? `1px solid color-mix(in srgb, ${rm.bannerAccent} 55%, transparent)`
+                      ? `1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)`
                       : '1px solid rgba(255,255,255,0.06)',
                   background: unlocked
-                    ? `${rm.bannerAccent}20`
+                    ? `color-mix(in srgb,var(--kg-accent) 13%,transparent)`
                     : isCurrent
-                      ? `${rm.bannerAccent}10`
+                      ? `color-mix(in srgb,var(--kg-accent) 6%,transparent)`
                       : 'rgba(255,255,255,0.02)',
                   transition: 'transform 0.14s ease, border-color 0.14s ease',
                 }}
@@ -743,7 +741,7 @@ export const HubView: React.FC<HubViewProps> = ({
                     height: 28,
                     objectFit: 'contain',
                     opacity: unlocked ? 1 : pct > 0 ? 0.9 : 0.45,
-                    filter: unlocked ? `drop-shadow(0 0 6px ${rm.bannerAccent}88)` : 'none',
+                    filter: unlocked ? `drop-shadow(0 0 6px color-mix(in srgb,var(--kg-accent) 53%,transparent))` : 'none',
                   }}
                 />
                 <span
@@ -760,7 +758,7 @@ export const HubView: React.FC<HubViewProps> = ({
                   {rm.name.replace(/^Dofus\s+(du\s+|des\s+)?/i, '')}
                 </span>
                 <div style={{ width: '80%', height: 3, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                  <div style={{ width: `${pct}%`, height: '100%', background: rm.bannerAccent }} />
+                  <div style={{ width: `${pct}%`, height: '100%', background: 'var(--kg-bright)' }} />
                 </div>
               </button>
             );
@@ -794,7 +792,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 padding: '8px 10px',
                 borderRadius: 8,
                 background: 'rgba(0,0,0,0.32)',
-                border: `1px solid ${g.bannerAccent}44`,
+                border: `1px solid color-mix(in srgb,var(--kg-accent) 27%,transparent)`,
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
