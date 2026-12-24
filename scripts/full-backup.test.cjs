@@ -1,0 +1,176 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+
+require.extensions['.ts'] = (module, filename) => {
+  const { outputText } = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  module._compile(outputText, filename);
+};
+
+const { createBackup, parseBackup, mergeById, restoreBackup, STATE_KEYS } = require('../src/services/backup.ts');
+const { pushCloudBackup, pullCloudBackup } = require('../src/services/cloudSync.ts');
+
+const FAKE = 'FAUSSE-CLE-DE-TEST';
+const BUILDS = 'dodex_community_builds_v1';
+const cfg = { supabaseUrl: 'https://exemple.invalid', supabaseAnonKey: 'fausse-anon', syncPassphrase: 'fausse-phrase' };
+const settings = { aiApiKey: FAKE, themePreset: 'aurora' };
+const profile = {
+  id: 'p1', name: 'Test', classId: 3, gender: 'female', server: 'Test', level: 42, dofusWindowTitle: '',
+  completedQuestIds: [1, 2], completedStepIds: ['a'], completedAchievements: ['s'], ownedEggs: [], pinnedQuestIds: [2],
+  activeRoadmapId: 'dofus-ocre', notes: 'note', createdAt: 5,
+};
+const guide = { id: 'g1', name: 'Guide', author: 'Moi', description: '', steps: [{ id: 's1', title: 'Etape' }], createdAt: 1 };
+const build = (id, isMine) => ({ id, name: id, classId: 8, isMine, items: {}, dofus: [] });
+const restore = (backup, { guides = [], builds = [] } = {}) => restoreBackup(backup, { settings, customGuides: guides }, builds);
+const data = {
+  dodex_ocre_counts_p1: '{"12":2}',
+  dodex_wanted_captured_p1: '["w"]',
+  dodex_shopping_list_p1: '[{"key":"id:1"}]',
+  dodex_player_look_p1: '{"classId":3}',
+  dodex_dreams_run_p1: '{"floor":10}',
+  dodex_almanax_bought_p1: '["2026-12-24"]',
+  dodex_char_todos_p1: '[{"id":1,"text":"A faire","done":false}]',
+  dodex_beginner_milestones_p1: '["m1"]',
+  'dodex.models.p1': '{"1":2}',
+  'dodex.atlas.v1.p1.pins': '[{"x":1,"y":2}]',
+  dodex_hdv_prices_v1: '{"1":100}',
+};
+
+function storage(t, initial = {}, failOn) {
+  const store = new Map(Object.entries(initial));
+  const previous = { fetch: global.fetch, localStorage: global.localStorage };
+  global.localStorage = {
+    getItem: k => store.get(k) ?? null,
+    removeItem: k => store.delete(k),
+    setItem: (k, v) => {
+      if (failOn?.(k, v)) throw new Error('quota');
+      store.set(k, String(v));
+    },
+  };
+  t.after(() => Object.assign(global, previous));
+  return store;
+}
+
+test('a backup survives a round trip to an empty computer', t => {
+  storage(t, { ...data, [BUILDS]: JSON.stringify([build('mien', true), build('autre', false)]) });
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [guide])));
+  const target = storage(t);
+  const backup = parseBackup(file);
+  restore(backup, { builds: [build('exemple', false)] });
+  assert.deepEqual(backup.profiles, [profile]);
+  assert.deepEqual(backup.customGuides, [guide]);
+  assert.deepEqual(backup.settings, { themePreset: 'aurora' });
+  for (const [k, v] of Object.entries(data)) assert.equal(target.get(k), v, k);
+  assert.deepEqual(JSON.parse(target.get(STATE_KEYS.profiles)), [profile]);
+  assert.equal(target.get(STATE_KEYS.activeProfile), 'p1');
+  assert.deepEqual(JSON.parse(target.get(BUILDS)).map(b => b.id), ['mien', 'exemple']);
+});
+test('a backup never holds the API key, the cloud configuration or another profile', t => {
+  storage(t, { ...data, dodex_cloud_config_v1: FAKE, dodex_char_todos_p2: `[{"text":"${FAKE}"}]`, krosmoguide_settings_v1: FAKE });
+  assert.equal(JSON.stringify(createBackup([profile], settings, [])).includes(FAKE), false);
+});
+test('corrupted local data is left out of the backup', t => {
+  storage(t, { dodex_char_todos_p1: '{oops', dodex_ocre_counts_p1: '[]', [BUILDS]: '{oops' });
+  const backup = createBackup([profile], settings, []);
+  assert.deepEqual(backup.extras, {});
+  assert.deepEqual(backup.builds, []);
+});
+test('old backups are still readable', () => {
+  const v1 = parseBackup({ version: 1, profiles: [profile], settings });
+  assert.deepEqual([v1.profiles, v1.customGuides, v1.builds, v1.extras], [[profile], [], [], {}]);
+  const v2 = parseBackup({ version: 2, profiles: [profile], extras: { dodex_ocre_counts_p1: '{"12":2}' } });
+  assert.deepEqual(v2.extras, { dodex_ocre_counts_p1: '{"12":2}' });
+});
+test('restoring ignores unexpected keys and wrong shapes', () => {
+  const backup = parseBackup({
+    profiles: [profile],
+    extras: {
+      dodex_cloud_config_v1: '{"supabaseUrl":"https://pirate.invalid"}', dodex_char_todos_p2: '[]',
+      dodex_char_todos_p1: '{}', dodex_wanted_captured_p1: '[1]', dodex_shopping_list_p1: '[null]',
+      dodex_player_look_p1: 'null', dodex_ocre_counts_p1: { 12: 2 }, 'dodex.models.p1': '{oops',
+      dodex_beginner_milestones_p1: '["ok"]',
+    },
+    customGuides: [guide, guide, null, { id: 'x', name: 'sans etapes' }, { ...guide, id: 'y', steps: [null] }, { ...guide, id: 'z', steps: [{ id: 's' }] }, { ...guide, id: 'w', steps: [{ title: 't' }] }],
+    builds: [build('b', false), { id: 'c' }, { ...build('d'), classId: undefined }, { ...build('e'), name: undefined }, null],
+  });
+  assert.deepEqual(backup.extras, { dodex_beginner_milestones_p1: '["ok"]' });
+  assert.deepEqual(backup.customGuides, [guide]);
+  assert.deepEqual(backup.builds, [build('b', true)]);
+});
+test('a damaged profile gets safe defaults and an unreadable one is dropped', () => {
+  const { profiles } = parseBackup({
+    profiles: [{ id: 'p9', name: 'Abime', completedQuestIds: 'x', completedStepIds: [1, 'a'], pinnedQuestIds: null, level: 999 }, null, { name: 'sans id' }, { id: 'p9', name: 'Doublon' }],
+  });
+  assert.equal(profiles.length, 1);
+  const broken = parseBackup({ profiles: [{ id: 'p9', name: 'Abime', completedQuestIds: 'x', completedStepIds: [1, 'a'], level: 999 }] }).profiles[0];
+  assert.deepEqual([broken.completedQuestIds, broken.completedStepIds, broken.pinnedQuestIds, broken.ownedEggs, broken.level], [[], ['a'], [], [], 200]);
+  for (const bad of [null, [], 'x', {}, { profiles: [] }, { profiles: {} }, { profiles: [null, { id: '', name: 'x' }] }]) {
+    assert.equal(parseBackup(bad), null);
+  }
+});
+test('merging keeps local items and prefers the backup for the same id', () => {
+  assert.deepEqual(mergeById([{ id: 'a', v: 2 }], [{ id: 'a', v: 1 }, { id: 'b', v: 1 }]), [{ id: 'a', v: 2 }, { id: 'b', v: 1 }]);
+});
+test('local builds are kept when a backup is restored', t => {
+  const store = storage(t, { [BUILDS]: JSON.stringify([build('local', true)]) });
+  restore(parseBackup({ profiles: [profile], builds: [build('b', true)] }), { builds: [build('exemple', false)] });
+  assert.deepEqual(JSON.parse(store.get(BUILDS)).map(b => b.id), ['b', 'local']);
+});
+test('a failed write puts every previous value back, whichever key fails', async t => {
+  const names = [...Object.keys(data), BUILDS, ...Object.values(STATE_KEYS)];
+  const before = Object.fromEntries(names.filter(k => k !== 'dodex_almanax_bought_p1').map(k => [k, `ancien ${k}`]));
+  const { dodex_dreams_run_p1, ...extras } = data;
+  const backup = parseBackup({ version: 3, profiles: [profile], extras, customGuides: [guide], builds: [build('b', true)] });
+  for (const name of names.filter(k => k !== 'dodex_dreams_run_p1')) {
+    await t.test(name, t => {
+      const store = storage(t, before, (k, v) => k === name && v !== before[k]);
+      assert.throws(() => restore(backup), /quota/);
+      assert.deepEqual(Object.fromEntries(store), before);
+    });
+  }
+});
+test('restoring keeps the local API key and local guides', t => {
+  const store = storage(t);
+  const local = { ...guide, id: 'local' };
+  const restored = restore(parseBackup({ version: 3, profiles: [profile], settings: { aiApiKey: 'intruse', themePreset: 'onyx' }, extras: {}, customGuides: [guide] }), { guides: [local] });
+  assert.deepEqual(restored, { settings: { aiApiKey: FAKE, themePreset: 'onyx' }, customGuides: [guide, local] });
+  assert.deepEqual(JSON.parse(store.get(STATE_KEYS.settings)), restored.settings);
+  assert.deepEqual(JSON.parse(store.get(STATE_KEYS.customGuides)), restored.customGuides);
+});
+test('a complete backup clears stale data of the restored characters only', t => {
+  const local = { ...data, dodex_char_todos_p2: '[]' };
+  const extras = { dodex_ocre_counts_p1: '{"7":1}' };
+  const complete = storage(t, local);
+  restore(parseBackup({ version: 3, profiles: [profile], extras }));
+  assert.deepEqual([...complete.keys()].filter(k => !Object.values(STATE_KEYS).includes(k)).sort(),
+    ['dodex_char_todos_p2', 'dodex_hdv_prices_v1', 'dodex_ocre_counts_p1']);
+  assert.equal(complete.get('dodex_ocre_counts_p1'), '{"7":1}');
+
+  // Les versions 1 et 2 ne contenaient pas tout : une absence n'y veut rien dire.
+  for (const old of [{ version: 1 }, { version: 2, extras }, { version: 3 }]) {
+    const store = storage(t, local);
+    restore(parseBackup({ profiles: [profile], ...old }));
+    assert.equal(store.get('dodex_char_todos_p1'), local.dodex_char_todos_p1);
+  }
+});
+test('cloud push sends the full backup and pull writes nothing', async t => {
+  storage(t, data);
+  let body;
+  global.fetch = async (url, init) => { body = init.body; return { ok: true }; };
+  assert.equal((await pushCloudBackup(cfg, [profile], settings, [guide])).ok, true);
+  assert.equal(body.includes(FAKE), false);
+  const sent = JSON.parse(body).data;
+  assert.deepEqual(sent.extras, data);
+  assert.deepEqual(sent.customGuides, [guide]);
+
+  const target = storage(t);
+  global.fetch = async () => ({ ok: true, json: async () => [{ data: sent }] });
+  const res = await pullCloudBackup(cfg);
+  assert.deepEqual(res.backup.extras, data);
+  assert.equal(target.size, 0);
+  global.fetch = async () => ({ ok: true, json: async () => [] });
+  assert.equal((await pullCloudBackup(cfg)).ok, false);
+});

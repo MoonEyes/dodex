@@ -60,7 +60,7 @@ test('cloud pull drops the key of an old backup, including an empty one', async 
       mockEnv(s, [{ data: { profiles: [profile], settings: { ...settings, aiApiKey } } }]);
       const res = await pullCloudBackup(cfg);
       assert.equal(res.ok, true);
-      assert.deepEqual(res.settings, expected);
+      assert.deepEqual(res.backup.settings, expected);
     });
   }
 });
@@ -70,7 +70,7 @@ test('cloud pull tolerates malformed settings', async t => {
       mockEnv(s, [{ data: { profiles: [profile], settings: bad } }]);
       const res = await pullCloudBackup(cfg);
       assert.equal(res.ok, true);
-      assert.deepEqual(res.settings, {});
+      assert.deepEqual(res.backup.settings, {});
     });
   }
 });

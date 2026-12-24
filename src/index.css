@@ -3027,3 +3027,10 @@ select:focus-visible {
 @keyframes stepSpark{from{transform:rotate(var(--a)) translateX(8px) rotate(45deg);opacity:1}to{transform:rotate(var(--a)) translateX(78px) rotate(225deg) scale(.2);opacity:0}}
 @keyframes stepEnter{from{opacity:0;translate:14px 0}to{opacity:1;translate:0 0}}
 @keyframes trackTip{50%{scale:1.45}}
+
+/* Confirmation avant une action irréversible */
+.dofus-confirm { width: min(430px, calc(100vw - 32px)); margin: auto; padding: 18px; border-radius: 14px; background: var(--kg-bg-elevated); color: #fff; border: 1px solid color-mix(in srgb, var(--kg-accent) 40%, transparent); box-shadow: 0 20px 55px rgba(0,0,0,0.75); }
+.dofus-confirm::backdrop { background: rgba(0,0,0,0.6); }
+.dofus-confirm h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
+.dofus-confirm p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.dofus-confirm footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

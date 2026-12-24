@@ -19,18 +19,21 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
+import { AppSettings, CharacterProfile, CustomGuide, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
-import { withoutApiKey } from '../services/settingsBackup';
+import { Backup, createBackup, parseBackup } from '../services/backup';
+import { ConfirmDialog } from './ConfirmDialog';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 
 interface SettingsViewProps {
   settings: AppSettings;
   profiles: CharacterProfile[];
+  customGuides: CustomGuide[];
   dofusWindows: DofusWindowInfo[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRefreshWindows: () => void;
-  onImportProfiles: (profiles: CharacterProfile[]) => void;
+  /** Lève une erreur si le stockage local refuse l'écriture. */
+  onRestoreBackup: (backup: Backup) => void;
   appVersion?: string;
   updateInfo?: UpdateInfo | null;
   updateProgress?: UpdateProgress;
@@ -44,10 +47,11 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   profiles,
+  customGuides,
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  onImportProfiles,
+  onRestoreBackup,
   appVersion = '2.10.0',
   updateInfo,
   updateProgress,
@@ -59,6 +63,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [section, setSection] = useState('Interface');
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{ backup: Backup; from: 'cloud' | 'file' } | null>(null);
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
   const [cloudBusy, setCloudBusy] = useState<'push' | 'pull' | null>(null);
   const [cloudMsg, setCloudMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -74,11 +79,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleCloudPush = async () => {
     setCloudBusy('push');
     setCloudMsg(null);
-    const res = await pushCloudBackup(cloudCfg, profiles, settings);
+    const res = await pushCloudBackup(cloudCfg, profiles, settings, customGuides);
     setCloudBusy(null);
     if (res.ok) {
       setCloudCfg(loadCloudConfig());
-      setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} perso + Ocre + Avis + Panier HDV).` });
+      setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} personnage(s), guides et journal compris).` });
     } else {
       setCloudMsg({ ok: false, text: res.error || 'Échec de synchronisation.' });
     }
@@ -89,18 +94,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudMsg(null);
     const res = await pullCloudBackup(cloudCfg);
     setCloudBusy(null);
-    if (res.ok && res.profiles && res.profiles.length > 0) {
-      onImportProfiles(res.profiles);
-      if (res.settings) onUpdateSettings(res.settings);
-      setCloudCfg(loadCloudConfig());
-      setCloudMsg({ ok: true, text: `${res.profiles.length} profil(s) restaurés depuis le Cloud !` });
+    if (res.ok && res.backup) {
+      setPendingRestore({ backup: res.backup, from: 'cloud' });
     } else {
       setCloudMsg({ ok: false, text: res.error || 'Restauration impossible.' });
     }
   };
 
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    const { backup, from } = pendingRestore;
+    setPendingRestore(null);
+    const report = (ok: boolean, text: string) => {
+      if (from === 'cloud') setCloudMsg({ ok, text });
+      else setImportStatus(`${ok ? '✅' : '⚠️'} ${text}`);
+    };
+    try {
+      onRestoreBackup(backup);
+    } catch {
+      report(false, 'Restauration annulée : le stockage local est plein ou indisponible.');
+      return;
+    }
+    report(true, `${backup.profiles.length} personnage(s) restauré(s).`);
+    // Changer de personnage remonte cet écran : App notifie aussi le succès, et la date s'enregistre directement.
+    if (from === 'cloud') {
+      const next = { ...cloudCfg, lastSyncedAt: Date.now() };
+      setCloudCfg(next);
+      try {
+        saveCloudConfig(next);
+      } catch {
+        // La restauration a réussi ; seule la date de synchronisation manque.
+      }
+    }
+  };
+
   const exportBackup = () => {
-    const blob = new Blob([JSON.stringify({ version: 1, profiles, settings: withoutApiKey(settings) }, null, 2)], {
+    const blob = new Blob([JSON.stringify(createBackup(profiles, settings, customGuides), null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
@@ -113,18 +142,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // Permet de choisir à nouveau le même fichier après une annulation.
     if (!file) return;
+    setImportStatus(null);
     const reader = new FileReader();
+    reader.onerror = () => setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-          onImportProfiles(parsed.profiles);
-          if (parsed.settings) onUpdateSettings(withoutApiKey(parsed.settings));
-          setImportStatus(`✅ ${parsed.profiles.length} profil(s) importé(s) avec succès !`);
-        } else {
-          setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
-        }
+        const backup = parseBackup(JSON.parse(String(reader.result || '{}')));
+        if (backup) setPendingRestore({ backup, from: 'file' });
+        else setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
       } catch {
         setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
       }
@@ -134,6 +161,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="dd-settings anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+      {pendingRestore && (
+        <ConfirmDialog
+          title="Restaurer cette sauvegarde ?"
+          confirmLabel="Remplacer et restaurer"
+          onConfirm={confirmRestore}
+          onCancel={() => setPendingRestore(null)}
+        >
+          <p>
+            Personnages actuels remplacés : <strong>{profiles.map((p) => p.name).join(', ')}</strong>
+          </p>
+          <p>
+            Personnages restaurés : <strong>{pendingRestore.backup.profiles.map((p) => p.name).join(', ')}</strong>
+          </p>
+          <p>Leur journal, leur suivi (Ocre, avis, panier…) et tes réglages seront aussi remplacés. Tes autres guides perso et builds sont conservés.</p>
+        </ConfirmDialog>
+      )}
       <header className="dd-preferences">
         <h2><Sliders size={19}/> Paramètres</h2>
         <SectionNav variant="plain" label="Catégories de paramètres">
@@ -488,7 +531,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Synchronisation Cloud (Supabase)
             </div>
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-              Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>). La clé API IA n&apos;est pas incluse.
+              Sauvegarde et synchronise tes personnages, quêtes, archimonstres, avis, panier HDV, guides perso, builds, journal et repères de carte entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>). La clé API IA n&apos;est pas incluse.
             </div>
           </div>
           {cloudCfg.lastSyncedAt && (
@@ -557,9 +600,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Backup / Restore JSON */}
       <div className="dofus-panel" style={{ padding: 15, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import des Profils (JSON)</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import (JSON)</div>
           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            Exporte ou transfère toute l'avancée de tes personnages sur un autre PC. La clé API IA n&apos;est pas incluse.
+            Transfère sur un autre PC l&apos;avancée de tes personnages, tes guides perso, tes builds, ton journal et tes repères de carte. La clé API IA n&apos;est pas incluse.
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>

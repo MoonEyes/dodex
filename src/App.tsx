@@ -43,6 +43,10 @@ import { OcreTrackerView } from './components/OcreTrackerView';
 import { AiAssistantView } from './components/AiAssistantView';
 import { ProfilesView } from './components/ProfilesView';
 import { SettingsView } from './components/SettingsView';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { SEED_COMMUNITY_BUILDS } from './components/CommunityCatalog';
+import { restoreBackup } from './services/backup';
+import { notifyShoppingListChanged } from './services/shoppingList';
 import { QuestLiveDrawer } from './components/QuestLiveDrawer';
 import { CompactHudView } from './components/CompactHudView';
 import { DofusPicker } from './components/DofusPicker';
@@ -92,10 +96,16 @@ export function App() {
     customGuides,
     addCustomGuide,
     deleteCustomGuide,
+    setCustomGuides,
     setProfiles,
   } = useAppState();
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: 'profile' | 'guide'; id: string } | null>(null);
+  const profileToDelete = pendingDelete?.kind === 'profile' && profiles.find((p) => p.id === pendingDelete.id);
+  const guideToDelete = pendingDelete?.kind === 'guide' && customGuides.find((g) => g.id === pendingDelete.id);
+  // Change après une restauration : les pages ouvertes relisent le stockage au lieu de l'écraser.
+  const [restoreCount, setRestoreCount] = useState(0);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -1536,7 +1546,7 @@ export function App() {
 
         <Strip d={desk} open={m=>{desk.show(m);setPaletteOpen(true)}}/>
         {desk.tabs.filter(id=>id===activeTab||desk.panes.some(w=>w.entry.id==='page-'+id)).map(pageId=>
-        <Frame key={desk.key+pageId} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
+        <Frame key={desk.key+pageId+(pageId==='settings'?'':restoreCount)} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
         <main onPointerMove={e => {
           if (lite || e.pointerType === 'touch') return;
           const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
@@ -1611,7 +1621,7 @@ export function App() {
                 }
               }}
               onAddCustomGuide={addCustomGuide}
-              onDeleteCustomGuide={deleteCustomGuide}
+              onDeleteCustomGuide={(id) => setPendingDelete({ kind: 'guide', id })}
               onToggleQuest={toggleQuestCompleted}
               onSetQuestsCompleted={setQuestsCompleted}
               onToggleStep={toggleStepCompleted}
@@ -1710,7 +1720,7 @@ export function App() {
               onSelectProfile={(id) => setActiveProfileId(id)}
               onCreateProfile={createProfile}
               onUpdateProfile={updateProfile}
-              onDeleteProfile={deleteProfile}
+              onDeleteProfile={(id) => setPendingDelete({ kind: 'profile', id })}
               onOpenUnityCreator={() => setCreatorWizardOpen(true)}
             />
           )}
@@ -1719,6 +1729,7 @@ export function App() {
             <SettingsView
               settings={settings}
               profiles={profiles}
+              customGuides={customGuides}
               dofusWindows={dofusWindows}
               onUpdateSettings={(patch) => {
                 updateSettings(patch);
@@ -1727,9 +1738,20 @@ export function App() {
                 }
               }}
               onRefreshWindows={refreshDofusWindows}
-              onImportProfiles={(imported) => {
-                setProfiles(imported);
-                setActiveProfileId(imported[0].id);
+              onRestoreBackup={(backup) => {
+                const restored = restoreBackup(backup, { settings, customGuides }, SEED_COMMUNITY_BUILDS);
+                const [active] = backup.profiles;
+                setProfiles(backup.profiles);
+                setActiveProfileId(active.id);
+                setCustomGuides(restored.customGuides);
+                updateSettings(restored.settings);
+                setSelectedRoadmapId(active.activeRoadmapId);
+                setActiveCategorySeries(null);
+                setGuideFocus({ kind: 'roadmap', roadmapId: active.activeRoadmapId });
+                if (backup.settings.themePreset || backup.settings.accentColor) setAdaptiveAmbiance(false);
+                setRestoreCount((n) => n + 1);
+                notifyShoppingListChanged();
+                showToast('Sauvegarde restaurée', `${backup.profiles.length} personnage(s)`, 'success');
               }}
               appVersion={window.krosmoAPI?.appVersion || '2.10.0'}
               updateInfo={updateInfo}
@@ -1751,6 +1773,7 @@ export function App() {
         {/* Optional Split-View Companion Right Dock (Alt+S) */}
         {splitOpen && (
           <SplitSideDrawer
+            key={restoreCount}
             activeTool={splitTool}
             onChangeTool={setSplitTool}
             onClose={() => setSplitOpen(false)}
@@ -1773,6 +1796,37 @@ export function App() {
           />
         )}
       </div>
+
+      {profileToDelete && (
+        <ConfirmDialog
+          title={`Supprimer ${profileToDelete.name} ?`}
+          confirmLabel="Supprimer le personnage"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            deleteProfile(profileToDelete.id);
+            setPendingDelete(null);
+          }}
+        >
+          <p>
+            Sa progression sera effacée : {profileToDelete.completedQuestIds.length} quête(s) et{' '}
+            {(profileToDelete.completedAchievements || []).length} succès.
+          </p>
+          <p>Pour en garder une copie, exporte d&apos;abord une sauvegarde depuis les Paramètres.</p>
+        </ConfirmDialog>
+      )}
+      {guideToDelete && (
+        <ConfirmDialog
+          title={`Supprimer « ${guideToDelete.name} » ?`}
+          confirmLabel="Supprimer le guide"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            deleteCustomGuide(guideToDelete.id);
+            setPendingDelete(null);
+          }}
+        >
+          <p>Ce guide perso et ses {guideToDelete.steps.length} étape(s) seront effacés.</p>
+        </ConfirmDialog>
+      )}
 
       {/* Global Ctrl+K Command Palette */}
       <CommandPalette key={desk.key} desk={desk} onPage={id=>{

@@ -1,0 +1,185 @@
+import type { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
+import { withoutApiKey } from './settingsBackup';
+
+type Shape = 'object' | 'strings' | 'objects';
+
+/** Données par personnage enregistrées hors du profil. Toute nouvelle donnée à conserver s'ajoute ici. */
+const PROFILE_DATA: [key: (id: string) => string, shape: Shape][] = [
+  [(id) => `dodex_ocre_counts_${id}`, 'object'],
+  [(id) => `dodex_wanted_captured_${id}`, 'strings'],
+  [(id) => `dodex_shopping_list_${id}`, 'objects'],
+  [(id) => `dodex_player_look_${id}`, 'object'],
+  [(id) => `dodex_dreams_run_${id}`, 'object'],
+  [(id) => `dodex_almanax_bought_${id}`, 'strings'],
+  [(id) => `dodex_char_todos_${id}`, 'objects'],
+  [(id) => `dodex_beginner_milestones_${id}`, 'strings'],
+  [(id) => `dodex.models.${id}`, 'object'],
+  [(id) => `dodex.atlas.v1.${id}.pins`, 'objects'],
+];
+/** Clés de l'état principal, partagées avec useAppState. */
+export const STATE_KEYS = {
+  profiles: 'krosmoguide_profiles_v1',
+  activeProfile: 'krosmoguide_active_profile_v1',
+  settings: 'krosmoguide_settings_v1',
+  customGuides: 'krosmoguide_custom_guides_v1',
+};
+const PRICES = 'dodex_hdv_prices_v1';
+const BUILDS = 'dodex_community_builds_v1';
+
+type Build = { id: string; isMine?: boolean };
+
+export interface Backup {
+  profiles: CharacterProfile[];
+  settings: Partial<AppSettings>;
+  customGuides: CustomGuide[];
+  builds: Build[];
+  extras: Record<string, string>;
+  /** Vrai à partir de la version 3 : une donnée absente l'était aussi sur le PC sauvegardé. */
+  complete: boolean;
+}
+
+const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isString = (v: unknown) => typeof v === 'string';
+const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isBuild = (v: unknown) => isObject(v) && isString(v.id) && isObject(v.items) && Array.isArray(v.dofus);
+const isStep = (v: unknown) => isObject(v) && isString(v.id) && isString(v.title);
+const isGuide = (v: unknown) =>
+  isObject(v) && !!text(v.id) && isString(v.name) && Array.isArray(v.steps) && v.steps.every(isStep);
+const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
+const listOf = <T,>(v: unknown, ok: (x: unknown) => boolean): T[] => (Array.isArray(v) ? v.filter(ok) : []) as T[];
+const uniqueById = <T extends { id: string }>(list: T[]): T[] => [...new Map(list.map((x) => [x.id, x])).values()];
+
+function dataShapes(profiles: { id: string }[]): Map<string, Shape> {
+  const shapes = new Map<string, Shape>([[PRICES, 'object']]);
+  for (const p of profiles) for (const [name, shape] of PROFILE_DATA) shapes.set(name(p.id), shape);
+  return shapes;
+}
+
+function hasShape(raw: unknown, shape: Shape): raw is string {
+  if (typeof raw !== 'string') return false;
+  try {
+    const v = JSON.parse(raw);
+    if (shape === 'object') return isObject(v);
+    return Array.isArray(v) && v.every(shape === 'strings' ? isString : isObject);
+  } catch {
+    return false;
+  }
+}
+
+function readBuilds(): Build[] {
+  try {
+    return listOf<Build>(JSON.parse(localStorage.getItem(BUILDS) || '[]'), isBuild);
+  } catch {
+    return [];
+  }
+}
+
+/** Contenu commun au fichier JSON et au Cloud. La clé API IA et la configuration Cloud n'y figurent jamais. */
+export function createBackup(profiles: CharacterProfile[], settings: AppSettings, customGuides: CustomGuide[]) {
+  const extras: Record<string, string> = {};
+  for (const [name, shape] of dataShapes(profiles)) {
+    const raw = localStorage.getItem(name);
+    if (hasShape(raw, shape)) extras[name] = raw;
+  }
+  return {
+    version: 3,
+    profiles,
+    settings: withoutApiKey(settings),
+    customGuides,
+    builds: readBuilds().filter((b) => b.isMine),
+    extras,
+  };
+}
+
+function readProfile(p: Record<string, any>): CharacterProfile {
+  return {
+    ...p,
+    id: p.id,
+    name: p.name,
+    classId: isNumber(p.classId) ? p.classId : 8,
+    gender: p.gender === 'female' ? 'female' : 'male',
+    server: text(p.server),
+    level: isNumber(p.level) ? Math.max(1, Math.min(200, p.level)) : 200,
+    dofusWindowTitle: text(p.dofusWindowTitle),
+    completedQuestIds: listOf<number>(p.completedQuestIds, isNumber),
+    completedStepIds: listOf<string>(p.completedStepIds, isString),
+    completedAchievements: listOf<string>(p.completedAchievements, isString),
+    ownedEggs: listOf<string>(p.ownedEggs, isString),
+    pinnedQuestIds: listOf<number>(p.pinnedQuestIds, isNumber),
+    activeRoadmapId: text(p.activeRoadmapId, 'dofus-vulbis'),
+    notes: text(p.notes),
+    createdAt: isNumber(p.createdAt) ? p.createdAt : Date.now(),
+  };
+}
+
+/** Lit une sauvegarde, anciennes versions comprises, sans rien enregistrer. `null` si aucun personnage n'est lisible. */
+export function parseBackup(data: unknown): Backup | null {
+  if (!isObject(data)) return null;
+  const profiles = uniqueById(
+    listOf<Record<string, any>>(data.profiles, (p) => isObject(p) && !!text(p.id) && isString(p.name)).map(readProfile)
+  );
+  if (!profiles.length) return null;
+
+  const extras: Record<string, string> = {};
+  if (isObject(data.extras)) {
+    for (const [name, shape] of dataShapes(profiles)) {
+      const raw = data.extras[name];
+      if (hasShape(raw, shape)) extras[name] = raw;
+    }
+  }
+  return {
+    profiles,
+    settings: withoutApiKey(data.settings),
+    customGuides: uniqueById(listOf<CustomGuide>(data.customGuides, isGuide)),
+    builds: uniqueById(
+      listOf<Build>(data.builds, (b) => isBuild(b) && isObject(b) && isString(b.name) && isNumber(b.classId))
+    ).map((b) => ({ ...b, isMine: true })),
+    extras,
+    complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras),
+  };
+}
+
+/** Ajoute les éléments restaurés à ceux déjà présents ; à identifiant égal, la sauvegarde l'emporte. */
+export function mergeById<T extends { id: string }>(restored: T[], current: T[]): T[] {
+  const ids = new Set(restored.map((x) => x.id));
+  return [...restored, ...current.filter((x) => !ids.has(x.id))];
+}
+
+/**
+ * Enregistre toute la sauvegarde, puis renvoie les réglages et guides à afficher.
+ * Si le stockage refuse une seule écriture, remet toutes les anciennes valeurs et lève l'erreur.
+ */
+export function restoreBackup(
+  backup: Backup,
+  current: { settings: AppSettings; customGuides: CustomGuide[] },
+  defaultBuilds: Build[]
+): { settings: AppSettings; customGuides: CustomGuide[] } {
+  // La clé API locale reste en place : la sauvegarde n'en contient jamais.
+  const settings = { ...current.settings, ...backup.settings };
+  const customGuides = mergeById(backup.customGuides, current.customGuides);
+
+  const changes = new Map<string, string | null>();
+  if (backup.complete) {
+    for (const p of backup.profiles) for (const [name] of PROFILE_DATA) changes.set(name(p.id), null);
+  }
+  for (const [name, value] of Object.entries(backup.extras)) changes.set(name, value);
+  if (backup.builds.length) {
+    const builds = readBuilds();
+    changes.set(BUILDS, JSON.stringify(mergeById(backup.builds, builds.length ? builds : defaultBuilds)));
+  }
+  changes.set(STATE_KEYS.profiles, JSON.stringify(backup.profiles));
+  changes.set(STATE_KEYS.activeProfile, backup.profiles[0].id);
+  changes.set(STATE_KEYS.settings, JSON.stringify(settings));
+  changes.set(STATE_KEYS.customGuides, JSON.stringify(customGuides));
+
+  const previous = [...changes.keys()].map((name) => [name, localStorage.getItem(name)] as const);
+  try {
+    for (const [name, value] of changes) if (value === null) localStorage.removeItem(name);
+    for (const [name, value] of changes) if (value !== null) localStorage.setItem(name, value);
+  } catch (err) {
+    for (const [name] of previous) localStorage.removeItem(name);
+    for (const [name, value] of previous) if (value !== null) localStorage.setItem(name, value);
+    throw err;
+  }
+  return { settings, customGuides };
+}
