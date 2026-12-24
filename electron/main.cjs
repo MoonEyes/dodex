@@ -144,47 +144,34 @@ function getHotUpdateDir() {
   return path.join(app.getPath('userData'), 'hot-updates', 'active');
 }
 
+const { selectAsset, readPatch } = require('./update-policy.cjs');
+let runtime = '';
+try {
+  runtime = fs.readFileSync(path.join(__dirname, '..', 'dist', 'runtime.txt'), 'utf8').trim();
+} catch { /* Development builds without metadata use the full installer. */ }
+
 function getEffectiveVersion() {
-  const baseVersion = app.getVersion();
-  try {
-    const manifestPath = path.join(getHotUpdateDir(), 'manifest.json');
-    if (fs.existsSync(manifestPath)) {
-      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      if (m?.version && isNewerVersion(m.version, baseVersion)) {
-        return String(m.version);
-      }
-    }
-  } catch {}
-  return baseVersion;
+  const base = app.getVersion();
+  const version = readPatch(getHotUpdateDir(), runtime);
+  return version && isNewerVersion(version, base) ? version : base;
 }
 
 function getActiveHotUpdateIndex() {
-  try {
-    const hotDir = getHotUpdateDir();
-    const manifestPath = path.join(hotDir, 'manifest.json');
-    const indexPath = path.join(hotDir, 'index.html');
-    if (fs.existsSync(manifestPath) && fs.existsSync(indexPath)) {
-      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      if (m?.version && isNewerVersion(m.version, app.getVersion())) {
-        return indexPath;
-      }
-    }
-  } catch {}
-  return null;
+  return getEffectiveVersion() !== app.getVersion() ? path.join(getHotUpdateDir(), 'index.html') : null;
 }
 
+let offeredUpdate;
 async function checkForGitHubUpdate() {
   const currentVersion = getEffectiveVersion();
   const data = await fetchJsonHttps(GITHUB_LATEST_RELEASE_URL);
   const latestTag = String(data.tag_name || '').trim();
   const latestVersion = latestTag.replace(/^v/i, '') || currentVersion;
   const assets = Array.isArray(data.assets) ? data.assets : [];
-  const deltaAsset = assets.find((a) => /^dodex-web-update\.zip$/i.test(a.name || ''));
-  const exeAsset =
-    assets.find((a) => /^DODEX-Setup-.*\.exe$/i.test(a.name || '')) ||
-    assets.find((a) => /\.exe$/i.test(a.name || ''));
-  const chosen = deltaAsset || exeAsset;
-  const updateMode = deltaAsset ? 'delta' : 'installer';
+  const { chosen, updateMode } = selectAsset(assets, latestVersion, runtime);
+  if (isNewerVersion(latestVersion, currentVersion)) {
+    if (!chosen) throw new Error('Aucun téléchargement compatible disponible.');
+    offeredUpdate = { ...chosen, version: latestVersion };
+  }
 
   return {
     currentVersion,
@@ -994,7 +981,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('update:download', async (_e, payload) => {
     try {
       const { downloadUrl, assetName } = payload || {};
-      if (!downloadUrl || typeof downloadUrl !== 'string' || !downloadUrl.startsWith('https://')) {
+      if (!offeredUpdate || downloadUrl !== offeredUpdate.browser_download_url || assetName !== offeredUpdate.name || !downloadUrl.startsWith('https://github.com/')) {
         return { ok: false, error: 'Lien de téléchargement invalide' };
       }
       return await downloadUpdateFile(downloadUrl, assetName);
@@ -1012,11 +999,18 @@ app.whenReady().then(async () => {
   ipcMain.handle('update:install', async (_e, filePath) => {
     const updateDir = path.join(os.tmpdir(), 'DODEX-Update');
     const resolved = path.resolve(String(filePath || ''));
-    if (!resolved.startsWith(updateDir) || !fs.existsSync(resolved)) {
+    if (!offeredUpdate || resolved !== path.join(updateDir, offeredUpdate.name) || !fs.existsSync(resolved) || fs.statSync(resolved).size !== offeredUpdate.size) {
       return { ok: false, error: 'Fichier de mise à jour introuvable' };
     }
 
-    // Fast Delta Hot-Update (.zip ~400 KB) — extracts locally & relaunches in ~2 seconds!
+    if (offeredUpdate.digest) {
+      const hash = require('node:crypto').createHash('sha256');
+      for await (const chunk of fs.createReadStream(resolved)) hash.update(chunk);
+      if ('sha256:' + hash.digest('hex') !== offeredUpdate.digest) {
+        return { ok: false, error: 'Téléchargement corrompu. Relance le téléchargement.' };
+      }
+    }
+
     if (resolved.toLowerCase().endsWith('.zip')) {
       try {
         const hotBase = path.join(app.getPath('userData'), 'hot-updates');
@@ -1033,30 +1027,27 @@ app.whenReady().then(async () => {
               '-ExecutionPolicy',
               'Bypass',
               '-Command',
-              `Expand-Archive -Path "${resolved}" -DestinationPath "${stageDir}" -Force`,
+              'Expand-Archive -LiteralPath $env:DODEX_ZIP -DestinationPath $env:DODEX_STAGE -Force -ErrorAction Stop',
             ],
-            { windowsHide: true }
+            { windowsHide: true, env: { ...process.env, DODEX_ZIP: resolved, DODEX_STAGE: stageDir,
+              PSModulePath: path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules') } }
           );
           ps.on('exit', (code) => (code === 0 ? res() : rej(new Error(`Extraction zip échouée (${code})`))));
           ps.on('error', rej);
         });
 
-        if (!fs.existsSync(path.join(stageDir, 'index.html'))) {
-          return { ok: false, error: 'Archive delta invalide (index.html absent)' };
+        if (readPatch(stageDir, runtime) !== offeredUpdate.version) {
+          return { ok: false, error: 'Patch incomplet ou incompatible avec cette installation.' };
         }
-
-        // Preserve local static avatars & cosmetic thumbnails from installed dist/
-        const installedDist = path.join(__dirname, '..', 'dist');
-        for (const sub of ['unity-avatars', 'unity-cosmetics']) {
-          const srcSub = path.join(installedDist, sub);
-          const dstSub = path.join(stageDir, sub);
-          if (fs.existsSync(srcSub) && !fs.existsSync(dstSub)) {
-            fs.cpSync(srcSub, dstSub, { recursive: true });
-          }
+        const backup = path.join(hotBase, 'previous');
+        fs.rmSync(backup, { recursive: true, force: true });
+        if (fs.existsSync(activeDir)) fs.renameSync(activeDir, backup);
+        try {
+          fs.renameSync(stageDir, activeDir);
+        } catch (err) {
+          if (fs.existsSync(backup)) fs.renameSync(backup, activeDir);
+          throw err;
         }
-
-        fs.rmSync(activeDir, { recursive: true, force: true });
-        fs.renameSync(stageDir, activeDir);
         try {
           fs.unlinkSync(resolved);
         } catch {}
@@ -1077,6 +1068,7 @@ app.whenReady().then(async () => {
     }
     try {
       const child = spawn(resolved, [], { detached: true, stdio: 'ignore' });
+      await require('node:events').once(child, 'spawn');
       child.unref();
       setTimeout(() => {
         app.quit();

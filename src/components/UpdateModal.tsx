@@ -195,7 +195,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             lineHeight: 1.4,
           }}
         >
-          L'installeur <strong>v{updateInfo.latestVersion}</strong> est téléchargé. Clique ci-dessous pour fermer DODEX et lancer la mise à jour automatiquement.
+          {updateInfo.updateMode === 'delta' ? 'Le patch' : 'L’installeur'} <strong>v{updateInfo.latestVersion}</strong> est téléchargé. Clique ci-dessous pour fermer DODEX et lancer la mise à jour automatiquement.
         </div>
       )}
 
@@ -238,7 +238,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               style={{ padding: '7px 14px', fontSize: 11.5, fontWeight: 700 }}
               onClick={onInstallNow}
             >
-              <Rocket size={13} /> Installer & Redémarrer
+              <Rocket size={13} /> {updateInfo.updateMode === 'delta' ? 'Installer et redémarrer' : 'Lancer l’installation complète'}
             </button>
           ) : (
             <button
