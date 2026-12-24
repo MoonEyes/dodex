@@ -39,6 +39,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 }) => {
   const isDownloading = progress.status === 'downloading';
   const isReady = progress.status === 'ready';
+  const isInstalling = progress.status === 'installing';
   const isError = progress.status === 'error';
 
   const summaryLines = (updateInfo.releaseNotes || '')
@@ -215,6 +216,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         </div>
       )}
 
+      {isInstalling && (
+        <p role="status" style={{ margin: '0 0 10px', fontSize: 11.5 }}>Ne ferme pas DODEX : cela peut prendre une minute, puis l’app redémarre.</p>
+      )}
+
       {/* Actions */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <button
@@ -227,7 +232,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          {isDownloading ? (
+          {isInstalling ? (
+            <button type="button" className="dofus-btn dofus-btn-accent" style={{ padding: '7px 14px', fontSize: 11.5, fontWeight: 700 }} disabled>
+              <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> Installation en cours…
+            </button>
+          ) : isDownloading ? (
             <button type="button" className="dofus-btn" style={{ padding: '6px 12px', fontSize: 11 }} onClick={onCancelDownload}>
               Annuler
             </button>

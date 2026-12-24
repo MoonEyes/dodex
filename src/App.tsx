@@ -357,10 +357,17 @@ export function App() {
     await window.krosmoAPI?.cancelUpdateDownload?.();
   }, []);
 
+  const installingRef = useRef(false);
   const handleInstallUpdate = useCallback(async () => {
     if (!updateProgress.filePath || !window.krosmoAPI?.installUpdate) return;
+    if (installingRef.current) return;
+    installingRef.current = true;
+    // La décompression prend jusqu'à une minute : on l'affiche et on bloque un second clic.
+    setUpdateProgress((p) => ({ ...p, status: 'installing' }));
     const res = await window.krosmoAPI.installUpdate(updateProgress.filePath);
     if (!res.ok) {
+      installingRef.current = false;
+      setUpdateProgress((p) => ({ ...p, status: 'ready' }));
       showToast('Erreur installation', res.error || "Impossible de lancer l'installeur", 'warn');
     }
   }, [updateProgress.filePath, showToast]);
@@ -886,6 +893,8 @@ export function App() {
               <Download size={11} />
               {updateProgress.status === 'downloading'
                 ? `${updateProgress.percent}%`
+                : updateProgress.status === 'installing'
+                ? 'Installation…'
                 : updateProgress.status === 'ready'
                 ? 'Installer'
                 : `MAJ v${updateInfo.latestVersion}`}
@@ -1717,7 +1726,7 @@ export function App() {
                 setProfiles(imported);
                 setActiveProfileId(imported[0].id);
               }}
-              appVersion={window.krosmoAPI?.appVersion || '2.9.1'}
+              appVersion={window.krosmoAPI?.appVersion || '2.9.2'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

@@ -250,7 +250,7 @@ export interface UpdateInfo {
 }
 
 export interface UpdateProgress {
-  status: 'idle' | 'downloading' | 'ready' | 'error' | 'cancelled';
+  status: 'idle' | 'downloading' | 'ready' | 'error' | 'cancelled' | 'installing';
   percent: number;
   transferredBytes: number;
   totalBytes: number;

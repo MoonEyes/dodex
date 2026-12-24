@@ -47,7 +47,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onRefreshWindows,
   onImportProfiles,
-  appVersion = '2.9.1',
+  appVersion = '2.9.2',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -621,7 +621,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {updateProgress?.status === 'ready' && onInstallUpdate ? (
+          {updateProgress?.status === 'installing' ? (
+            <button type="button" className="dofus-btn dofus-btn-accent" disabled>
+              <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> Installation en cours…
+            </button>
+          ) : updateProgress?.status === 'ready' && onInstallUpdate ? (
             <button type="button" className="dofus-btn dofus-btn-accent" onClick={onInstallUpdate}>
               <Rocket size={13} /> Installer & Redémarrer
             </button>
