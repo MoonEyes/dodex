@@ -455,8 +455,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="password"
                 className="dofus-input"
                 placeholder="Colle ta clé API ici (stockée localement)"
-                value={settings.aiApiKey}
-                onChange={(e) => onUpdateSettings({ aiApiKey: e.target.value })}
+                value={settings.aiApiKeys[settings.aiProvider]}
+                onChange={(e) =>
+                  onUpdateSettings({ aiApiKeys: { ...settings.aiApiKeys, [settings.aiProvider]: e.target.value } })
+                }
               />
             </div>
           )}

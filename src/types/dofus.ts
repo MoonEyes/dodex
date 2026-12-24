@@ -200,7 +200,7 @@ export interface AppSettings {
   autoTravelConfirm: boolean;
   chatOpenKey: ' ' | 'Enter';
   aiProvider: 'local' | 'gemini' | 'openai' | 'ollama';
-  aiApiKey: string;
+  aiApiKeys: { gemini: string; openai: string };
   aiModel: string;
   ollamaUrl: string;
 }

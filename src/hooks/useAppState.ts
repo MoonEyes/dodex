@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
+import { readApiKeys } from '../services/apiKeys';
 
 const STORAGE_PROFILES = 'krosmoguide_profiles_v1';
 const STORAGE_ACTIVE_PROFILE = 'krosmoguide_active_profile_v1';
@@ -75,9 +76,12 @@ export function useAppState() {
     // Previous installations could pair the default blue with the purple preset.
     const mismatch = stored.themePreset === 'unity-gold' &&
       stored.accentColor === DEFAULT_SETTINGS.accentColor && stored.secondaryColor === DEFAULT_SETTINGS.secondaryColor;
+    // L'ancienne clé unique ne doit pas être réenregistrée.
+    const { aiApiKey, ...kept } = stored as Partial<AppSettings> & { aiApiKey?: unknown };
     return {
       ...DEFAULT_SETTINGS,
-      ...stored,
+      ...kept,
+      aiApiKeys: readApiKeys(stored),
       themePreset: preset.id,
       accentColor: mismatch ? preset.accent : stored.accentColor ?? preset.accent,
       secondaryColor: mismatch ? preset.secondary : stored.secondaryColor ?? preset.secondary,

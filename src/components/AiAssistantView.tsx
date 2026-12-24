@@ -4,7 +4,7 @@ import { AppSettings, CharacterProfile, ChatMessage, DofusRoadmap, LiveQuestDeta
 import { askDofusAI } from '../services/aiAssistant';
 import { getClassById } from '../data/classes';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
-import { CoordChip } from './CoordChip';
+import { OracleMessage } from './OracleMessage';
 
 interface AiAssistantViewProps {
   profile: CharacterProfile;
@@ -23,61 +23,6 @@ const QUICK_PROMPTS = [
   'Comment gérer le puits pour un Over Vita ou Exo PA ?',
   'Meilleurs boss Free Loot et bonus en Songes Infinis 200',
 ];
-
-function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) => void) {
-  const regex = /\[(-?\d+)\s*,\s*(-?\d+)\]/g;
-  const lines = text.split('\n');
-
-  return lines.map((line, lIdx) => {
-    const parts: React.ReactNode[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-
-    while ((match = regex.exec(line)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(
-          <span
-            key={`t-${lIdx}-${lastIndex}`}
-            dangerouslySetInnerHTML={{
-              __html: line
-                .slice(lastIndex, match.index)
-                .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff">$1</strong>')
-                .replace(/\*([^*]+)\*/g, '<em style="color:var(--kg-accent)">$1</em>'),
-            }}
-          />
-        );
-      }
-      const x = Number(match[1]);
-      const y = Number(match[2]);
-      parts.push(
-        <span key={`c-${lIdx}-${match.index}`} style={{ display: 'inline-block', margin: '0 3px', verticalAlign: 'middle' }}>
-          <CoordChip x={x} y={y} onTravel={onTravel} compact />
-        </span>
-      );
-      lastIndex = regex.lastIndex;
-    }
-
-    if (lastIndex < line.length) {
-      parts.push(
-        <span
-          key={`e-${lIdx}-${lastIndex}`}
-          dangerouslySetInnerHTML={{
-            __html: line
-              .slice(lastIndex)
-              .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff">$1</strong>')
-              .replace(/\*([^*]+)\*/g, '<em style="color:var(--kg-accent)">$1</em>'),
-          }}
-        />
-      );
-    }
-
-    return (
-      <div key={lIdx} style={{ minHeight: line.trim() ? undefined : 6, lineHeight: 1.55 }}>
-        {parts}
-      </div>
-    );
-  });
-}
 
 export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   profile,
@@ -245,7 +190,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
                 <Bot size={12} /> {m.provider || 'Esprit du Krosmoz'}
               </div>
             )}
-            {renderMessageWithCoords(m.content, onTravel)}
+            <OracleMessage text={m.content} onTravel={onTravel} />
           </div>
         ))}
 
