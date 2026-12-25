@@ -137,7 +137,7 @@ test('restoring keeps the local API keys and local guides', t => {
   const store = storage(t);
   const local = { ...guide, id: 'local' };
   const restored = restore(parseBackup({ version: 3, profiles: [profile], settings: { aiApiKey: 'intruse', aiApiKeys: { gemini: 'intruse', openai: '' }, themePreset: 'onyx' }, extras: {}, customGuides: [guide] }), { guides: [local] });
-  assert.deepEqual(restored, { settings: { aiApiKeys: keys, themePreset: 'onyx' }, customGuides: [guide, local] });
+  assert.deepEqual(restored, { profiles: [profile], settings: { aiApiKeys: keys, themePreset: 'onyx' }, customGuides: [guide, local] });
   assert.deepEqual(JSON.parse(store.get(STATE_KEYS.settings)), restored.settings);
   assert.deepEqual(JSON.parse(store.get(STATE_KEYS.customGuides)), restored.customGuides);
 });
@@ -166,6 +166,31 @@ test('a damaged entry in a complete backup never erases valid local data', t => 
     restore(backup);
     for (const [name, value] of Object.entries(data)) assert.equal(store.get(name), value, name);
   }
+});
+test('malformed or missing progress never replaces the valid progress of this computer', t => {
+  const { completedStepIds, ...missing } = profile;
+  for (const bad of ['x', null, {}, [1, 'x'], undefined]) {
+    const store = storage(t, { ...data, [STATE_KEYS.profiles]: JSON.stringify([profile]) });
+    const backup = parseBackup({ version: 3, profiles: [{ ...missing, level: 50, completedQuestIds: bad }], extras: {} });
+    assert.equal(backup.complete, false);
+    const { profiles } = restore(backup);
+    assert.deepEqual(profiles, [{ ...profile, level: 50 }]);
+    assert.deepEqual(JSON.parse(store.get(STATE_KEYS.profiles)), profiles);
+    for (const [name, value] of Object.entries(data)) assert.equal(store.get(name), value, name);
+  }
+});
+test('a character left out because it is unreadable stays on this computer', t => {
+  const other = { ...profile, id: 'p2', name: 'Autre' };
+  const local = { ...data, [STATE_KEYS.profiles]: JSON.stringify([profile, other]) };
+  for (const bad of [null, { id: 'p2' }, { ...other, name: 5 }]) {
+    storage(t, local);
+    const backup = parseBackup({ version: 3, profiles: [profile, bad], extras: {} });
+    assert.equal(backup.complete, false);
+    assert.deepEqual(restore(backup).profiles, [profile, other]);
+  }
+  // Fichier sain sans ce personnage : le joueur a confirmé le remplacement affiché
+  storage(t, local);
+  assert.deepEqual(restore(parseBackup({ version: 3, profiles: [profile], extras: {} })).profiles, [profile]);
 });
 test('unreadable local data does not pass for absent data once exported', t => {
   storage(t, { ...data, dodex_char_todos_p1: '{"pas":"une liste"}' });
