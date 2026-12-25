@@ -1,7 +1,7 @@
 // Lit la fenêtre Dofus par capture d'écran, à la demande de l'import. Aucune action dans le jeu :
 // ni clic, ni touche, ni lecture de la mémoire ou du réseau. L'image reste en mémoire et n'est jamais enregistrée.
 const path = require('node:path');
-const { findGrid, fingerprint, quantityStrips } = require('./slots.cjs');
+const { READABLE_SIDE, findGrid, fingerprint, quantityStrips } = require('./slots.cjs');
 
 const MAX_SIDE = 2560;
 // Assez fin pour qu'une seule ligne de texte différente se voie
@@ -171,18 +171,20 @@ async function readSlots(nativeImage, image) {
   const { width, height } = image.getSize();
   const pixels = image.toBitmap();
   const grid = findGrid(pixels, width, height);
-  if (!grid || grid.rows < MIN_ROWS) return [];
+  if (!grid || grid.rows < MIN_ROWS) return { slots: [], tooSmall: false };
+  const tooSmall = grid.side < READABLE_SIDE;
   const strips = quantityStrips(pixels, width, grid.cells, grid.side);
   const cells = grid.cells
     .map((cell, i) => ({ ...cell, strip: strips[i], print: fingerprint(pixels, width, cell, grid.side, strips[i].box) }))
     .filter((c) => c.print);
-  if (!cells.length) return [];
+  if (!cells.length) return { slots: [], tooSmall };
   const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip));
-  return cells.map((cell, i) => ({
+  const slots = cells.map((cell, i) => ({
     print: cell.print,
     qty: quantities[i],
     icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
   }));
+  return { slots, tooSmall };
 }
 
 async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
@@ -200,9 +202,9 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
   const lines = await recognize(prepare(nativeImage, source.thumbnail));
-  const slots = await readSlots(nativeImage, source.thumbnail);
+  const { slots, tooSmall } = await readSlots(nativeImage, source.thumbnail);
   lastProbe = probe;
-  return { status: 'read', lines, slots };
+  return { status: 'read', lines, slots, tooSmall };
 }
 
 module.exports = { readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };

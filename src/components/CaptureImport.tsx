@@ -50,6 +50,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
   const [stacks, setStacks] = useState<IconStack[]>([]);
   const [hovering, setHovering] = useState(false);
+  const [tooSmall, setTooSmall] = useState(false);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
 
   const titles = dofusWindows.map((w) => w.MainWindowTitle);
@@ -90,6 +91,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           const slots = reading.slots ?? [];
           const covered = slots.length > 0 && showsItemName(lines);
           setHovering(covered);
+          setTooSmall(slots.length > 0 && !!reading.tooSmall);
           if (slots.length && !covered && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
         }
         if (reading?.status === 'blank') setStatus('blank');
@@ -204,6 +206,10 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
 
         {hovering && (
           <p style={{ fontSize: 11.5, color: '#fbbf24' }}>Un nom d'objet est affiché : écarte la souris des cases pour que DODEX lise les icônes.</p>
+        )}
+
+        {tooSmall && (
+          <p style={{ fontSize: 11.5, color: '#fbbf24' }}>Les cases sont trop petites pour lire les quantités : agrandis l'interface dans les options de Dofus, ou écris-les à la main.</p>
         )}
 
         {catalog && stacks.some((s) => !s.removed) && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}

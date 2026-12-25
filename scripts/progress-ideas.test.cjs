@@ -14,7 +14,7 @@ const { missingBeforeStep, setCount, soulStonesFor, suggestMonsters } = service(
 const { findCrafts } = service('crafts');
 const { goalProgress } = service('goals');
 const icons = service('iconMemory');
-const { findGrid, fingerprint, quantityStrips } = require('../electron/slots.cjs');
+const { READABLE_SIDE, findGrid, fingerprint, quantityStrips } = require('../electron/slots.cjs');
 const catalog = require('../src/data/captureCatalog.json');
 const recipes = require('../src/data/recipes.json');
 
@@ -149,6 +149,25 @@ test('les chiffres sont comptés dans le coin, une case sans chiffre n’en a au
   const px = draw(board);
   const grid = findGrid(px, W, H);
   assert.deepEqual(quantityStrips(px, W, grid.cells, grid.side).map((s) => s.marks), board.map((c) => (c?.qty ? 2 : 0)));
+});
+
+test('la ligne de filtres et les onglets collés à la grille ne sont pas pris pour des cases', () => {
+  const px = draw(board);
+  const box = (x0, y0, w, h) => {
+    for (let y = y0; y < y0 + h; y += 1) for (let x = x0; x < x0 + w; x += 1) px.set([75, 75, 75, 255], (y * W + x) * 4);
+  };
+  // Comme dans Dofus 3 : centrés sur la grille, deux bords sur quatre tombent en face de ceux d'une case
+  for (let c = 0; c < 6; c += 1) box(200 + c * PITCH, 60 - PITCH + 9, SIDE, 32);
+  for (let r = 0; r < 4; r += 1) box(200 - PITCH + 9, 60 + r * PITCH, 32, SIDE);
+  const grid = findGrid(px, W, H);
+  assert.deepEqual([grid.columns, grid.rows], [6, 4]);
+  assert.ok(Math.abs(grid.cells[0].x - 200) <= 2 && Math.abs(grid.cells[0].y - 60) <= 2);
+});
+
+test('cases trop petites : aucune quantité devinée', () => {
+  const grid = findGrid(draw(board), W, H);
+  const strips = quantityStrips(draw(board), W, grid.cells, READABLE_SIDE - 1);
+  assert.ok(strips.every((s) => s.marks === 0 && s.doubtful));
 });
 
 const flat = (v) => Array(400).fill(v);

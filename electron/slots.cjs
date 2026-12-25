@@ -5,6 +5,8 @@ const MIN_SIDE = 26;
 const MAX_SIDE = 150;
 const MIN_CELLS = 8;
 const BLOCKS = 10;
+// En dessous, les chiffres sont trop petits pour être lus sans erreur
+const READABLE_SIDE = 40;
 
 function toGrey(pixels, count) {
   const grey = new Int16Array(count);
@@ -152,6 +154,21 @@ function gridAt(grey, width, height, contrast) {
   };
   extend(columns, rows, (x, y) => visibleSides(x, y));
   extend(rows, columns, (y, x) => visibleSides(x, y));
+  // Filtres au-dessus des cases, onglets à côté : alignés sur la grille, mais leurs bords ne tombent pas juste
+  const trim = (axis, other, cellAt) => {
+    const shown = Array.from({ length: axis.count }, (_, k) => {
+      let n = 0;
+      for (let i = 0; i < other.count; i += 1) n += cellAt(axis.start + k * axis.pitch, other.start + i * other.pitch);
+      return n / (other.count * 4);
+    });
+    const least = Math.min(0.57, median(shown) * 0.62);
+    while (shown.length > 2 && shown[0] < least) { shown.shift(); axis.start += axis.pitch; axis.count -= 1; }
+    // Dernière rangée entamée : seules ses premières cases existent
+    const begun = (k) => cellAt(axis.start + k * axis.pitch, other.start) === 4;
+    while (shown.length > 2 && shown[shown.length - 1] < least && !begun(axis.count - 1)) { shown.pop(); axis.count -= 1; }
+  };
+  trim(rows, columns, (y, x) => visibleSides(x, y));
+  trim(columns, rows, (x, y) => visibleSides(x, y));
   const cells = [];
   for (let r = 0; r < rows.count; r += 1) for (let c = 0; c < columns.count; c += 1) {
     const x = Math.round(columns.start + c * columns.pitch - side / 2);
@@ -261,7 +278,7 @@ function quantityStrips(pixels, width, cells, side) {
       const list = blobs(ink, side, height, floor);
       const signs = list.filter((b) => {
         const h = b.y1 - b.y0 + 1;
-        return h >= side * 0.12 && h <= side * 0.3 && b.x1 - b.x0 + 1 <= h * 0.9 && b.y0 > 0 && b.y1 < height - 1;
+        return h >= side * 0.1 && h <= side * 0.3 && b.x1 - b.x0 + 1 <= h * 0.9 && b.y0 > 0 && b.y1 < height - 1;
       });
       return { ink, list, signs };
     });
@@ -308,17 +325,18 @@ function quantityStrips(pixels, width, cells, side) {
     };
   };
   // Seuil bas pour les chiffres fins, seuil haut quand un reflet touche les chiffres
-  const passes = [115, 170].map((floor) => {
+  const [normal, bright, faint] = [115, 170, 80].map((floor) => {
     const top = read(true, floor);
     const bottom = read(false, floor);
     return bottom.count > top.count ? bottom : top;
   });
   return cells.map((_, i) => {
-    const views = passes.map((p) => p.list[i]);
+    const views = [normal, bright].map((p) => p.list[i]);
     const sure = views.filter((v) => v.marks > 0 && !v.doubtful).sort((a, b) => b.marks - a.marks);
-    if (sure.length) return sure[0];
-    return { ...views[0], marks: 0, doubtful: views.some((v) => v.marks > 0 || v.doubtful) };
+    if (sure.length && side >= READABLE_SIDE) return sure[0];
+    const hidden = side < READABLE_SIDE || [...views, faint.list[i]].some((v) => v.marks > 0) || views.some((v) => v.doubtful);
+    return { ...views[0], marks: 0, doubtful: hidden };
   });
 }
 
-module.exports = { findGrid, fingerprint, quantityStrips };
+module.exports = { READABLE_SIDE, findGrid, fingerprint, quantityStrips };

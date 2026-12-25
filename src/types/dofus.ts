@@ -312,6 +312,8 @@ export interface CaptureReading {
   status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'error';
   lines?: CaptureLine[];
   slots?: CaptureSlot[];
+  /** Cases trop petites pour lire leurs quantités. */
+  tooSmall?: boolean;
 }
 
 export interface OwnedItem {
