@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './EclipsePolish.css';
+import './AliveUi.css';
 import type { ActiveGuideFocus, LiveQuestDetail } from './types/dofus';
 import type { AnyNavTarget, TabId } from './app/types';
 import { getAmbientMood, getNavBreadcrumb } from './app/appView';
@@ -10,6 +11,10 @@ import { useAppUpdates } from './hooks/useAppUpdates';
 import { useOverlayWindow } from './hooks/useOverlayWindow';
 import { useCursorSpotlight } from './hooks/useCursorSpotlight';
 import { useIdlePause } from './hooks/useIdlePause';
+import { IS_HUD_WINDOW } from './hooks/useOverlayWindow';
+import { onWindowMessage, postToOtherWindow } from './hooks/useCrossWindow';
+import { useClickRipple } from './hooks/useClickRipple';
+import { useLavaGauges } from './hooks/useLavaGauges';
 import { useRewardToasts } from './hooks/useRewardToasts';
 import { useShellShortcuts } from './hooks/useShellShortcuts';
 import { getClassById } from './data/classes';
@@ -80,6 +85,8 @@ export function App() {
   } = useUiPrefs();
   useCursorSpotlight();
   useIdlePause();
+  useClickRipple();
+  useLavaGauges();
   useRewardToasts(activeProfile, showToast);
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
@@ -168,6 +175,12 @@ export function App() {
 
   const handleOpenInGuidesFromHud = useCallback(
     async (focus: ActiveGuideFocus) => {
+      if (IS_HUD_WINDOW) {
+        // Le HUD est une autre fenêtre : on demande à la grande fenêtre d'ouvrir ce guide, puis on la met devant.
+        postToOtherWindow({ type: 'open-guide', focus });
+        await window.krosmoAPI?.setMode('expanded');
+        return;
+      }
       setGuideFocus(focus);
       if (focus.kind === 'roadmap') {
         setActiveCategorySeries(null);
@@ -191,6 +204,11 @@ export function App() {
   useEffect(()=>{
     const showMap=(event:Event)=>{
       const {x,y,label}=(event as CustomEvent).detail;
+      if (IS_HUD_WINDOW) {
+        postToOtherWindow({ type: 'atlas', detail: { x, y, label } });
+        void handleModeChange('expanded');
+        return;
+      }
       setMapTarget({x,y,name:label || 'Destination',type:'Lieu'});
       setLiveQuestModal(null);
       setPaletteOpen(false);
@@ -200,6 +218,42 @@ export function App() {
     window.addEventListener('dodex-atlas',showMap);
     return ()=>window.removeEventListener('dodex-atlas',showMap);
   },[overlayMode]);
+
+  // Les deux fenêtres (grande fenêtre + HUD) se suivent : guide actif, ouverture d'un guide, question IA, carte.
+  const remoteFocus = useRef(false);
+  const firstFocusSync = useRef(true);
+  useEffect(() => {
+    if (firstFocusSync.current) {
+      firstFocusSync.current = false;
+      return;
+    }
+    if (remoteFocus.current) {
+      remoteFocus.current = false;
+      return;
+    }
+    postToOtherWindow({ type: 'guide-focus', focus: guideFocus });
+  }, [guideFocus]);
+  useEffect(
+    () =>
+      onWindowMessage((m) => {
+        if (m.type === 'guide-focus') {
+          const focus = m.focus as ActiveGuideFocus;
+          remoteFocus.current = true;
+          setGuideFocus(focus);
+          if (focus.kind === 'roadmap') setSelectedRoadmapId(focus.roadmapId);
+        } else if (IS_HUD_WINDOW) {
+          return;
+        } else if (m.type === 'open-guide') {
+          void handleOpenInGuidesFromHud(m.focus as ActiveGuideFocus);
+        } else if (m.type === 'ask-ai') {
+          setPendingAiPrompt(m.prompt);
+          setActiveTab('ai');
+        } else if (m.type === 'atlas') {
+          window.dispatchEvent(new CustomEvent('dodex-atlas', { detail: m.detail }));
+        }
+      }),
+    [handleOpenInGuidesFromHud]
+  );
   const handleTravel = useCallback(
     async (x: number, y: number, label?: string) => {
       const cmd = `/travel ${x} ${y}`;
@@ -244,6 +298,11 @@ export function App() {
   };
 
   const handleAskAi = (prompt: string) => {
+    if (IS_HUD_WINDOW) {
+      postToOtherWindow({ type: 'ask-ai', prompt });
+      handleModeChange('expanded');
+      return;
+    }
     setPendingAiPrompt(prompt);
     setActiveTab('ai');
     if (overlayMode !== 'expanded') {

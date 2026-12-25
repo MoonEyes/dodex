@@ -172,6 +172,7 @@ export type ThemePresetId =
   | 'amakna-emerald'
   | 'bonta-azure'
   | 'pandala-jade'
+  | 'eclipse-or-violet'
   | 'frigost-frost'
   | 'obsidian-rose'
   | 'amber-vulbis'
@@ -305,6 +306,7 @@ export interface KrosmoAPI {
   setHudSizePreset?: (preset: HudSizePreset) => Promise<HudSizePreset>;
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
+  setRespectReducedMotion?: (flag: boolean) => Promise<boolean>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
   travel: (payload: {
     x: number;

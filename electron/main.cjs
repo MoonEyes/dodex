@@ -31,7 +31,8 @@ function openOrUpdateHintBubble(payload) {
   let x;
   let y;
   try {
-    const parentBounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+    const parentWin = [hudWindow, mainWindow].find((w) => w && !w.isDestroyed());
+    const parentBounds = parentWin ? parentWin.getBounds() : null;
     const display = parentBounds ? screen.getDisplayMatching(parentBounds) : screen.getPrimaryDisplay();
     const wa = display.workArea;
     if (parentBounds) {
@@ -362,6 +363,8 @@ function startUnityAssetServer() {
 }
 
 let mainWindow = null;
+let hudWindow = null;
+let lastHudPos = null;
 let isClickThrough = false;
 let currentMode = 'expanded';
 let currentHudPreset = 'compact';
@@ -672,8 +675,8 @@ async function sendTravelToDofus({ x, y, preferredTitle, autoConfirm = true, cha
   const command = `/travel ${x} ${y}`;
   clipboard.writeText(command);
 
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.blur();
+  for (const w of [mainWindow, hudWindow]) {
+    if (w && !w.isDestroyed()) w.blur();
   }
 
   const res = await sendToHelper(
@@ -706,6 +709,22 @@ async function sendTravelToDofus({ x, y, preferredTitle, autoConfirm = true, cha
     targetWindow: null,
     error: res?.error || 'Fallback presse-papier',
   };
+}
+
+// Windows coupe parfois les « effets d'animation » : Chromium annonce alors prefers-reduced-motion
+// et l'app devient figée. On force « no-preference » par défaut ; l'option permet de respecter Windows.
+let respectReducedMotion = false;
+function applyMotionPreference(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const dbg = win.webContents.debugger;
+    if (!dbg.isAttached()) dbg.attach('1.3');
+    dbg.sendCommand('Emulation.setEmulatedMedia', {
+      features: respectReducedMotion ? [] : [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+    }).catch(() => {});
+  } catch {
+    // Débogueur indisponible : on garde le comportement du système.
+  }
 }
 
 function createWindow() {
@@ -746,14 +765,8 @@ function createWindow() {
   mainWindow.on('resize', () => {
     if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMaximized() || isSwitchingMode) return;
     const [w, h] = mainWindow.getSize();
-    if (currentMode === 'hud') {
-      if (w >= 244 && w <= 560 && h >= 150) {
-        savedBounds.hud = { width: w, height: h };
-      }
-    } else {
-      if (w >= 720 && h >= 500) {
-        savedBounds.expanded = { width: w, height: h };
-      }
+    if (w >= 720 && h >= 500) {
+      savedBounds.expanded = { width: w, height: h };
     }
   });
 
@@ -769,9 +782,86 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.on('did-finish-load', () => applyMotionPreference(mainWindow));
+
   mainWindow.on('closed', () => {
     mainWindow = null;
+    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.close();
   });
+}
+
+// Le HUD est une vraie deuxième fenêtre : la grande fenêtre DODEX reste ouverte à côté.
+function createHudWindow() {
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    if (!hudWindow.isVisible()) hudWindow.show();
+    hudWindow.focus();
+    return hudWindow;
+  }
+  const preset = HUD_SIZE_PRESETS[currentHudPreset] || HUD_SIZE_PRESETS.compact;
+  const ref = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
+  const wa = (ref ? screen.getDisplayMatching(ref) : screen.getPrimaryDisplay()).workArea;
+  const w = Math.max(244, Math.min(520, savedBounds.hud.width || preset.width));
+  const h = Math.max(150, Math.min(wa.height - 24, savedBounds.hud.height || preset.height));
+  const x = lastHudPos ? lastHudPos.x : wa.x + wa.width - w - 12;
+  const y = lastHudPos ? lastHudPos.y : wa.y + 12;
+
+  hudWindow = new BrowserWindow({
+    title: 'DODEX HUD',
+    icon: path.join(__dirname, '..', 'assets', 'dodex-icon.png'),
+    x,
+    y,
+    width: w,
+    height: h,
+    minWidth: 244,
+    minHeight: 150,
+    frame: false,
+    transparent: false,
+    roundedCorners: true,
+    alwaysOnTop: true,
+    hasShadow: true,
+    resizable: true,
+    skipTaskbar: true,
+    backgroundColor: '#050507',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  hudWindow.setAlwaysOnTop(true, 'screen-saver');
+  hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    hudWindow.loadURL(`${devUrl.replace(/\/$/, '')}/?hud=1`);
+  } else {
+    const hotIndex = getActiveHotUpdateIndex();
+    hudWindow.loadFile(hotIndex || path.join(__dirname, '..', 'dist', 'index.html'), { query: { hud: '1' } });
+  }
+
+  const win = hudWindow;
+  win.on('resize', () => {
+    if (win.isDestroyed()) return;
+    const [rw, rh] = win.getSize();
+    if (rw >= 244 && rw <= 560 && rh >= 150) savedBounds.hud = { width: rw, height: rh };
+  });
+  win.on('move', () => {
+    if (win.isDestroyed()) return;
+    const b = win.getBounds();
+    lastHudPos = { x: b.x, y: b.y };
+  });
+  win.webContents.on('did-finish-load', () => applyMotionPreference(win));
+  win.on('closed', () => {
+    if (hudWindow === win) hudWindow = null;
+    currentMode = 'expanded';
+    isClickThrough = false;
+    setHudShortcuts(false);
+  });
+
+  currentMode = 'hud';
+  setHudShortcuts(true);
+  return win;
 }
 
 // Actif uniquement en mode HUD, pour ne pas prendre ces touches aux autres logiciels le reste du temps.
@@ -782,92 +872,66 @@ function setHudShortcuts(active) {
     globalShortcut.unregister(keys);
     if (!active) continue;
     globalShortcut.register(keys, () => {
-      if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+      if (!hudWindow || hudWindow.isDestroyed() || !hudWindow.isVisible()) return;
       if (action === 'hint' && hintBubbleWindow && !hintBubbleWindow.isDestroyed()) {
         hintBubbleWindow.close();
         return;
       }
-      mainWindow.webContents.send('hud:shortcut', action);
+      hudWindow.webContents.send('hud:shortcut', action);
     });
   }
 }
 
 function registerShortcuts() {
+  // Alt+G : masque / réaffiche toutes les fenêtres DODEX.
   globalShortcut.register('Alt+G', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isVisible()) {
-      mainWindow.hide();
-    } else {
-      mainWindow.show();
-      mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    const wins = [mainWindow, hudWindow].filter((w) => w && !w.isDestroyed());
+    if (!wins.length) return;
+    const anyVisible = wins.some((w) => w.isVisible());
+    for (const w of wins) {
+      if (anyVisible) {
+        w.hide();
+      } else {
+        w.show();
+        w.setAlwaysOnTop(true, 'screen-saver');
+      }
     }
   });
 
+  // Alt+H : ouvre / ferme la fenêtre HUD, la grande fenêtre reste en place.
   globalShortcut.register('Alt+H', () => {
-    if (!mainWindow) return;
-    const next = currentMode === 'hud' ? 'expanded' : 'hud';
-    applyWindowMode(next);
-    mainWindow.webContents.send('overlay:mode-changed', next);
+    toggleHudWindow();
   });
 
+  // Alt+L : clic traversant sur le HUD (ou sur la grande fenêtre si le HUD est fermé).
   globalShortcut.register('Alt+L', () => {
-    if (!mainWindow) return;
+    const target = [hudWindow, mainWindow].find((w) => w && !w.isDestroyed());
+    if (!target) return;
     isClickThrough = !isClickThrough;
-    mainWindow.setIgnoreMouseEvents(isClickThrough, { forward: true });
-    mainWindow.webContents.send('overlay:lock-changed', isClickThrough);
+    target.setIgnoreMouseEvents(isClickThrough, { forward: true });
+    target.webContents.send('overlay:lock-changed', isClickThrough);
   });
 }
 
-function applyWindowMode(mode) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const safeMode = mode === 'hud' ? 'hud' : 'expanded';
-  isSwitchingMode = true;
-  currentMode = safeMode;
-  setHudShortcuts(safeMode === 'hud');
-
-  const applyBoundsNow = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const currBounds = mainWindow.getBounds();
-    const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
-    const wa = display.workArea;
-
-    if (safeMode === 'hud') {
-      const presetSize = HUD_SIZE_PRESETS[currentHudPreset] || HUD_SIZE_PRESETS.compact;
-      const targetW = Math.max(244, Math.min(520, savedBounds.hud.width || presetSize.width));
-      const targetH = Math.max(150, Math.min(wa.height - 28, savedBounds.hud.height || presetSize.height));
-      mainWindow.setMaximumSize(10000, 10000);
-      mainWindow.setMinimumSize(244, 150);
-      const onRightHalf = currBounds.x + currBounds.width / 2 > wa.x + wa.width / 2;
-      const desiredX = onRightHalf ? currBounds.x + currBounds.width - targetW : currBounds.x;
-      const nextX = Math.max(wa.x + 8, Math.min(desiredX, wa.x + wa.width - targetW - 8));
-      const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - targetH - 8));
-      mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
-    } else {
-      const targetW = Math.max(820, Math.min(wa.width - 40, savedBounds.expanded.width || 1180));
-      const targetH = Math.max(580, Math.min(wa.height - 40, savedBounds.expanded.height || 780));
-      mainWindow.setMaximumSize(10000, 10000);
-      mainWindow.setMinimumSize(680, 500);
-      const nextX = Math.max(wa.x + 12, Math.min(currBounds.x, wa.x + wa.width - targetW - 12));
-      const nextY = Math.max(wa.y + 12, Math.min(currBounds.y, wa.y + wa.height - targetH - 12));
-      mainWindow.setBounds({ x: nextX, y: nextY, width: targetW, height: targetH }, false);
-    }
-  };
-
-  const wasMax = mainWindow.isMaximized() && safeMode !== 'expanded';
-  if (wasMax) {
-    mainWindow.unmaximize();
-    setTimeout(() => {
-      applyBoundsNow();
-      setTimeout(() => {
-        isSwitchingMode = false;
-      }, 150);
-    }, 60);
+function toggleHudWindow() {
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    hudWindow.close();
   } else {
-    applyBoundsNow();
-    setTimeout(() => {
-      isSwitchingMode = false;
-    }, 180);
+    createHudWindow();
   }
+}
+
+// 'hud' ouvre la fenêtre HUD ; 'expanded' ramène la grande fenêtre devant (le HUD reste ouvert).
+function applyWindowMode(mode) {
+  if (mode === 'hud') {
+    createHudWindow();
+    return;
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.setAlwaysOnTop(true, 'screen-saver');
+  mainWindow.focus();
 }
 
 app.whenReady().then(async () => {
@@ -881,39 +945,55 @@ app.whenReady().then(async () => {
   createWindow();
   registerShortcuts();
 
-  ipcMain.handle('window:minimize', () => mainWindow?.minimize());
-  ipcMain.handle('window:toggle-maximize', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return false;
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize();
+  const winOf = (e) => BrowserWindow.fromWebContents(e.sender) || mainWindow;
+
+  ipcMain.handle('window:minimize', (e) => winOf(e)?.minimize());
+  ipcMain.handle('window:toggle-maximize', (e) => {
+    const win = winOf(e);
+    if (!win || win.isDestroyed()) return false;
+    if (win.isMaximized()) {
+      win.unmaximize();
       return false;
     } else {
-      mainWindow.maximize();
+      win.maximize();
       return true;
     }
   });
-  ipcMain.handle('window:is-maximized', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()));
-  ipcMain.handle('window:close', () => mainWindow?.close());
-  ipcMain.handle('window:hide', () => mainWindow?.hide());
+  ipcMain.handle('window:is-maximized', (e) => {
+    const win = winOf(e);
+    return Boolean(win && !win.isDestroyed() && win.isMaximized());
+  });
+  ipcMain.handle('window:close', (e) => winOf(e)?.close());
+  ipcMain.handle('window:hide', (e) => winOf(e)?.hide());
 
-  ipcMain.handle('window:set-always-on-top', (_e, flag) => {
-    if (!mainWindow) return false;
-    mainWindow.setAlwaysOnTop(Boolean(flag), 'screen-saver');
+  ipcMain.handle('window:set-always-on-top', (e, flag) => {
+    const win = winOf(e);
+    if (!win) return false;
+    win.setAlwaysOnTop(Boolean(flag), 'screen-saver');
     return Boolean(flag);
   });
 
-  ipcMain.handle('window:set-opacity', (_e, value) => {
-    if (!mainWindow) return 1;
+  ipcMain.handle('window:set-opacity', (e, value) => {
+    const win = winOf(e);
+    if (!win) return 1;
     const clamped = Math.max(0.25, Math.min(1, Number(value) || 1));
-    mainWindow.setOpacity(clamped);
+    win.setOpacity(clamped);
     return clamped;
   });
 
-  ipcMain.handle('window:set-zoom', (_e, value) => {
-    if (!mainWindow) return 1;
+  ipcMain.handle('window:set-zoom', (e, value) => {
+    const win = winOf(e);
+    if (!win) return 1;
     const clamped = Math.max(0.75, Math.min(1.35, Number(value) || 1));
-    mainWindow.webContents.setZoomFactor(clamped);
+    win.webContents.setZoomFactor(clamped);
     return clamped;
+  });
+
+  ipcMain.handle('window:set-respect-motion', (_e, flag) => {
+    respectReducedMotion = Boolean(flag);
+    applyMotionPreference(mainWindow);
+    applyMotionPreference(hudWindow);
+    return respectReducedMotion;
   });
 
   ipcMain.handle('window:set-mode', (_e, mode) => {
@@ -924,44 +1004,38 @@ app.whenReady().then(async () => {
   });
 
   ipcMain.handle('window:set-hud-preset', (_e, preset) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return currentHudPreset;
     const safe = ['micro', 'compact', 'comfort'].includes(preset) ? preset : 'compact';
     currentHudPreset = safe;
     const size = HUD_SIZE_PRESETS[safe];
     savedBounds.hud = { width: size.width, height: size.height };
-    if (currentMode === 'hud') {
-      isSwitchingMode = true;
-      const currBounds = mainWindow.getBounds();
-      const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
-      const wa = display.workArea;
+    if (hudWindow && !hudWindow.isDestroyed()) {
+      const currBounds = hudWindow.getBounds();
+      const wa = (screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay()).workArea;
       const targetW = Math.min(size.width, wa.width - 16);
       const targetH = Math.min(size.height, wa.height - 24);
       const onRightHalf = currBounds.x + currBounds.width / 2 > wa.x + wa.width / 2;
       const desiredX = onRightHalf ? currBounds.x + currBounds.width - targetW : currBounds.x;
       const nextX = Math.max(wa.x + 8, Math.min(desiredX, wa.x + wa.width - targetW - 8));
       const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - targetH - 8));
-      mainWindow.setMinimumSize(244, 150);
-      mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
-      setTimeout(() => {
-        isSwitchingMode = false;
-      }, 150);
+      hudWindow.setMinimumSize(244, 150);
+      hudWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
     }
     return currentHudPreset;
   });
 
-  ipcMain.handle('window:snap-hud-edge', (_e, edge) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const currBounds = mainWindow.getBounds();
-    const display = screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay();
-    const wa = display.workArea;
+  ipcMain.handle('window:snap-hud-edge', (e, edge) => {
+    const win = [hudWindow, winOf(e)].find((w) => w && !w.isDestroyed());
+    if (!win) return;
+    const currBounds = win.getBounds();
+    const wa = (screen.getDisplayMatching(currBounds) || screen.getPrimaryDisplay()).workArea;
     const nextX = edge === 'left' ? wa.x + 8 : wa.x + wa.width - currBounds.width - 8;
     const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - currBounds.height - 8));
-    mainWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: currBounds.width, height: currBounds.height }, false);
+    win.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: currBounds.width, height: currBounds.height }, false);
   });
 
-  ipcMain.handle('window:set-click-through', (_e, flag) => {
+  ipcMain.handle('window:set-click-through', (e, flag) => {
     isClickThrough = Boolean(flag);
-    mainWindow?.setIgnoreMouseEvents(isClickThrough, { forward: true });
+    winOf(e)?.setIgnoreMouseEvents(isClickThrough, { forward: true });
     return isClickThrough;
   });
 

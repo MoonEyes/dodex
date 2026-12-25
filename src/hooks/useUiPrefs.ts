@@ -7,6 +7,10 @@ export function useUiPrefs() {
     document.documentElement.classList.toggle('ec-lite', lite);
     localStorage.setItem('dodex-lite', lite ? '1' : '0');
   }, [lite]);
+  useEffect(() => {
+    // Par défaut on force les animations, même si Windows a désactivé ses effets.
+    window.krosmoAPI?.setRespectReducedMotion?.(localStorage.getItem('dodex_respect_os_motion') === '1');
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     () => localStorage.getItem('dodex_sidebar_collapsed') === '1'
   );

@@ -1,0 +1,62 @@
+/* Interface vivante : ondes de clic, entrée de page, tête lumineuse des jauges.
+   Tout est coupé en mode allégé (html.ec-lite) et si l'utilisateur réduit les animations. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Onde au clic (voir useClickRipple) */
+  html:not(.ec-lite) :is(.dofus-btn, .hud-cta-btn, .xs-confirm) { position: relative; overflow: hidden; }
+  html:not(.ec-lite) .fx-ripple {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(circle, color-mix(in srgb, var(--kg-highlight) 55%, transparent) 0%, color-mix(in srgb, var(--kg-accent) 28%, transparent) 40%, transparent 70%);
+    transform: scale(0);
+    opacity: 0.9;
+    animation: fxRipple 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* Entrée de page : fondu + glissement + léger flou qui se résout */
+  html:not(.ec-lite) .dodex-main-content > * {
+    animation: fxPageIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* Jauges : le rendu lave est dessiné en WebGL (voir useLavaGauges / lavaGauge.ts).
+     On masque la barre CSS d'origine, mais on garde sa largeur comme source de vérité. */
+  html:not(.ec-lite) .dofus-progress-track.lava-track {
+    position: relative;
+    overflow: visible;
+    min-height: 12px;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  html:not(.ec-lite) .dofus-progress-track.lava-track > .dofus-progress-fill { opacity: 0 !important; }
+  .lava-canvas {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    z-index: 1;
+  }
+}
+
+@keyframes fxRipple {
+  to { transform: scale(1); opacity: 0; }
+}
+
+@keyframes fxPageIn {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* ── Logo DODEX : cœur qui pulse, éclat périodique, anneau orbital au survol ── */
+.dgx2-core { transform-box: fill-box; transform-origin: center; }
+.dgx2-orbit { transform-origin: 32px 32px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ec-lite) .dgx2 .dgx2-core { animation: dgx2Core 2.6s ease-in-out infinite; }
+  html:not(.ec-lite) .dgx2 .dgx2-glint { animation: dgx2Glint 6s ease-in-out infinite; transform: skewX(-18deg); }
+  html:not(.ec-lite) .dgx2 .dgx2-orbit { animation: dodexOrbitSpin 14s linear infinite paused; }
+  html:not(.ec-lite) .dgx2:hover .dgx2-orbit, html:not(.ec-lite) .dgx2.dgx2-busy .dgx2-orbit { animation-play-state: running; }
+}
+@keyframes dgx2Core { 0%, 100% { transform: scale(0.88); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes dgx2Glint { 0%, 62% { translate: 0 0; } 82%, 100% { translate: 92px 0; } }

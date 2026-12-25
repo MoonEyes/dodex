@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DofusWindowInfo, OverlayMode } from '../types/dofus';
 import type { ToastState } from '../app/types';
 
+/** Vrai dans la fenêtre HUD (deuxième fenêtre Electron chargée avec ?hud=1). */
+export const IS_HUD_WINDOW =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '1';
+
 /** État de la fenêtre overlay Electron : mode, maximisation, verrouillage, fenêtres Dofus détectées. */
 export function useOverlayWindow(showToast: (title: string, subtitle?: string, tone?: ToastState['tone']) => void) {
-  const [overlayMode, setOverlayMode] = useState<OverlayMode>('expanded');
+  const [overlayMode, setOverlayMode] = useState<OverlayMode>(IS_HUD_WINDOW ? 'hud' : 'expanded');
   const [isMaximized, setIsMaximized] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [dofusWindows, setDofusWindows] = useState<DofusWindowInfo[]>([]);
@@ -18,7 +22,6 @@ export function useOverlayWindow(showToast: (title: string, subtitle?: string, t
   useEffect(() => {
     refreshDofusWindows();
     const timer = setInterval(refreshDofusWindows, 12000);
-    const offMode = window.krosmoAPI?.onModeChanged((m) => setOverlayMode(m));
     const offLock = window.krosmoAPI?.onLockChanged((locked) => {
       setIsLocked(locked);
       showToast(
@@ -29,15 +32,16 @@ export function useOverlayWindow(showToast: (title: string, subtitle?: string, t
     });
     return () => {
       clearInterval(timer);
-      offMode?.();
       offLock?.();
     };
   }, [refreshDofusWindows, showToast]);
 
+  // Deux fenêtres : « hud » ouvre la fenêtre HUD, « expanded » ramène la grande fenêtre devant.
+  // Chaque fenêtre garde son propre mode, seul le processus principal les ouvre / les focus.
   const handleModeChange = async (mode: OverlayMode) => {
-    setOverlayMode(mode);
     await window.krosmoAPI?.setMode(mode);
   };
+  const setOwnMode = useCallback((_mode: OverlayMode) => {}, []);
 
   useEffect(() => {
     window.krosmoAPI?.isMaximized?.().then((m) => setIsMaximized(Boolean(m))).catch(() => {});
@@ -56,7 +60,7 @@ export function useOverlayWindow(showToast: (title: string, subtitle?: string, t
 
   return {
     overlayMode,
-    setOverlayMode,
+    setOverlayMode: setOwnMode,
     isMaximized,
     isLocked,
     dofusWindows,

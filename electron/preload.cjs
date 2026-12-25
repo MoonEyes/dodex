@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   setHudSizePreset: (preset) => ipcRenderer.invoke('window:set-hud-preset', preset),
   snapHudEdge: (edge) => ipcRenderer.invoke('window:snap-hud-edge', edge),
   setClickThrough: (flag) => ipcRenderer.invoke('window:set-click-through', flag),
+  setRespectReducedMotion: (flag) => ipcRenderer.invoke('window:set-respect-motion', flag),
   listDofusWindows: () => ipcRenderer.invoke('window:list-dofus'),
   travel: (payload) => ipcRenderer.invoke('travel:execute', payload),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
