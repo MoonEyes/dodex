@@ -364,6 +364,8 @@ function startUnityAssetServer() {
 
 let mainWindow = null;
 let hudWindow = null;
+// Épingle de la grande fenêtre (réglage de l'utilisateur). Le HUD, lui, reste toujours au premier plan.
+let mainPinned = true;
 let lastHudPos = null;
 let isClickThrough = false;
 let currentMode = 'expanded';
@@ -893,7 +895,7 @@ function registerShortcuts() {
         w.hide();
       } else {
         w.show();
-        w.setAlwaysOnTop(true, 'screen-saver');
+        if (w === hudWindow || mainPinned) w.setAlwaysOnTop(true, 'screen-saver');
       }
     }
   });
@@ -930,7 +932,7 @@ function applyWindowMode(mode) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   if (!mainWindow.isVisible()) mainWindow.show();
-  mainWindow.setAlwaysOnTop(true, 'screen-saver');
+  if (mainPinned) mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.focus();
 }
 
@@ -969,8 +971,15 @@ app.whenReady().then(async () => {
   ipcMain.handle('window:set-always-on-top', (e, flag) => {
     const win = winOf(e);
     if (!win) return false;
-    win.setAlwaysOnTop(Boolean(flag), 'screen-saver');
-    return Boolean(flag);
+    // Le HUD n'est jamais épinglable : il reste au premier plan quoi qu'on fasse dans la grande fenêtre.
+    if (win === hudWindow) {
+      win.setAlwaysOnTop(true, 'screen-saver');
+      return true;
+    }
+    mainPinned = Boolean(flag);
+    if (mainPinned) win.setAlwaysOnTop(true, 'screen-saver');
+    else win.setAlwaysOnTop(false);
+    return mainPinned;
   });
 
   ipcMain.handle('window:set-opacity', (e, value) => {

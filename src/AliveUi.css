@@ -60,3 +60,76 @@
 }
 @keyframes dgx2Core { 0%, 100% { transform: scale(0.88); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
 @keyframes dgx2Glint { 0%, 62% { translate: 0 0; } 82%, 100% { translate: 92px 0; } }
+
+/* ── HUD S / M : même carte lisible qu'en XS, en plus grand ── */
+.xs-step--wide { gap: 8px; }
+.xs-step--wide .xs-status { height: 24px; font-size: 11px; }
+.xs-step--wide .xs-status strong { font-size: 10px; }
+.xs-step--wide .xs-track { height: 3px; }
+.xs-step--wide .xs-text { font-size: 13.5px; line-height: 1.38; }
+.xs-step--wide .xs-links { max-height: none; }
+.xs-step--wide .xs-links button { height: 26px; font-size: 11px; }
+.xs-step--wide .xs-actions { gap: 8px; margin-top: 12px; }
+.xs-step--wide .xs-actions button { height: 38px; width: 38px; }
+.xs-step--wide .xs-actions button.xs-confirm { font-size: 13px; letter-spacing: 0.01em; }
+.xs-more {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; align-self: center;
+  margin-top: 4px; padding: 4px 12px; border-radius: 99px; cursor: pointer;
+  font-size: 10.5px; font-weight: 700; color: var(--kg-text-muted);
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.xs-more:hover { color: var(--kg-bright); border-color: color-mix(in srgb, var(--kg-accent) 45%, transparent); }
+
+/* ── Bouton Valider : texte custom façon en-tête + explosion à la validation ── */
+.fx-fire-host { position: relative; display: flex; flex: 1; min-width: 0; }
+.fx-fire-host > button { flex: 1; }
+.xs-step .xs-actions button.xs-confirm {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 22%, #0a0a14), color-mix(in srgb, var(--kg-accent) 8%, #05050a));
+  border-color: color-mix(in srgb, var(--kg-accent) 70%, transparent);
+  color: var(--kg-highlight); text-transform: uppercase; letter-spacing: 0.09em; font-weight: 900; font-size: 11px;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--kg-accent) 80%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--kg-accent) 28%, transparent), inset 0 1px color-mix(in srgb, var(--kg-highlight) 35%, transparent);
+}
+.xs-step--wide .xs-actions button.xs-confirm { font-size: 12.5px; }
+.xs-step .xs-actions button.xs-confirm[aria-pressed='true'] { color: #aeefc9; text-shadow: 0 0 10px #34d39988; border-color: #6ebe90; background: linear-gradient(180deg,#143026,#08140f); }
+.fx-fire { position: absolute; inset: 0; pointer-events: none; z-index: 3; display: none; }
+html:not(.ec-lite) .fx-fire { display: block; }
+.fx-fire u, .fx-fire b { position: absolute; left: 50%; top: 50%; opacity: 0; }
+.fx-fire u { width: 20px; height: 20px; margin: -10px; border-radius: 50%; border: 2px solid var(--kg-highlight); box-shadow: 0 0 14px var(--kg-accent), inset 0 0 10px var(--kg-accent); }
+.fx-fire b { width: 5px; height: 5px; margin: -2.5px; rotate: 45deg; background: var(--kg-highlight); box-shadow: 0 0 8px 2px var(--kg-secondary); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ec-lite) .xs-step .xs-actions button.xs-confirm:not([aria-pressed='true']) {
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--kg-accent) 22%, #0a0a14), color-mix(in srgb, var(--kg-accent) 8%, #05050a));
+    animation: fxConfirmGlow 2.4s ease-in-out infinite alternate;
+  }
+  html:not(.ec-lite) .fx-fire.is-burst u { animation: fxRing 0.8s cubic-bezier(.1,.7,.2,1) both; }
+  html:not(.ec-lite) .fx-fire.is-burst b { animation: fxSpark 0.85s cubic-bezier(.1,.7,.3,1) both; }
+  html:not(.ec-lite) .fx-fire.is-burst ~ button, html:not(.ec-lite) .fx-fire-host:has(.is-burst) > button { animation: fxConfirmPop 0.55s ease-out; }
+}
+@keyframes fxConfirmGlow { from { box-shadow: 0 0 8px color-mix(in srgb, var(--kg-accent) 20%, transparent), inset 0 1px color-mix(in srgb, var(--kg-highlight) 30%, transparent); } to { box-shadow: 0 0 20px color-mix(in srgb, var(--kg-accent) 50%, transparent), inset 0 1px color-mix(in srgb, var(--kg-highlight) 55%, transparent); } }
+@keyframes fxRing { 0% { transform: scale(0.4); opacity: 0.95; } 100% { transform: scale(9, 3.2); opacity: 0; } }
+@keyframes fxSpark {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(calc(cos(var(--i) * 30deg) * 90px), calc(sin(var(--i) * 30deg) * 44px)) scale(0.2) rotate(180deg); opacity: 0; }
+}
+@keyframes fxConfirmPop { 0% { filter: brightness(1); scale: 1; } 25% { filter: brightness(2.2) saturate(1.3); scale: 1.05; } 100% { filter: brightness(1); scale: 1; } }
+
+/* Valider : même champ d'énergie animé que l'en-tête, en plus intense */
+.fx-fire-host { isolation: isolate; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-elevated) 80%, var(--kg-accent)), var(--kg-bg-panel)); border: 1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent); }
+.fx-fire-host > .fx-energy { z-index: 0; }
+.xs-step .xs-actions .fx-fire-host > button.xs-confirm { position: relative; z-index: 2; background: transparent !important; box-shadow: none; animation: none !important; text-shadow: 0 1px 3px #000, 0 0 10px #000a, 0 0 8px color-mix(in srgb, var(--kg-highlight) 70%, transparent); color: #fff; border-color: transparent; }
+.xs-step .xs-actions .fx-fire-host > button.xs-confirm[aria-pressed='true'] { color: #aeefc9; }
+
+/* HUD S / M : la carte s'étire avec la fenêtre (texte et boutons suivent la largeur, le bouton Valider reste en bas) */
+.dd-hud { container-type: inline-size; container-name: hud; }
+.dd-hud-body[data-tool='guide'] > .dd-guide-layout { min-height: 100%; }
+.xs-step--wide { flex: 1 1 auto; min-height: 0; }
+.xs-step--wide .xs-text { font-size: clamp(12.5px, 4.6cqw, 19px); line-height: 1.35; }
+.xs-step--wide .xs-status { height: auto; min-height: 24px; font-size: clamp(10.5px, 3.4cqw, 14px); }
+.xs-step--wide .xs-status strong { font-size: clamp(9.5px, 3.1cqw, 12.5px); }
+.xs-step--wide .xs-links button { height: clamp(26px, 8cqw, 34px); font-size: clamp(11px, 3.4cqw, 14px); }
+.xs-step--wide .xs-actions { margin-top: auto; padding-top: 12px; gap: clamp(8px, 2.6cqw, 12px); }
+.xs-step--wide .xs-actions button { height: clamp(38px, 12cqw, 52px); width: clamp(38px, 12cqw, 52px); }
+.xs-step--wide .xs-actions .fx-fire-host { width: auto; }
+.xs-step--wide .xs-actions button.xs-confirm { width: auto; font-size: clamp(12.5px, 4.2cqw, 17px); }
+.xs-step--wide .xs-more { margin-top: clamp(4px, 2cqw, 10px); }

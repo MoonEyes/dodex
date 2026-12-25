@@ -16,6 +16,8 @@ import {
 } from '../services/questGuideEngine';
 import { CoordChip } from './CoordChip';
 import { HintBubbleOverlay } from './HintBubbleOverlay';
+import { FireFx } from './FireFx';
+import { EnergyField } from './LivingFx';
 
 interface QuestStepGuidePanelProps {
   questId: number;
@@ -63,6 +65,8 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const [showPrepDrawer, setShowPrepDrawer] = useState(mode === 'full');
   // Floating Immersive Hint Bubble state (used in browser; in Electron opens a native floating bubble window!)
   const [microDetail,setMicroDetail]=useState<string>();
+  // S et M : carte simple comme en XS ; la feuille de route détaillée s'ouvre à la demande.
+  const [showRoute, setShowRoute] = useState(false);
   const [bubbleState, setBubbleState] = useState<{
     stepKey: string;
     images: DplnHintImage[];
@@ -326,7 +330,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // =========================================================================
   // MICRO MODE (Ultra-compact in-game GPS card — 248px-wide friendly!)
   // =========================================================================
-  if (mode === 'micro') {
+  if (mode === 'micro' || (mode === 'hud' && !showRoute)) {
     if (!activeObj) return <div className="xs-empty">{loading || loadingDpln ? 'Chargement des étapes…' : 'Aucune étape disponible.'}</div>;
     const open = microDetail === activeObj.stepKey;
     const zaap = activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0
@@ -335,7 +339,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     const finish = allStepsDone && !isQuestDone;
     const count = walkthrough.objectives.length;
     return (
-      <section className="xs-step">
+      <section className={mode === 'hud' ? 'xs-step xs-step--wide' : 'xs-step'}>
         {burstFx}
         <div className="xs-status">
           <img src={activeObj.actionIconUrl} alt=""/>
@@ -365,12 +369,21 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>}
         <div className="xs-actions">
           <button type="button" disabled={!safeObjIdx} title="Étape précédente (Alt+←)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx-1)}}><ChevronLeft size={16}/></button>
-          <button type="button" className="xs-confirm" title="Valider (Alt+V)" aria-pressed={activeObjDone && !finish}
-            onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
-            <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
-          </button>
+          <span className="fx-fire-host" data-done={activeObjDone && !finish ? '1' : undefined}>
+            <EnergyField variant="button" />
+            <button type="button" className="xs-confirm" title="Valider (Alt+V)" aria-pressed={activeObjDone && !finish}
+              onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
+              <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
+            </button>
+            <FireFx />
+          </span>
           <button type="button" disabled={safeObjIdx>=count-1} title="Étape suivante (Alt+→)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx+1)}}><ChevronRight size={16}/></button>
         </div>
+        {mode === 'hud' && (
+          <button type="button" className="xs-more" onClick={() => setShowRoute(true)}>
+            Feuille de route · {stats.done}/{stats.total}<ChevronDown size={12}/>
+          </button>
+        )}
         {shortcutNote && <div className="hud-shortcut-note" role="status">{shortcutNote}</div>}
         {renderFloatingBubble()}
       </section>
@@ -388,6 +401,9 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
         {burstFx}
+        <button type="button" className="xs-more" onClick={() => setShowRoute(false)}>
+          <ChevronUp size={12}/>Vue simple
+        </button>
         {/* Compact Prep / Prereqs / DPLN Live Status Strip */}
         {(walkthrough.prepItems.length > 0 || missingPrereqs.length > 0 || loading || loadingDpln || dplnGuide) && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, flexWrap: 'wrap' }}>

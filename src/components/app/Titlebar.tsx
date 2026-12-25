@@ -308,7 +308,7 @@ export function Titlebar({
 
         {/* Overlay Behavior Capsule */}
         <div className="titlebar-pill">
-          <DofusTooltip position="bottom" content="Toujours au-dessus de Dofus">
+          <DofusTooltip position="bottom" content={settings.alwaysOnTop ? "Épinglée au premier plan (cliquer pour libérer)" : "Épingler la fenêtre au premier plan"}>
             <button
               type="button"
               className={`dofus-btn-icon ${settings.alwaysOnTop ? 'active' : ''}`}
