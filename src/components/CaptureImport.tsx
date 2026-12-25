@@ -1,0 +1,249 @@
+import React, { useEffect, useState } from 'react';
+import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
+import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
+import {
+  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createReader, draftToPatch, settlePending, toDraft,
+} from '../services/captureImport';
+
+interface CaptureImportProps {
+  profile: CharacterProfile;
+  dofusWindows: DofusWindowInfo[];
+  onValidate: (id: string, patch: Partial<CharacterProfile>) => void;
+  onClose: () => void;
+}
+
+type Status = 'loading' | 'searching' | 'reading' | 'blank' | 'error';
+
+const STATUS_TEXT: Record<Status, string> = {
+  loading: 'Préparation de la lecture…',
+  searching: 'Fenêtre Dofus introuvable. Lance le jeu et connecte ton personnage.',
+  reading: 'Lecture en cours. Ouvre ces panneaux dans le jeu, DODEX remplit, tu valides.',
+  blank: 'La fenêtre Dofus est réduite ou en plein écran exclusif. Passe-la en mode fenêtré.',
+  error: 'La lecture a échoué. Nouvel essai en cours.',
+};
+
+const ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', borderRadius: 8, background: 'rgba(0,0,0,0.32)' };
+const HELP: React.CSSProperties = { display: 'block', fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 };
+const markStyle = (found: boolean): React.CSSProperties => ({ flexShrink: 0, color: found ? 'var(--kg-secondary)' : 'var(--kg-text-dim)' });
+
+const NameChips: React.FC<{ entries: { id: number; name: string }[]; title: string; onRemove: (id: number) => void }> = ({ entries, title, onRemove }) => (
+  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, maxHeight: 130, overflowY: 'auto', marginTop: entries.length ? 8 : 0 }}>
+    {entries.map(({ id, name }) => (
+      <button key={id} type="button" className="dofus-btn" title={title} style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => onRemove(id)}>
+        {name} <X size={10} />
+      </button>
+    ))}
+  </div>
+);
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWindows, onValidate, onClose }) => {
+  const [catalog, setCatalog] = useState<CaptureCatalog | null>(null);
+  const [findings, setFindings] = useState<CaptureFindings>(NO_FINDINGS);
+  const [status, setStatus] = useState<Status>('loading');
+  const [chosenTitle, setChosenTitle] = useState('');
+  const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
+  const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
+
+  const titles = dofusWindows.map((w) => w.MainWindowTitle);
+  const linked = titles.find((t) => t === profile.dofusWindowTitle)
+    ?? titles.find((t) => t.split(' - ')[0].trim().toLowerCase() === profile.name.trim().toLowerCase());
+  // Plusieurs personnages ouverts et aucun reconnu : lire le mauvais mélangerait leurs progressions
+  const title = titles.includes(chosenTitle) ? chosenTitle : linked ?? (titles.length === 1 ? titles[0] : '');
+
+  useEffect(() => {
+    let active = true;
+    import('../data/captureCatalog.json')
+      .then((m) => { if (active) setCatalog(m.default as unknown as CaptureCatalog); })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => {
+      active = false;
+      window.krosmoAPI?.stopDofusReading?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!catalog) return;
+    if (!title) {
+      setStatus('searching');
+      return;
+    }
+    let active = true;
+    const readLines = createReader(catalog);
+    (async () => {
+      while (active) {
+        const reading = await window.krosmoAPI?.readDofusWindow?.({ title }).catch(() => null);
+        if (!active) return;
+        if (reading?.status === 'read') {
+          const lines = reading.lines ?? [];
+          setFindings((previous) => readLines(lines, previous, profile.name));
+        }
+        if (reading?.status === 'blank') setStatus('blank');
+        else if (reading?.status === 'not-found') setStatus('searching');
+        else setStatus(reading && reading.status !== 'error' ? 'reading' : 'error');
+        await pause(reading?.status === 'read' || reading?.status === 'unchanged' ? 500 : 2500);
+      }
+    })();
+    return () => { active = false; };
+  }, [catalog, title, profile.name]);
+
+  const read = catalog ? toDraft(findings, catalog, rejected) : null;
+  // Une valeur corrigée à la main l'emporte sur les lectures suivantes
+  const numberOf = (text: string | undefined, max: number, fallback: number | null) => {
+    if (text === undefined) return fallback;
+    return text === '' ? null : Math.min(max, Number(text));
+  };
+  const draft = read && {
+    ...read,
+    level: numberOf(typed.level, 200, read.level) || null,
+    kamas: numberOf(typed.kamas, 1e12, read.kamas),
+  };
+  const isEmpty = !draft || (draft.level === null && draft.kamas === null && !draft.quests.length && !draft.achievements.length && !draft.items.length);
+
+  const nameOf = (entries: readonly (readonly [number, string, ...unknown[]])[] = [], ids: number[]) => {
+    const wanted = new Set(ids);
+    return entries.filter(([id]) => wanted.has(id)).map(([id, name]) => ({ id, name }));
+  };
+  const lists = [
+    { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet des quêtes terminées, puis fais défiler' },
+    { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, puis fais défiler chaque catégorie' },
+    { key: 'items' as const, label: 'Objets', entries: draft?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
+  ];
+  const fields = [
+    { key: 'level' as const, label: 'Niveau', value: draft?.level ?? null, help: 'Ouvre la fiche du personnage' },
+    { key: 'kamas' as const, label: 'Kamas', value: draft?.kamas ?? null, help: "Ouvre l'inventaire" },
+  ];
+  const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="capture-import-title"
+      style={{ position: 'fixed', inset: 0, zIndex: 9000, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(0,0,0,0.62)' }}
+    >
+      <div className="dofus-panel-accent" style={{ width: 'min(520px, 100%)', maxHeight: '100%', overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 13 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <ScanLine size={18} style={{ color: 'var(--kg-accent)' }} />
+          <h2 id="capture-import-title" className="font-dofus" style={{ flex: 1, fontSize: 17, color: '#fff' }}>
+            Récupérer la progression de {profile.name}
+          </h2>
+          <button type="button" className="dofus-btn-icon" onClick={onClose} aria-label="Fermer">
+            <X size={14} />
+          </button>
+        </div>
+
+        <p role="status" style={{ fontSize: 12.5, color: status === 'reading' ? 'var(--kg-secondary)' : 'var(--kg-text-muted)', lineHeight: 1.5 }}>
+          {!title && titles.length > 1 ? 'Plusieurs personnages sont ouverts. Choisis celui à lire.' : STATUS_TEXT[status]}
+        </p>
+
+        {titles.length > 1 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {titles.map((t) => (
+              <button key={t} type="button" aria-pressed={t === title} className={t === title ? 'dofus-btn dofus-btn-primary' : 'dofus-btn'} onClick={() => setChosenTitle(t)}>
+                {t.split(' - ')[0]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {fields.map((field) => (
+            <li key={field.key} style={ROW}>
+              <CheckCircle2 size={15} style={markStyle(field.value !== null)} />
+              <label htmlFor={`capture-${field.key}`} style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ fontSize: 12.5, color: '#fff' }}>{field.label}</strong>
+                <span style={HELP}>{field.help}</span>
+              </label>
+              <input
+                id={`capture-${field.key}`}
+                className="dofus-input"
+                inputMode="numeric"
+                placeholder="…"
+                value={typed[field.key] ?? field.value ?? ''}
+                onChange={(e) => setTyped((t) => ({ ...t, [field.key]: e.target.value.replace(/\D/g, '') }))}
+                style={{ width: 130, textAlign: 'right' }}
+              />
+            </li>
+          ))}
+          {lists.map((list) => (
+            <li key={list.key} style={{ ...ROW, display: 'block' }}>
+              <details>
+                <summary style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  <CheckCircle2 size={15} style={markStyle(list.entries.length > 0)} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ fontSize: 12.5, color: '#fff' }}>{list.label}</strong>
+                    <span style={HELP}>{list.entries.length ? 'Clique pour relire la liste' : list.help}</span>
+                  </span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{list.entries.length || '…'}</span>
+                </summary>
+                <NameChips
+                  entries={list.entries}
+                  title="Retirer de la liste"
+                  onRemove={(id) => setRejected((set) => new Set(set).add(`${list.key}:${id}`))}
+                />
+              </details>
+            </li>
+          ))}
+        </ul>
+
+        {pendingNames.length > 0 && (
+          <div style={{ padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <strong style={{ fontSize: 12.5, color: '#fff' }}>
+              {pendingNames.length === 1 ? 'Cette quête est-elle terminée ?' : `Ces ${pendingNames.length} quêtes sont-elles terminées ?`}
+            </strong>
+            <NameChips
+              entries={pendingNames}
+              title="Encore en cours : la retirer"
+              onRemove={(id) => setFindings((f) => ({
+                ...f,
+                pendingQuests: f.pendingQuests.filter((q) => q !== id),
+                activeQuests: [...f.activeQuests, id],
+              }))}
+            />
+            <div style={{ display: 'flex', gap: 7 }}>
+              <button type="button" className="dofus-btn dofus-btn-primary" onClick={() => setFindings((f) => settlePending(f, true))}>
+                Toutes terminées
+              </button>
+              <button type="button" className="dofus-btn" onClick={() => setFindings((f) => settlePending(f, false))}>
+                Encore en cours
+              </button>
+            </div>
+          </div>
+        )}
+
+        {findings.unprovenAchievements.length > 0 && (
+          <p style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
+            {findings.unprovenAchievements.length} succès lus sans date ni progression complète : non enregistrés.
+          </p>
+        )}
+
+        <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.5 }}>
+          Rien n'est enregistré avant ta validation. DODEX regarde seulement l'image de la fenêtre, sur ton ordinateur : il n'envoie rien et n'agit pas dans le jeu.
+        </p>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="dofus-btn" onClick={onClose}>
+            Annuler
+          </button>
+          <button
+            type="button"
+            className="dofus-btn dofus-btn-primary"
+            disabled={isEmpty || pendingNames.length > 0}
+            style={isEmpty || pendingNames.length > 0 ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+            title={pendingNames.length > 0 ? 'Réponds d\'abord à la question sur les quêtes' : undefined}
+            onClick={() => {
+              if (draft) onValidate(profile.id, draftToPatch(profile, draft));
+              onClose();
+            }}
+          >
+            <Check size={13} /> Valider
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CaptureImport;

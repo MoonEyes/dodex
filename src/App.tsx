@@ -54,7 +54,7 @@ import { DofusTooltip } from './components/DofusTooltip';
 import { CommandPalette } from './components/CommandPalette';
 import { DodexEggLogo } from './components/DodexEggLogo';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
-import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizard';
+import { OnboardingResult, OnboardingWizard, suggestRoadmapForLevel } from './components/OnboardingWizard';
 import { UpdateModal } from './components/UpdateModal';
 import { WantedJobsView } from './components/WantedJobsView';
 import { DreamsView } from './components/DreamsView';
@@ -62,6 +62,7 @@ import { THEME_PRESETS } from './data/themes';
 import { useShoppingList } from './services/shoppingList';
 
 const WorldAtlas=React.lazy(()=>import('./components/WorldAtlas'));
+const CaptureImport=React.lazy(()=>import('./components/CaptureImport'));
 const ProgressView=React.lazy(()=>import('./components/ProgressView'));
 type TabId = 'progress' | 'atlas' | 'hub' | 'dofus' | 'dungeons' | 'stuffs' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings';
 type AnyNavTarget = TabId | 'beginner' | 'quests';
@@ -101,6 +102,7 @@ export function App() {
   } = useAppState();
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+  const [captureImport, setCaptureImport] = useState<{ chooseObjective: boolean } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ kind: 'profile' | 'guide'; id: string } | null>(null);
   const profileToDelete = pendingDelete?.kind === 'profile' && profiles.find((p) => p.id === pendingDelete.id);
   const guideToDelete = pendingDelete?.kind === 'guide' && customGuides.find((g) => g.id === pendingDelete.id);
@@ -1722,6 +1724,7 @@ export function App() {
               onUpdateProfile={updateProfile}
               onDeleteProfile={(id) => setPendingDelete({ kind: 'profile', id })}
               onOpenUnityCreator={() => setCreatorWizardOpen(true)}
+              onImportFromGame={window.krosmoAPI?.readDofusWindow ? () => setCaptureImport({ chooseObjective: false }) : undefined}
             />
           )}
 
@@ -1943,12 +1946,30 @@ export function App() {
               showToast(`Personnage créé : ${res.name}`, `${getClassById(res.classId).name} Niv. ${res.level} • ${res.server}`, 'success');
             }
             setActiveTab('hub');
+            if (res.importFromGame) setCaptureImport({ chooseObjective: res.chooseObjective });
           }}
           onSkipOrClose={() => {
             if (needsOnboarding) completeOnboarding();
             setCreatorWizardOpen(false);
           }}
         />
+      )}
+
+      {captureImport && !needsOnboarding && !creatorWizardOpen && (
+        <React.Suspense fallback={null}>
+          <CaptureImport
+            key={activeProfile.id}
+            profile={activeProfile}
+            dofusWindows={dofusWindows}
+            onValidate={(id, patch) => {
+              const roadmap = captureImport.chooseObjective && patch.level ? suggestRoadmapForLevel(patch.level) : null;
+              updateProfile(id, roadmap ? { ...patch, activeRoadmapId: roadmap } : patch);
+              if (roadmap) setSelectedRoadmapId(roadmap);
+              showToast('Progression récupérée', activeProfile.name, 'success');
+            }}
+            onClose={() => setCaptureImport(null)}
+          />
+        </React.Suspense>
       )}
 
       {/* In-App Automatic GitHub Update Card */}

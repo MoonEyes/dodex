@@ -6,15 +6,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Monitor,
   Palette,
   RotateCcw,
+  ScanLine,
   Sparkles,
   UserPlus,
   X,
 } from 'lucide-react';
 import { AppSettings, DofusWindowInfo, ThemePresetId } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
+import { readWindowTitle } from '../services/captureImport';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { THEME_PRESETS } from '../data/themes';
@@ -33,6 +34,10 @@ export interface OnboardingResult {
   activeRoadmapId: string;
   faceIndex: number;
   colors: CharacterColors;
+  /** Ouvre ensuite la lecture de la progression dans la fenêtre Dofus. */
+  importFromGame: boolean;
+  /** L'objectif de départ suit le niveau lu, sauf s'il a été choisi à la main. */
+  chooseObjective: boolean;
 }
 
 interface OnboardingWizardProps {
@@ -65,7 +70,7 @@ const FEATURED_OBJECTIVE_IDS = [
   'dofus-ebene',
 ];
 
-function suggestRoadmapForLevel(lvl: number): string {
+export function suggestRoadmapForLevel(lvl: number): string {
   if (lvl < 50) return 'guide-route-1-200';
   if (lvl < 95) return 'dofus-cawotte';
   if (lvl < 120) return 'dofus-emeraude';
@@ -149,17 +154,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   };
 
-  const handleDetectDofusWindow = () => {
-    onRefreshWindows();
-    if (dofusWindows.length > 0) {
-      const win = dofusWindows[0];
-      const extracted = win.MainWindowTitle.split(' - ')[0]?.trim() || '';
-      if (extracted) {
-        setName(extracted);
-        setNameError(false);
-      }
-      setDofusWindowTitle(win.MainWindowTitle);
+  /** Remplit ce que donne le titre de la fenêtre ; le joueur relit avant de continuer. */
+  const handleFill = (win: DofusWindowInfo) => {
+    const found = readWindowTitle(win.MainWindowTitle, DOFUS_CLASSES);
+    if (found.name) {
+      setName(found.name);
+      setNameError(false);
     }
+    if (found.classId !== null) handleSelectClass(found.classId);
+    setDofusWindowTitle(win.MainWindowTitle);
   };
 
   const selectedClass = getClassById(classId);
@@ -198,6 +201,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       activeRoadmapId,
       faceIndex,
       colors,
+      importFromGame: dofusWindows.length > 0 && Boolean(window.krosmoAPI?.readDofusWindow),
+      chooseObjective: !objectiveTouched,
     });
   };
 
@@ -684,6 +689,19 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         >
           {step === 1 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {dofusWindows.length > 0 && (
+                <div className="dofus-panel" style={{ padding: 11, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <span style={{ flex: '1 1 180px', fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
+                    Un clic remplit ton pseudo et ta classe. Niveau, quêtes, succès, kamas et objets suivent juste après.
+                  </span>
+                  {dofusWindows.map((win) => (
+                    <button key={win.Id} type="button" className="dofus-btn dofus-btn-primary" onClick={() => handleFill(win)}>
+                      <ScanLine size={13} /> Remplir avec {win.MainWindowTitle.split(' - ')[0].trim() || 'Dofus'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* Identity Fields (Pseudo + Serveur uniquement — zéro saisie de niveau inutile!) */}
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 1.4fr) minmax(150px, 1fr)', gap: 10 }}>
                 <div>
@@ -691,28 +709,6 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     <label style={{ fontSize: 11, fontWeight: 700, color: '#e6e4ee' }}>
                       Pseudo en jeu <span style={{ color: 'var(--kg-accent)' }}>*</span>
                     </label>
-                    {dofusWindows.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleDetectDofusWindow}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          background: 'rgba(16,185,129,0.14)',
-                          border: '1px solid rgba(16,185,129,0.34)',
-                          color: '#34d399',
-                          borderRadius: 6,
-                          padding: '1.5px 6px',
-                          fontSize: 9.5,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                        title="Importer le pseudo depuis la fenêtre Dofus ouverte"
-                      >
-                        <Monitor size={10} /> Détecter
-                      </button>
-                    )}
                   </div>
                   <input
                     ref={nameInputRef}

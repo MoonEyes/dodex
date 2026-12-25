@@ -1,4 +1,4 @@
-import type { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
+import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem } from '../types/dofus';
 import { withoutApiKey } from './settingsBackup';
 
 type Shape = 'object' | 'strings' | 'objects';
@@ -40,6 +40,7 @@ export interface Backup {
 
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isString = (v: unknown) => typeof v === 'string';
+const isOwnedItem = (v: unknown) => isObject(v) && typeof v.id === 'number' && isString(v.name);
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const isBuild = (v: unknown) => isObject(v) && isString(v.id) && isObject(v.items) && Array.isArray(v.dofus);
 const isStep = (v: unknown) => isObject(v) && isString(v.id) && isString(v.title);
@@ -92,8 +93,11 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
 }
 
 function readProfile(p: Record<string, any>): CharacterProfile {
+  const { kamas, ownedItems, ...rest } = p;
   return {
-    ...p,
+    ...rest,
+    ...(isNumber(kamas) ? { kamas } : {}),
+    ...(ownedItems === undefined ? {} : { ownedItems: listOf<OwnedItem>(ownedItems, isOwnedItem) }),
     id: p.id,
     name: p.name,
     classId: isNumber(p.classId) ? p.classId : 8,

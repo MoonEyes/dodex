@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, desktopCapturer, nativeImage } = require('electron');
+const { readWindow, stopCapture } = require('./capture.cjs');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -965,9 +966,30 @@ app.whenReady().then(async () => {
     return isClickThrough;
   });
 
+  let dofusTitles = [];
   ipcMain.handle('window:list-dofus', async () => {
-    return await listDofusWindows();
+    const windows = await listDofusWindows();
+    dofusTitles = windows.map((w) => w.MainWindowTitle);
+    return windows;
   });
+
+  let captureBusy = false;
+  ipcMain.handle('capture:read', async (_e, payload) => {
+    const title = String(payload?.title || '');
+    // Seule une fenêtre Dofus déjà détectée peut être lue, jamais une autre application
+    if (!dofusTitles.includes(title)) return { status: 'not-found' };
+    if (captureBusy) return { status: 'unchanged' };
+    captureBusy = true;
+    try {
+      return await readWindow({ desktopCapturer, nativeImage, screen }, title);
+    } catch (err) {
+      console.error('Lecture de la fenêtre Dofus impossible :', err?.message);
+      return { status: 'error' };
+    } finally {
+      captureBusy = false;
+    }
+  });
+  ipcMain.handle('capture:stop', () => stopCapture());
 
   ipcMain.handle('travel:execute', async (_e, payload) => {
     const { x, y, autoSend = true, preferredTitle = '', autoConfirm = true, chatKey = ' ' } = payload || {};

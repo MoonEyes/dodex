@@ -84,6 +84,9 @@ export interface CharacterProfile {
   completedQuestIds: number[];
   completedStepIds: string[];
   completedAchievements?: string[];
+  /** Relevés par l'import automatique depuis la fenêtre du jeu */
+  kamas?: number;
+  ownedItems?: OwnedItem[];
   pinnedQuestIds: number[];
   activeRoadmapId: string;
   notes: string;
@@ -289,6 +292,25 @@ export interface DplnQuestGuide {
   totalImages: number;
 }
 
+export interface CaptureLine {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface CaptureReading {
+  status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'error';
+  lines?: CaptureLine[];
+}
+
+export interface OwnedItem {
+  id: number;
+  name: string;
+  iconUrl?: string;
+}
+
 export interface KrosmoAPI {
   isElectron: boolean;
   appVersion?: string;
@@ -306,6 +328,8 @@ export interface KrosmoAPI {
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
+  readDofusWindow?: (payload: { title: string }) => Promise<CaptureReading>;
+  stopDofusReading?: () => Promise<void>;
   travel: (payload: {
     x: number;
     y: number;

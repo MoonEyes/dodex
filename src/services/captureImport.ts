@@ -1,0 +1,276 @@
+import type { CaptureLine, CharacterProfile, OwnedItem } from '../types/dofus';
+
+/** [id, nom, quêtes prouvées] : préalables d'une quête, ou quêtes qui composent un succès. */
+type Entry = [id: number, name: string, quests: number[]];
+export interface CaptureCatalog {
+  quests: Entry[];
+  achievements: Entry[];
+  items: [id: number, name: string, iconId: number][];
+}
+
+export interface CaptureFindings {
+  level: number | null;
+  kamas: number | null;
+  quests: number[];
+  /** Quêtes lues sans savoir si l'onglet était « terminées » ou « en cours ». */
+  pendingQuests: number[];
+  /** Quêtes vues en cours : jamais terminées, mais leurs préalables le sont. */
+  activeQuests: number[];
+  achievements: number[];
+  /** Succès lus sans preuve de réussite : montrés, jamais enregistrés. */
+  unprovenAchievements: number[];
+  items: OwnedItem[];
+}
+
+export const NO_FINDINGS: CaptureFindings = {
+  level: null, kamas: null, quests: [], pendingQuests: [], activeQuests: [], achievements: [], unprovenAchievements: [], items: [],
+};
+
+export function normalize(text: string): string {
+  return text.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** Distance d'édition, abandonnée dès qu'elle dépasse `max`. */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, row[j]);
+    }
+    if (best > max) return max + 1;
+    previous = row;
+  }
+  return previous[b.length];
+}
+
+const digits = (s: string) => s.replace(/\D/g, '');
+
+/** Retrouve l'identifiant d'un nom lu à l'écran. Un nom ambigu ne donne rien : mieux vaut un oubli qu'une erreur. */
+export function createMatcher(entries: readonly (readonly [number, string, ...unknown[]])[], fuzzy = true): (text: string) => number | null {
+  const exact = new Map<string, number | null>();
+  for (const [id, name] of entries) {
+    const key = normalize(name);
+    if (key) exact.set(key, exact.has(key) ? null : id);
+  }
+  const names = [...exact];
+
+  return (text) => {
+    const full = normalize(text);
+    // Une icône est souvent lue comme une ou deux lettres avant le nom ; un niveau peut le suivre
+    const variants = [full, full.replace(/^\S{1,2} /, ''), full.replace(/ (niv|niveau) \d+$/, '')];
+    for (const v of variants) if (exact.has(v)) return exact.get(v)!;
+    if (!fuzzy || full.length < 8) return null;
+
+    const max = Math.max(1, Math.floor(full.length * 0.1));
+    let found: number | null = null;
+    let best = max + 1;
+    for (const [name, id] of names) {
+      if (digits(name) !== digits(full)) continue;
+      const d = distance(full, name, Math.min(max, best));
+      if (d < best) [best, found] = [d, id];
+      else if (d === best) found = null;
+    }
+    return found;
+  };
+}
+
+function toNumber(text: string): number {
+  return Number(digits(text));
+}
+
+const AMOUNT = String.raw`\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+`;
+
+/** Ne retient qu'un montant seul sur sa ligne et unique à l'écran : le chat et les prix des autres panneaux sont écartés. */
+function readKamas(lines: CaptureLine[]): number | null {
+  const named = new Set<number>();
+  const alone = new Set<number>();
+  for (const { text } of lines) {
+    const line = text.trim();
+    const withWord = new RegExp(`^(?:kamas?\\s*:?\\s*(${AMOUNT}|\\d+)|(${AMOUNT}|\\d+)\\s*(?:kamas?|₭))$`, 'i').exec(line);
+    if (withWord) named.add(toNumber(withWord[1] ?? withWord[2]));
+    else if (new RegExp(`^${AMOUNT}$`).test(line)) alone.add(toNumber(line));
+  }
+  const amounts = named.size ? named : alone;
+  return amounts.size === 1 ? [...amounts][0] : null;
+}
+
+/** Le niveau n'est retenu que juste à côté du nom du personnage : monstres et objets affichent aussi le leur. */
+function readLevel(lines: CaptureLine[], characterName: string): number | null {
+  const name = normalize(characterName);
+  if (!name) return null;
+  const owners = lines.filter((l) => ` ${normalize(l.text)} `.includes(` ${name} `));
+  const levels = new Set<number>();
+  for (const line of lines) {
+    const level = Number(/\bniv(?:eau|\.)\s*:?\s*(\d{1,3})\b/i.exec(line.text)?.[1]);
+    const height = line.y1 - line.y0;
+    const near = owners.some((o) => Math.abs(o.y0 - line.y0) < height * 4 && o.x0 - line.x1 < height * 8 && line.x0 - o.x1 < height * 8);
+    if (level >= 1 && level <= 200 && near) levels.add(level);
+  }
+  return levels.size === 1 ? [...levels][0] : null;
+}
+
+/** « 5/5 » ou une date prouvent la réussite, « 2/5 » la contredit. */
+function proofOf(text: string): boolean | null {
+  if (/\b\d{2}[/.]\d{2}[/.]\d{4}\b/.test(text)) return true;
+  const ratio = /(?:^|\s)(\d{1,4})\s*\/\s*(\d{1,4})(?:\s|$)/.exec(text);
+  return ratio && Number(ratio[2]) > 0 ? Number(ratio[1]) >= Number(ratio[2]) : null;
+}
+
+/** Associe chaque preuve au nom le plus proche en hauteur, dans la limite d'une ligne. */
+function readRows(lines: CaptureLine[], match: (text: string) => number | null): Map<number, boolean | null> {
+  const names = lines.map((line) => ({ line, id: match(line.text) })).filter((n): n is { line: CaptureLine; id: number } => n.id !== null);
+  const rows = new Map<number, boolean | null>(names.map((n) => [n.id, null]));
+  const middle = (l: CaptureLine) => (l.y0 + l.y1) / 2;
+  for (const line of lines) {
+    const proof = proofOf(line.text);
+    if (proof === null) continue;
+    const near = names
+      .map((n) => ({ id: n.id, gap: Math.abs(middle(n.line) - middle(line)), height: n.line.y1 - n.line.y0 }))
+      .sort((a, b) => a.gap - b.gap);
+    const [first] = near;
+    const second = near.find((n) => n.id !== first?.id);
+    if (!first || first.gap > first.height * 1.6 || (second && second.gap === first.gap)) continue;
+    // Deux preuves contraires sur la même ligne : on ne retient pas la réussite
+    rows.set(first.id, rows.get(first.id) === false ? false : proof);
+  }
+  return rows;
+}
+
+const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
+
+export function createReader(catalog: CaptureCatalog) {
+  const matchQuest = createMatcher(catalog.quests);
+  const matchAchievement = createMatcher(catalog.achievements);
+  // « Inventaire » et « Sac » sont aussi des objets, mais à l'écran ce sont des titres
+  const matchItem = createMatcher(catalog.items.filter(([, name]) => !/^(inventaire|sac)$/i.test(name)), false);
+  const itemById = new Map(catalog.items.map((i) => [i[0], i]));
+
+  /** Reconnaît seul le panneau affiché et ajoute ce qu'il prouve aux relevés précédents. */
+  return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string): CaptureFindings {
+    const labels = lines.map((l) => normalize(l.text));
+    const has = (pattern: RegExp) => labels.some((t) => pattern.test(t));
+    const next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
+
+    // Un panneau de succès cite aussi des quêtes : elles n'y disent rien de leur état
+    const rows = readRows(lines, matchAchievement);
+    if (has(/^succes\b/)) {
+      const pick = (value: boolean | null) => [...rows].filter(([, proof]) => proof === value).map(([id]) => id);
+      const refuted = pick(false);
+      next.achievements = union(findings.achievements, pick(true)).filter((id) => !refuted.includes(id));
+      next.unprovenAchievements = union(findings.unprovenAchievements, pick(null))
+        .filter((id) => !next.achievements.includes(id) && !refuted.includes(id));
+      return next;
+    }
+
+    if (has(/^(journal de )?quetes?\b/)) {
+      const finished = has(/\bterminees?\b/);
+      const running = has(/^en cours\b/);
+      const found = [...readRows(lines, matchQuest)];
+      const active = found.filter(([, proof]) => proof === false || (running && !finished)).map(([id]) => id);
+      const rest = found.map(([id]) => id).filter((id) => !active.includes(id));
+      return settleQuests(next, active, finished && !running ? rest : [], rest);
+    }
+
+    // Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi
+    if (has(/^(inventaire|pods)\b|\bpods$/) && !has(/\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/)) {
+      const items = new Map(findings.items.map((i) => [i.id, i]));
+      for (const { text } of lines) {
+        const item = itemById.get(matchItem(text) ?? -1);
+        if (item) items.set(item[0], { id: item[0], name: item[1], iconUrl: `https://api.dofusdb.fr/img/items/${item[2]}.png` });
+      }
+      return { ...next, kamas: readKamas(lines) ?? findings.kamas, items: [...items.values()] };
+    }
+    return next;
+  };
+}
+
+function settleQuests(findings: CaptureFindings, active: number[], done: number[], pending: number[]): CaptureFindings {
+  const activeQuests = union(findings.activeQuests, active);
+  const quests = union(findings.quests, done).filter((id) => !activeQuests.includes(id));
+  return {
+    ...findings,
+    activeQuests,
+    quests,
+    pendingQuests: union(findings.pendingQuests, pending).filter((id) => !activeQuests.includes(id) && !quests.includes(id)),
+  };
+}
+
+/** Réponse du joueur : l'onglet qu'il parcourait contenait des quêtes terminées ou en cours. */
+export function settlePending(findings: CaptureFindings, finished: boolean): CaptureFindings {
+  return finished
+    ? settleQuests(findings, [], findings.pendingQuests, [])
+    : settleQuests(findings, findings.pendingQuests, [], []);
+}
+
+/** Un succès réussi prouve ses quêtes, une quête faite ou commencée prouve ses préalables. */
+export function provenQuests(findings: CaptureFindings, catalog: CaptureCatalog): number[] {
+  const required = new Map(catalog.quests.map(([id, , quests]) => [id, quests]));
+  const composed = new Map(catalog.achievements.map(([id, , quests]) => [id, quests]));
+  const proven = new Set<number>();
+  const queue = [...findings.quests, ...findings.achievements.flatMap((id) => composed.get(id) ?? [])];
+  for (const id of findings.activeQuests) queue.push(...(required.get(id) ?? []));
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (proven.has(id)) continue;
+    proven.add(id);
+    queue.push(...(required.get(id) ?? []));
+  }
+  // Une quête répétable peut être à la fois déjà terminée et en cours : le doute l'écarte
+  for (const id of findings.activeQuests) proven.delete(id);
+  return [...proven];
+}
+
+/** Ce que le joueur relit avant de valider. */
+export interface CaptureDraft {
+  level: number | null;
+  kamas: number | null;
+  quests: number[];
+  achievements: number[];
+  items: OwnedItem[];
+}
+
+export type DraftKey = `${'quests' | 'achievements' | 'items'}:${number}`;
+
+/** `rejected` : lignes retirées par le joueur, qui ne reviennent pas à la lecture suivante. */
+export function toDraft(findings: CaptureFindings, catalog: CaptureCatalog, rejected: ReadonlySet<DraftKey> = new Set()): CaptureDraft {
+  const keptQuest = (id: number) => !rejected.has(`quests:${id}`);
+  const kept = {
+    ...findings,
+    quests: findings.quests.filter(keptQuest),
+    achievements: findings.achievements.filter((id) => !rejected.has(`achievements:${id}`)),
+  };
+  return {
+    level: findings.level,
+    kamas: findings.kamas,
+    quests: provenQuests(kept, catalog).filter(keptQuest),
+    achievements: kept.achievements,
+    items: findings.items.filter((i) => !rejected.has(`items:${i.id}`)),
+  };
+}
+
+/** Ajoute le brouillon validé au personnage sans jamais effacer ce qui y était déjà. */
+export function draftToPatch(
+  profile: Pick<CharacterProfile, 'completedQuestIds' | 'completedAchievements' | 'ownedItems'>,
+  draft: CaptureDraft
+): Partial<CharacterProfile> {
+  const items = new Map([...(profile.ownedItems ?? []), ...draft.items].map((i) => [i.id, i]));
+  return {
+    completedQuestIds: union(profile.completedQuestIds, draft.quests),
+    completedAchievements: [...new Set([...(profile.completedAchievements ?? []), ...draft.achievements.map((id) => `live-ach-${id}`)])],
+    ownedItems: [...items.values()],
+    ...(draft.level !== null ? { level: draft.level } : {}),
+    ...(draft.kamas !== null ? { kamas: draft.kamas } : {}),
+  };
+}
+
+/** Nom et classe du personnage, lus dans le titre de la fenêtre (« Nom - Classe - version »). */
+export function readWindowTitle(title: string, classes: readonly { id: number; name: string }[]): { name: string; classId: number | null } {
+  const [name = '', breed = ''] = title.split(' - ').map((part) => part.trim());
+  const isGame = !name || /^dofus\b/i.test(name);
+  return { name: isGame ? '' : name, classId: classes.find((c) => normalize(c.name) === normalize(breed))?.id ?? null };
+}

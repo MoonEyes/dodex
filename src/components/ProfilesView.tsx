@@ -1,6 +1,6 @@
 import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, Sparkles, Trash2, Users } from 'lucide-react';
+import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, ScanLine, Sparkles, Trash2, Users } from 'lucide-react';
 import { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
@@ -25,6 +25,7 @@ interface ProfilesViewProps {
   onUpdateProfile: (id: string, patch: Partial<CharacterProfile>) => void;
   onDeleteProfile: (id: string) => void;
   onOpenUnityCreator?: () => void;
+  onImportFromGame?: () => void;
 }
 
 export const ProfilesView: React.FC<ProfilesViewProps> = ({
@@ -37,6 +38,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   onUpdateProfile,
   onDeleteProfile,
   onOpenUnityCreator,
+  onImportFromGame,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -141,6 +143,11 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {onImportFromGame && (
+            <button type="button" className="dofus-btn" onClick={onImportFromGame}>
+              <ScanLine size={14} /> Remplir depuis Dofus
+            </button>
+          )}
           {onOpenUnityCreator && (
             <button type="button" className="dofus-btn dofus-btn-primary" onClick={onOpenUnityCreator}>
               <Sparkles size={14} /> Créateur Unity
@@ -404,6 +411,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                     <div style={{ fontSize: 11, color: 'var(--kg-accent)', marginTop: 3, fontWeight: 600, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       <span>{p.completedQuestIds.length} quêtes</span>
                       <span style={{ color: '#f472b6' }}>{(p.completedAchievements || []).length} succès</span>
+                      {p.kamas !== undefined && <span>{p.kamas.toLocaleString('fr-FR')} kamas</span>}
+                      {Boolean(p.ownedItems?.length) && (
+                        <span title={p.ownedItems!.map((i) => i.name).join(', ')}>{p.ownedItems!.length} objets</span>
+                      )}
                       <span style={{ color: '#fbbf24' }}>
                         {(() => {
                           try {
