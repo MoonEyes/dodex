@@ -33,6 +33,11 @@ function saveShoppingList(profileId: string, items: ShoppingItem[]) {
   window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { profileId } }));
 }
 
+/** À appeler quand les listes ou les prix ont été remplacés directement dans le stockage. */
+export function notifyShoppingListChanged() {
+  window.dispatchEvent(new CustomEvent(EVENT_NAME));
+}
+
 export function loadHdvUnitPrices(): Record<string, number> {
   try {
     return JSON.parse(localStorage.getItem(PRICES_KEY) || '{}');

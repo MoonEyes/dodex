@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
 import { readApiKeys } from '../services/apiKeys';
+import { STATE_KEYS } from '../services/backup';
 
-const STORAGE_PROFILES = 'krosmoguide_profiles_v1';
-const STORAGE_ACTIVE_PROFILE = 'krosmoguide_active_profile_v1';
-const STORAGE_SETTINGS = 'krosmoguide_settings_v1';
-const STORAGE_CUSTOM_GUIDES = 'krosmoguide_custom_guides_v1';
+const STORAGE_PROFILES = STATE_KEYS.profiles;
+const STORAGE_ACTIVE_PROFILE = STATE_KEYS.activeProfile;
+const STORAGE_SETTINGS = STATE_KEYS.settings;
+const STORAGE_CUSTOM_GUIDES = STATE_KEYS.customGuides;
 const STORAGE_ONBOARDING = 'dodex_onboarding_completed_v1';
 
 const DEFAULT_PROFILES: CharacterProfile[] = [
@@ -273,6 +274,7 @@ export function useAppState() {
     customGuides,
     addCustomGuide,
     deleteCustomGuide,
+    setCustomGuides,
     setProfiles,
   };
 }
