@@ -12,7 +12,7 @@ export interface Debit {
 }
 
 export interface Book {
-  debits: Map<string, Debit>;
+  debits: Map<string, Debit>; // une ligne par compte et une par destination
   cooldowns: Map<string, number>;
 }
 
@@ -25,7 +25,7 @@ export function isTime(value: unknown): value is number {
 
 function parse(raw: string): Book | null {
   const data = JSON.parse(raw);
-  if (data?.v !== 2 || Object.keys(data).length !== 3 || !Array.isArray(data.debits) || !Array.isArray(data.cooldowns)) return null;
+  if (data?.v !== 3 || Object.keys(data).length !== 3 || !Array.isArray(data.debits) || !Array.isArray(data.cooldowns)) return null;
   const book: Book = { debits: new Map(), cooldowns: new Map() };
   for (const row of data.debits) {
     const [key, checkedAt, remaining, sentAt, calls] = row;
@@ -57,7 +57,7 @@ export function readBook(store: LedgerStore): Book | null {
 export function writeBook(store: LedgerStore, book: Book, now: number): boolean {
   if (!isTime(now)) return false; // la purge comparerait à NaN et viderait tout le registre
   const raw = JSON.stringify({
-    v: 2,
+    v: 3,
     debits: [...book.debits]
       .filter(([, d]) => d.sentAt + LEDGER_RETENTION_MS >= now)
       .map(([key, d]) => [key, d.checkedAt, d.remaining, d.sentAt, d.calls]),

@@ -15,7 +15,7 @@ const T0 = 1_800_000_000_000;
 const SECRET = 'CANARI-cle-factice-123';
 const CLOUD = { providerId: 'openai', model: 'free-model', endpoint: 'https://api.fake.invalid/v1/chat/completions' };
 const LOCAL = { providerId: 'ollama', model: 'llama3.1', endpoint: 'http://localhost:11434/api/chat' };
-const cost = (over = {}) => ({ ...CLOUD, cost: 'free', remaining: 5, resetAt: null, checkedAt: T0, ...over });
+const cost = (over = {}) => ({ ...CLOUD, budgetId: 'compte-1', cost: 'free', remaining: 5, resetAt: null, checkedAt: T0, ...over });
 const reply = (over = {}) => ({
   ok: true, status: 200, redirected: false, url: '', headers: { get: () => null }, json: async () => ({ text: 'ok' }), ...over,
 });
@@ -593,11 +593,11 @@ test('429 dont l’écriture échoue : pause tenue en mémoire, même si l’ét
 });
 
 test('registre illisible ou corrompu : 0 appel externe et jamais réécrit ; le local continue', async () => {
-  const debits = (...rows) => JSON.stringify({ v: 2, debits: rows, cooldowns: [] });
+  const debits = (...rows) => JSON.stringify({ v: 3, debits: rows, cooldowns: [] });
   const broken = [
-    '', '{', 'null', '[]', '{}', '{"v":1,"debits":[],"cooldowns":[]}', '{"v":3,"debits":[],"cooldowns":[]}', '{"v":2,"debits":[]}',
-    '{"v":2,"debits":[1],"cooldowns":[]}', '{"v":2,"debits":[],"cooldowns":[["openai",null]]}', '{"v":2,"debits":[],"cooldowns":[],"x":1}',
-    `{"v":2,"debits":[],"cooldowns":[["openai",${T0}],["openai",${T0}]]}`,
+    '', '{', 'null', '[]', '{}', '{"v":1,"debits":[],"cooldowns":[]}', '{"v":2,"debits":[],"cooldowns":[]}', '{"v":4,"debits":[],"cooldowns":[]}', '{"v":3,"debits":[]}',
+    '{"v":3,"debits":[1],"cooldowns":[]}', '{"v":3,"debits":[],"cooldowns":[["openai",null]]}', '{"v":3,"debits":[],"cooldowns":[],"x":1}',
+    `{"v":3,"debits":[],"cooldowns":[["openai",${T0}],["openai",${T0}]]}`,
     ...[-1, 0, 0.5, '1', 6].map((calls) => debits(['k', T0, 5, T0, calls])), debits(['k', null, 5, T0, 1]), debits(['k', T0, 5, null, 1]),
     debits(['k', T0, 5, T0 - 1, 1]), debits(['k', T0, null, T0, 1]), debits(['k', T0, '5', T0, 1]), debits(['k', T0, 5.5, T0, 1]), debits(['k', T0, 5, T0, 1, 1]), debits(['k', T0, 1]),
     debits(['k', T0, 5, T0, 1], ['k', T0, 5, T0, 2]), undefined,
@@ -639,7 +639,7 @@ test('purge : les entrées anciennes partent, un recul d’horloge ne rouvre pas
   const other = { ...CLOUD, model: 'second' };
   const askOther = async (at) => {
     b.now = at;
-    b.state = { ...b.state, selected: other, consents: [other], costs: [cost({ ...other, checkedAt: at })] };
+    b.state = { ...b.state, selected: other, consents: [other], costs: [cost({ ...other, budgetId: 'compte-2', checkedAt: at })] };
     assert.equal((await b.ask()).kind, 'ok');
   };
   await askOther(T0 + 60_001); // relevé périmé, entrée encore gardée
@@ -648,6 +648,7 @@ test('purge : les entrées anciennes partent, un recul d’horloge ne rouvre pas
   assert.equal((await b.ask()).reason, 'quota-exhausted');
   await askOther(T0 + DAY + 1);
   assert.ok(!b.ledger.raw.includes(CLOUD.model));
+  assert.ok(!b.ledger.raw.includes('compte-1'));
   assert.equal(b.calls.length, 3);
 });
 
@@ -990,7 +991,7 @@ test('horloge invalide au moment du débit : 0 appel et registre intact', async 
       now: () => (failing ? broken() : T0),
       knownSecrets: () => { failing = true; return []; },
     });
-    const raw = JSON.stringify({ v: 2, debits: [], cooldowns: [['gemini', T0 + 90_000]] });
+    const raw = JSON.stringify({ v: 3, debits: [], cooldowns: [['gemini', T0 + 90_000]] });
     b.ledger = store(raw);
     const out = await b.ask();
     assert.deepEqual([out.kind, out.reason], ['blocked', 'ledger-unavailable']);
@@ -1012,4 +1013,85 @@ test('la fin de la première question ne retire pas à cancel() le contrôle de 
   b.gate.cancel();
   assert.equal(b.calls[1].init.signal.aborted, true);
   assert.equal((await two).kind, 'cancelled');
+});
+
+// Deux destinations consenties, chacune avec son relevé frais, sur le même compte par défaut
+const OTHER_MODEL = { ...CLOUD, model: 'autre-modele' };
+const ALIAS = { ...CLOUD, endpoint: 'https://alias.fake.invalid/v1/chat/completions' };
+const shared = (other, a = {}, b = {}) => bench({
+  consents: [{ ...CLOUD }, { ...other }],
+  costs: [cost({ remaining: 1, ...a }), cost({ ...other, remaining: 1, ...b })],
+});
+
+test('quota partagé : modèle A puis B, ou adresse alias, 1 seul appel, redémarrage compris', async () => {
+  for (const other of [OTHER_MODEL, ALIAS]) {
+    for (const restart of [false, true]) {
+      const b = shared(other);
+      assert.equal((await b.ask()).kind, 'ok');
+      b.state.selected = { ...other };
+      if (restart) b.restart();
+      assert.equal((await b.ask()).reason, 'quota-exhausted');
+      assert.equal(b.calls.length, 1);
+      // Contre-épreuve : un vrai nouveau relevé du compte rouvre un seul appel, pour l'un ou l'autre
+      b.now += 10;
+      b.state.costs = [cost({ remaining: 1, checkedAt: b.now }), cost({ ...other, remaining: 1, checkedAt: b.now })];
+      assert.equal((await b.ask()).kind, 'ok');
+      b.state.selected = { ...CLOUD };
+      assert.equal((await b.ask()).kind, 'blocked');
+      assert.equal(b.calls.length, 2);
+    }
+  }
+});
+
+test('quota partagé : relevé de B antérieur à l’envoi de A, livré après, 1 seul appel', async () => {
+  const b = shared(OTHER_MODEL);
+  b.now += 20;
+  assert.equal((await b.ask()).kind, 'ok');
+  b.state = { ...b.state, selected: { ...OTHER_MODEL }, costs: [cost({ ...OTHER_MODEL, remaining: 1, checkedAt: T0 + 10 })] };
+  b.restart();
+  assert.equal((await b.ask()).kind, 'blocked');
+  assert.equal(b.calls.length, 1);
+});
+
+test('comptes attestés distincts : 1 appel chacun', async () => {
+  const b = shared(OTHER_MODEL, {}, { budgetId: 'compte-2' });
+  assert.equal((await b.ask()).kind, 'ok');
+  b.state.selected = { ...OTHER_MODEL };
+  assert.equal((await b.ask()).kind, 'ok');
+  assert.equal(b.calls.length, 2);
+});
+
+test('compte inconnu : 0 appel', async () => {
+  for (const budgetId of [undefined, null, '', ' ', ' compte-1', 1, 'x'.repeat(201)]) {
+    await refuses(bench({ costs: [cost({ budgetId })] }), 'budget-unknown');
+  }
+});
+
+test('le relevé le plus récent du compte prime, même pris sur un autre modèle', async () => {
+  await refuses(shared(OTHER_MODEL, { checkedAt: T0 - 10, remaining: 5 }, { remaining: 0 }), 'quota-exhausted');
+  await refuses(shared(OTHER_MODEL, { remaining: 5 }, { remaining: 0 }), 'evidence-conflict');
+  for (const checkedAt of [T0 + 1, NaN]) await refuses(shared(OTHER_MODEL, {}, { checkedAt }), 'cost-unknown');
+  await refuses(shared(OTHER_MODEL, { resetAt: T0 + 10 }, { resetAt: T0 + 20 }), 'evidence-conflict');
+  // Le coût reste propre au modèle : un voisin payant n'interdit pas un modèle gratuit
+  assert.equal((await shared(OTHER_MODEL, {}, { cost: 'paid' }).ask()).kind, 'ok');
+});
+
+test('changer le compte annoncé d’une destination ne rend pas un quota déjà débité', async () => {
+  const b = bench({ costs: [cost({ remaining: 1 })] });
+  b.now += 20;
+  assert.equal((await b.ask()).kind, 'ok');
+  for (const checkedAt of [T0, T0 + 10]) {
+    b.state.costs = [cost({ budgetId: 'compte-2', remaining: 1, checkedAt })];
+    b.restart();
+    assert.equal((await b.ask()).kind, 'blocked');
+  }
+  assert.equal(b.calls.length, 1);
+  await refuses(bench({ costs: [cost(), cost({ budgetId: 'compte-2', checkedAt: T0 - 1 })] }), 'evidence-conflict');
+});
+
+test('une clé utilisée comme identifiant de compte n’entre pas au registre', async () => {
+  const b = bench({ costs: [cost({ budgetId: SECRET })] });
+  assert.equal((await b.ask()).reason, 'secret-in-payload');
+  assert.equal(b.calls.length, 0);
+  assert.equal(b.ledger.raw, null);
 });

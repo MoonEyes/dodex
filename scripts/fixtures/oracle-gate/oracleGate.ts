@@ -18,6 +18,9 @@ export interface Destination {
 export type ConsentGrant = Destination;
 
 export interface CostEvidence extends Destination {
+  // Compte ou groupe dont le quota est décompté, attesté par la source du relevé. Identifiant opaque, jamais
+  // une clé. Plusieurs modèles ou adresses peuvent le partager ; à ne pas déduire du triplet.
+  budgetId: string | null;
   cost: RouteCost;
   remaining: number | null;
   resetAt: number | null;
@@ -91,6 +94,7 @@ export type GateReason =
   | 'ledger-unavailable'
   | 'target-changed'
   | 'quota-unknown'
+  | 'budget-unknown'
   | 'payload-invalid'
   | 'secret-in-payload'
   | 'secrets-unavailable';
@@ -147,6 +151,7 @@ export function createOracleGate(deps: GateDeps) {
   const cooldowns = new Map<string, number>();
 
   const keyOf = (d: Destination) => JSON.stringify([d.providerId, d.model, d.endpoint]);
+  const budgetKey = (budgetId: string) => JSON.stringify(['budget', budgetId]);
   const blocked = (reason: GateReason, retryAt: number | null = null): GateOutcome => ({ kind: 'blocked', reason, retryAt });
   const fresh = (checkedAt: number, now: number) => isTime(checkedAt) && checkedAt <= now && now - checkedAt <= ttl;
 
@@ -169,20 +174,45 @@ export function createOracleGate(deps: GateDeps) {
       .every((p) => p.relayed === false && p.proxied === false);
   }
 
+  // Envois déjà comptés sur ce relevé ; null s'il a été pris avant le dernier envoi sans le compter
+  function usedOf(debit: Debit | undefined, checkedAt: number, remaining: number): number | null {
+    if (!debit) return 0;
+    if (debit.checkedAt === checkedAt && debit.remaining === remaining) return debit.calls;
+    return checkedAt > debit.sentAt ? 0 : null;
+  }
+
   function readCost(state: LiveState, target: Destination, book: Book, now: number) {
-    const found = latest(state.costs, target, now);
-    if (found === null || found === 'conflict') return found;
-    if (found.resetAt !== null && !(isTime(found.resetAt) && found.resetAt > now)) return null;
-    const { checkedAt, cost, resetAt, remaining } = found;
-    const debit = book.debits.get(keyOf(target));
-    const debited = debit?.checkedAt === checkedAt && debit.remaining === remaining;
-    // Un autre relevé pris avant le dernier envoi ne compte pas cet envoi, même s'il est livré après
-    if (debit && !debited && !(checkedAt > debit.sentAt)) return null;
-    const used = debited ? debit.calls : 0;
-    const known = remaining !== null && Number.isSafeInteger(remaining) && remaining >= 0;
-    if (!known) return { cost, resetAt, remaining: null, debit: null };
-    const next: Debit = { checkedAt, remaining, sentAt: Math.max(checkedAt, debit?.sentAt ?? 0), calls: used + 1 };
-    return { cost, resetAt, remaining: remaining - used, debit: next };
+    const own = latest(state.costs, target, now);
+    if (own === null || own === 'conflict') return own;
+    const { cost, budgetId } = own;
+    if (typeof budgetId !== 'string' || !budgetId || budgetId.trim() !== budgetId || budgetId.length > 200) {
+      return { cost, resetAt: null, remaining: null, debits: null, missing: 'budget-unknown' as const };
+    }
+    if (state.costs.some((c) => same(c, target) && fresh(c.checkedAt, now) && c.budgetId !== budgetId)) return 'conflict';
+
+    // Le quota est celui du compte : son relevé le plus récent prime, quel que soit le modèle mesuré
+    const siblings = state.costs.filter((c) => c.budgetId === budgetId);
+    const checkedAt = Math.max(...siblings.map((c) => c.checkedAt));
+    if (!fresh(checkedAt, now)) return null;
+    const [first, ...others] = siblings.filter((c) => c.checkedAt === checkedAt);
+    const { remaining, resetAt } = first;
+    if (others.some((c) => c.remaining !== remaining || c.resetAt !== resetAt)) return 'conflict';
+    if (resetAt !== null && !(isTime(resetAt) && resetAt > now)) return null;
+    if (remaining === null || !Number.isSafeInteger(remaining) || remaining < 0) {
+      return { cost, resetAt, remaining: null, debits: null, missing: 'quota-unknown' as const };
+    }
+
+    // Débit suivi par compte et par destination : renommer le compte ne rend pas un envoi déjà fait
+    let used = 0;
+    const debits: [string, Debit][] = [];
+    for (const key of [budgetKey(budgetId), keyOf(target)]) {
+      const debit = book.debits.get(key);
+      const calls = usedOf(debit, checkedAt, remaining);
+      if (calls === null) return null;
+      used = Math.max(used, calls);
+      debits.push([key, { checkedAt, remaining, sentAt: Math.max(checkedAt, debit?.sentAt ?? 0), calls: calls + 1 }]);
+    }
+    return { cost, resetAt, remaining: remaining - used, debits, budgetId };
   }
 
   // Horloge en panne : NaN périme toutes les preuves
@@ -206,7 +236,7 @@ export function createOracleGate(deps: GateDeps) {
   type Check =
     | { block: GateOutcome }
     | { block: null; local: true }
-    | { block: null; local: false; book: Book; debit: Debit };
+    | { block: null; local: false; book: Book; debits: [string, Debit][]; budgetId: string };
 
   function check(state: LiveState, target: Destination, url: URL): Check {
     try {
@@ -259,8 +289,8 @@ export function createOracleGate(deps: GateDeps) {
     if (!verdict.allowed) return { block: blocked(verdict.reason, verdict.retryAt) };
     if (local) return { block: null, local };
     // La politique pure laisse passer un quota inconnu ; l'intégration ne le peut pas
-    if (!evidence?.debit) return { block: blocked('quota-unknown') };
-    return { block: null, local, book: book!, debit: evidence.debit };
+    if (!evidence?.debits) return { block: blocked(evidence?.missing ?? 'quota-unknown') };
+    return { block: null, local, book: book!, debits: evidence.debits, budgetId: evidence.budgetId };
   }
 
   // Toute écriture emporte aussi les pauses dont une écriture précédente a échoué
@@ -381,14 +411,16 @@ export function createOracleGate(deps: GateDeps) {
           const secrets = [...deps.knownSecrets(), secret?.value ?? ''].map((s) => s.trim()).filter(Boolean);
           // Formes brute, échappée en JSON et encodée dans l'URL
           const forms = secrets.flatMap((s) => [s, JSON.stringify(s).slice(1, -1), encodeURIComponent(s)]);
-          if (forms.some((f) => body.includes(f) || url.href.includes(f))) return blocked('secret-in-payload');
+          if (forms.some((f) => [body, url.href, final.budgetId].some((t) => t.includes(f)))) return blocked('secret-in-payload');
         } catch {
           return blocked('secrets-unavailable');
         }
         if (secret) headers[secret.header] = secret.scheme ? `${secret.scheme} ${secret.value}` : secret.value;
         // Débit écrit avant l'envoi : un arrêt brutal pendant l'appel ne rend pas le quota
         const now = clock();
-        final.book.debits.set(keyOf(target), { ...final.debit, sentAt: Math.max(final.debit.sentAt, now) });
+        for (const [key, debit] of final.debits) {
+          final.book.debits.set(key, { ...debit, sentAt: Math.max(debit.sentAt, now) });
+        }
         if (!save(final.book, now)) return blocked('ledger-unavailable');
       }
 

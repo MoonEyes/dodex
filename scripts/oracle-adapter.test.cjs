@@ -36,7 +36,7 @@ function bench(provider, settings = {}) {
   const cloud = [TARGETS.openai, TARGETS.gemini];
   b.policy = {
     available: true, allowCloud: true, consents: [...cloud], cooldowns: {},
-    costs: cloud.map((t) => ({ ...t, cost: 'free', remaining: 5, resetAt: null, checkedAt: T0 })),
+    costs: cloud.map((t) => ({ ...t, budgetId: `compte-${t.providerId}`, cost: 'free', remaining: 5, resetAt: null, checkedAt: T0 })),
     locals: [{ ...TARGETS.ollama, relayed: false, proxied: false, checkedAt: T0 }],
   };
   b.keys = { ...KEYS };

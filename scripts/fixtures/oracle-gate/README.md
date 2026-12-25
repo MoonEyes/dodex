@@ -27,13 +27,14 @@ ORACLE_GATE=src/services/ai/oracleGate.ts node --test scripts/oracle-gate.test.c
 
 - **Local** : `localhost`, `127.0.0.0/8` ou `[::1]`, avec une preuve de 60 s au plus, pour le triplet exact fournisseur, modèle, URL : ni relai, ni proxy, ni suffixe `cloud`. Sinon l'appel est refusé (`local-unverified`), même avec un accord cloud : l'adresse ne révèle pas la vraie destination. Les autres écritures de cette machine (`0.0.0.0`, `[::]`, IPv4 mappée, `*.localhost`) sont toujours refusées. Aucune clé n'est lue pour le local.
 - **LAN et distant** : HTTPS, accord sur le triplet exact, coût `free` et quota entier d'au moins 1, relevés depuis 60 s au plus. Inconnu ou payant : refusé, sans option pour l'autoriser.
-- **Preuves** : la plus récente doit être unique. Deux relevés du même instant, même identiques, sont refusés.
+- **Preuves** : la plus récente doit être unique. Pour un même triplet, deux relevés du même instant sont refusés, même identiques. Entre deux modèles d'un même compte, ils doivent concorder.
+- **Compte de quota** : chaque relevé porte un `budgetId` opaque, attesté par sa source et indépendant de l'accord. Le débit est commun à tous les modèles et adresses de ce compte, et son relevé le plus récent prime. Compte inconnu : refusé (`budget-unknown`). Même modèle ou même adresse ne prouve jamais que deux quotas sont distincts.
 - **Corps** : la chaîne envoyée est relue puis comparée à une liste fermée, selon le fournisseur de la cible. Une clé inconnue suffit à refuser. Un fournisseur sans format connu est refusé.
 - **Clés** : avant un envoi externe, toutes les clés enregistrées sont cherchées dans le corps et l'URL, y compris celles des autres fournisseurs. Une seule trouvée, ou une lecture en échec : 0 appel.
 - **Dernier contrôle** : aucun `await` entre la relecture de l'état et le transport. Le choix, l'accord et l'annulation sont revérifiés après le dernier rappel (registre, clés). Redirections interdites, ni relance ni repli.
 - **Pendant l'appel** : choix, accord et preuve locale sont revérifiés aux en-têtes, au corps et à chaque `revalidate()`. En cas de perte, la réponse est jetée. Le signal est coupé à toute sortie, ce qui libère la connexion.
 - **Débit** : un relevé différent du dernier débité ne compte que s'il a été pris après le dernier envoi, quelle que soit sa date de livraison.
-- **Registre** : relu à chaque contrôle, écrit puis relu avant l'envoi. Absent, il est vide. Illisible, corrompu ou non inscriptible, il bloque tout appel non local et n'est jamais réinitialisé par la garde. Il contient fournisseurs, modèles, adresses, dates et compteurs, aucune clé. Les entrées sont purgées 24 h après le dernier envoi. Un format antérieur est refusé.
+- **Registre** : relu à chaque contrôle, écrit puis relu avant l'envoi. Absent, il est vide. Illisible, corrompu ou non inscriptible, il bloque tout appel non local et n'est jamais réinitialisé par la garde. Il contient fournisseurs, modèles, adresses, identifiants de compte, dates et compteurs, aucune clé. Les entrées sont purgées 24 h après le dernier envoi. Un format antérieur est refusé.
 - **429** : la pause est retenue même si la réponse arrive après une annulation, et n'est jamais raccourcie. Si son écriture échoue, elle est tenue en mémoire et reprise à la prochaine écriture réussie.
 
 En cas de refus ou d'échec, l'adaptateur rend la réponse du moteur intégré avec `origin: 'local-engine'` et la raison ; `content` vaut `null` si ce moteur échoue lui aussi. Une annulation ne rend aucune réponse.
@@ -50,8 +51,14 @@ En cas de refus ou d'échec, l'adaptateur rend la réponse du moteur intégré a
 8. **Rafraîchir la preuve locale pendant un appel local long** : au-delà de 60 s sans nouvelle preuve, la réponse est jetée. Remplacer l'ancienne preuve, ne pas l'accumuler avec le même horodatage. Le délai par défaut d'un appel est aussi de 60 s.
 9. Retirer `{ todo }` dans `oracle-current-gap.test.cjs`, y fournir une preuve locale au cas Ollama, et exécuter les trois suites.
 
+## Portée
+
+Cette fixture ne garantit pas une gratuité globale. **Ne pas la brancher** tant qu'aucune source n'atteste coût, quota et compte partagé, et que le registre n'est pas protégé entre processus.
+
 ## Limites
 
+- Deux `budgetId` différents donnés à un même compte réel rouvrent deux quotas : la garde ne peut pas le détecter.
+- La pause après un 429 vaut par fournisseur, pas par compte partagé entre fournisseurs.
 - `knownSecrets`, `readSecret` et `ledger` ne doivent modifier ni coût, ni quota, ni pause : ces trois valeurs ne sont pas relues après eux. Choix, accord, preuve locale et annulation le sont.
 - Une clé absente doit être rendue `''` : une lecture qui échoue bloque tous les fournisseurs externes.
 - Un relevé pris après l'envoi mais avant que le fournisseur ait compté l'appel reste trompeur : il peut rouvrir un appel de trop.
