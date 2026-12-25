@@ -109,7 +109,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
         if (reading?.status === 'read') {
           fresh = false;
           const lines = reading.lines ?? [];
-          setFindings((previous) => readLines(lines, previous, profile.name, reading.questTab));
+          setFindings((previous) => readLines(lines, previous, profile.name, reading.questTab, reading.grids?.map((g) => g.area)));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
           const grids = reading.grids ?? [];
           const owned = grids.filter((g) => isStorageGrid(lines, g.area, grids.filter((o) => o !== g).map((o) => o.area)));

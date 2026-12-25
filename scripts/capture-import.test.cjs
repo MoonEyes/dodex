@@ -352,6 +352,15 @@ test('un montant de kamas coupé ou collé à son symbole ne donne jamais un fau
   assert.equal(readAll([[at('Inventaire', 0), at('6 813 455 K', 9), at('2175,', 14, 120)]]).kamas, 6813455);
 });
 
+test('un montant sans symbole qui s’arrête avant le bord de la grille est incomplet', () => {
+  const grid = { x0: 1816, y0: 372, x1: 2322, y1: 1440 };
+  const kamas = (text, x1) => createReader(small)([
+    { text: 'Inventaire', x0: 1571, y0: 258, x1: 1780, y1: 313 }, { text, x0: 2163, y0: 1458, x1, y1: 1477 },
+  ], NO_FINDINGS, 'Lyra', null, [grid]).kamas;
+  assert.equal(kamas('245 289', 2262), null);
+  assert.equal(kamas('245 289 588', 2320), 245289588);
+});
+
 test('banque ouverte : ses kamas ne sont pas pris pour ceux du sac', () => {
   const kamas = (...lines) => readAll([lines]).kamas;
   const titles = [at('Banque', 0, 100), at('Inventaire', 0, 900)];

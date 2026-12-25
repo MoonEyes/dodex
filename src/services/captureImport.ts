@@ -92,7 +92,7 @@ const AMOUNT = String.raw`\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+`;
  * Ne retient qu'un montant seul sur sa ligne : le chat et les phrases sont écartés.
  * L'inventaire affiche la valeur estimée du sac juste au-dessus des kamas : c'est la ligne la plus basse qui compte.
  */
-function readKamas(lines: CaptureLine[]): number | null {
+function readKamas(lines: CaptureLine[], grids: CaptureArea[]): number | null {
   const named: { value: number; line: CaptureLine }[] = [];
   const alone = new Set<number>();
   const amounts: typeof named = [];
@@ -113,7 +113,9 @@ function readKamas(lines: CaptureLine[]): number | null {
   if (!named.length) {
     // « 67 998 » peut être le début d'un montant dont la fin est mal lue
     const cut = [...alone].some((v) => lines.some((l) => /^\d[\d .,]*\S{0,5}$/.test(l.text.trim()) && digits(l.text) !== String(v) && digits(l.text).includes(String(v))));
-    return alone.size === 1 && !cut ? [...alone][0] : null;
+    // Les kamas finissent au bord droit de la grille : bien avant, il manque le dernier groupe de chiffres
+    const short = amounts.some(({ line }) => grids.some((g) => line.x0 > g.x0 && line.x1 < g.x1 - (line.y1 - line.y0) * 1.5));
+    return alone.size === 1 && !cut && !short ? [...alone][0] : null;
   }
   const lowest = named.reduce((a, b) => (b.line.y0 > a.line.y0 ? b : a));
   // Un montant abîmé plus bas est sans doute le vrai : celui du dessus n'est alors que la valeur estimée
@@ -324,7 +326,7 @@ export function createReader(catalog: CaptureCatalog) {
   const itemById = new Map(catalog.items.map((i) => [i[0], i]));
 
   /** Reconnaît seul le panneau affiché et ajoute ce qu'il prouve aux relevés précédents. */
-  return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string, questTab: CaptureReading['questTab'] = null): CaptureFindings {
+  return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string, questTab: CaptureReading['questTab'] = null, grids: CaptureArea[] = []): CaptureFindings {
     const followed = readFollowed(lines, matchQuest);
     // Une quête suivie à l'écran est commencée, quel que soit le panneau ouvert à côté
     let next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
@@ -387,7 +389,7 @@ export function createReader(catalog: CaptureCatalog) {
         // « Or » ou « Eau » sortent aussi du bruit lu sur les icônes : trop courts pour être crus
         if (item && item[1].length > 3) items.set(item[0], { id: item[0], name: item[1] });
       }
-      return { ...next, kamas: readKamas(bagLines(outside) ?? []) ?? findings.kamas, items: [...items.values()] };
+      return { ...next, kamas: readKamas(bagLines(outside) ?? [], grids) ?? findings.kamas, items: [...items.values()] };
     }
     return next;
   };
