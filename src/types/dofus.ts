@@ -314,6 +314,8 @@ export interface CaptureReading {
   status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'ambiguous' | 'error';
   lines?: CaptureLine[];
   slots?: CaptureSlot[];
+  /** Onglet ouvert du livre de quêtes et bord droit de sa liste ; `null` s'il n'est pas certain. */
+  questTab?: { name: 'running' | 'finished' | 'hidden'; right: number } | null;
   /** Place de la grille, dans le même repère que les lignes. */
   grid?: { x0: number; y0: number; x1: number; y1: number };
   /** Cases trop petites pour lire leurs quantités. */

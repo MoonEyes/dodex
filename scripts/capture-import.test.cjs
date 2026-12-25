@@ -103,8 +103,9 @@ test('quêtes suivies au titre illisible : reconnues au bord gauche, leurs objet
 });
 
 test('défauts vus sur des images réelles : montant abîmé, badge collé, objets au concasseur', () => {
-  // Le vrai montant, 241 421, est lu avec un chiffre de trop : ne pas se rabattre sur la valeur estimée
-  assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4214', 11, 720)]]).kamas, null);
+  // Le vrai montant, 241 421, est lu avec son symbole en chiffre de trop. Plus abîmé, ne pas se rabattre sur la valeur estimée
+  assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4214', 11, 720)]]).kamas, 241421);
+  assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4218', 11, 720)]]).kamas, null);
   // Deux lectures du même succès, dont une seule avec le badge
   const twice = readAll([[...tabs, ...categories, at('Le double effet Gisgoul', 4, 300), at('effet Gisgoul ENCOURS', 4, 380), at('Araknes ENCOURS', 6, 300)]]);
   assert.deepEqual(twice.unprovenAchievements, []);
@@ -301,4 +302,39 @@ test('un objet mis en vente n’est pas possédé, même si le titre de l’hôt
     assert.deepEqual(readAll([screen('Inventaire', sign, 'Gelano')]).items, [], sign);
   }
   assert.equal(readAll([screen('Inventaire', 'PRIX MOYEN', 'Gelano')]).items.length, 1);
+});
+
+test('l’onglet ouvert du livre de quêtes est celui au trait le plus clair', () => {
+  const [width, height] = [600, 60];
+  const tabs = [at('En cours (49)', 0, 20), at('Terminées (199)', 0, 200), at('Masquées (0)', 0, 400)];
+  const open = (...glows) => {
+    const pixels = Buffer.alloc(width * height * 4, 30);
+    tabs.forEach((t, i) => pixels.fill(glows[i], (20 * width + t.x0) * 4, (20 * width + t.x1) * 4));
+    return capture.readQuestTab(tabs, pixels, { width, height }, 1);
+  };
+  assert.deepEqual(open(210, 115, 115), { name: 'running', right: tabs[2].x1 });
+  assert.equal(open(115, 210, 115).name, 'finished');
+  assert.equal(open(115, 115, 210).name, 'hidden');
+  assert.equal(open(115, 115, 115), null);
+  assert.equal(open(130, 115, 115), null);
+  assert.equal(capture.readQuestTab(tabs.slice(0, 2), Buffer.alloc(width * height * 4, 200), { width, height }, 1), null);
+});
+
+test('l’onglet ouvert classe les quêtes de la liste, jamais celle du détail', () => {
+  const lines = [...screen('Quêtes Q', 'En cours (2) Terminées (9)', 'Le conquérant'), at('Offrande à Fako', 2, 900)];
+  const read = (name) => createReader(small)(lines, NO_FINDINGS, 'Lyra', name && { name, right: 500 });
+  assert.deepEqual([read('finished').quests, read('finished').pendingQuests], [[1], []]);
+  assert.deepEqual([read('running').activeQuests, read('running').quests], [[1], []]);
+  assert.deepEqual([read('hidden').quests, read('hidden').activeQuests, read('hidden').pendingQuests], [[], [], []]);
+  assert.deepEqual(read(null).pendingQuests.sort(), [1, 4]);
+});
+
+test('un montant de kamas coupé ou collé à son symbole ne donne jamais un faux total', () => {
+  const kamas = (...texts) => readAll([[at('Inventaire', 0), ...texts.map((t) => at(t, 9))]]).kamas;
+  assert.equal(kamas('67 998', '67 998 9124'), 67998912);
+  assert.equal(kamas('67 998', '67 998 9l2'), null);
+  assert.equal(kamas('638 009 4284', '3 638 009 428 k'), 3638009428);
+  assert.equal(kamas('638 009 4284', '3 638 009 428'), 3638009428);
+  assert.equal(kamas('638 009 4284', '3 638 009 128'), null);
+  assert.equal(kamas('67 998'), 67998);
 });

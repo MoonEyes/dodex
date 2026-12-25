@@ -193,6 +193,36 @@ async function readSlots(nativeImage, image) {
   return { slots, tooSmall, area };
 }
 
+const TABS = [['running', /^en ?cours \(\d+\)$/], ['finished', /^terminees \(\d+\)$/], ['hidden', /^masquees \(\d+\)$/]];
+
+/**
+ * Onglet ouvert du livre de quêtes : son trait de soulignement est bien plus clair que celui des deux autres.
+ * `right` est le bord droit des onglets, donc de la liste. `null` au moindre doute : le joueur répondra.
+ */
+function readQuestTab(lines, pixels, { width, height }, factor) {
+  const plain = lines.map((l) => ({ ...l, text: l.text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() }));
+  const tabs = TABS.map(([name, pattern]) => ({ name, line: plain.find((l) => pattern.test(l.text)) }));
+  if (tabs.some((t) => !t.line)) return null;
+  const [first] = tabs;
+  if (tabs.some(({ line }) => Math.abs(line.y0 - first.line.y0) > first.line.y1 - first.line.y0)) return null;
+  const rated = tabs.map(({ name, line }) => {
+    const side = (line.x1 - line.x0) / 4;
+    const [x0, x1, y0, y1] = [line.x0 + side, line.x1 - side, line.y1 + 2, line.y1 + (line.y1 - line.y0) * 0.9].map((v) => Math.round(v / factor));
+    let glow = 0;
+    for (let y = y0; y <= Math.min(y1, height - 1); y += 1) {
+      let sum = 0;
+      for (let x = x0; x < Math.min(x1, width); x += 1) {
+        const i = (y * width + x) * 4;
+        sum += pixels[i] * 0.11 + pixels[i + 1] * 0.59 + pixels[i + 2] * 0.3;
+      }
+      glow = Math.max(glow, sum / Math.max(1, x1 - x0));
+    }
+    return { name, glow };
+  }).sort((a, b) => b.glow - a.glow);
+  if (rated[0].glow < 90 || rated[0].glow < rated[1].glow * 1.4) return null;
+  return { name: rated[0].name, right: Math.max(...tabs.map((t) => t.line.x1)) };
+}
+
 /** Fenêtre du processus demandé. Deux fenêtres au même titre, ou un processus remplacé : rien n'est lu. */
 function pickWindow(windows, { title, id }) {
   const same = windows.filter((w) => w.MainWindowTitle === title);
@@ -232,7 +262,8 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   const factor = zoomOf(source.thumbnail.getSize().height);
   const grid = area && Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor]));
   lastProbe = probe;
-  return { status: 'read', lines, slots, tooSmall, grid };
+  const questTab = readQuestTab(lines, source.thumbnail.toBitmap(), source.thumbnail.getSize(), factor);
+  return { status: 'read', lines, slots, tooSmall, grid, questTab };
 }
 
-module.exports = { pickSource, pickWindow, readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { pickSource, pickWindow, readQuestTab, readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };

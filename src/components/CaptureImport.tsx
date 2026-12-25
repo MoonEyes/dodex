@@ -105,7 +105,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
         if (reading?.status === 'read') {
           fresh = false;
           const lines = reading.lines ?? [];
-          setFindings((previous) => readLines(lines, previous, profile.name));
+          setFindings((previous) => readLines(lines, previous, profile.name, reading.questTab));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
           const slots = isStorageGrid(lines, reading.grid) ? reading.slots ?? [] : [];
           const covered = slots.length > 0 && showsItemName(lines);
@@ -141,7 +141,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     return entries.filter(([id]) => wanted.has(id)).map(([id, name]) => ({ id, name }));
   };
   const lists = [
-    { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet des quêtes terminées, puis fais défiler' },
+    { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet « Terminées », puis fais défiler' },
     { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, choisis « Personnage », décoche « Masquer les succès déverrouillés », puis fais défiler chaque catégorie' },
     { key: 'items' as const, label: 'Objets', entries: read?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
   ];
@@ -285,7 +285,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
             <strong style={{ fontSize: 12.5, color: '#fff' }}>
               {unprovenNames.length === 1 ? 'Ce succès est-il obtenu ?' : `Ces ${unprovenNames.length} succès sont-ils obtenus ?`}
             </strong>
-            <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Lus sans le badge « En cours ». Sans réponse, ils ne sont pas enregistrés.</span>
+            <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Dofus ne marque pas toujours un succès non obtenu : retire ceux qui te manquent avant de répondre. Sans réponse, ils ne sont pas enregistrés.</span>
             <NameChips
               entries={unprovenNames}
               title="Pas obtenu : le retirer"

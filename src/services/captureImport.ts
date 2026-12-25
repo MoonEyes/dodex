@@ -95,25 +95,35 @@ const AMOUNT = String.raw`\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+`;
 function readKamas(lines: CaptureLine[]): number | null {
   const named: { value: number; line: CaptureLine }[] = [];
   const alone = new Set<number>();
+  const amounts: typeof named = [];
   const estimates = lines.filter((l) => /\bvisibles?\b/i.test(l.text));
   for (const line of lines) {
     const height = line.y1 - line.y0;
     // « Visible : 122 », et juste dessous la valeur estimée des objets affichés
     if (estimates.some((e) => line.y0 >= e.y0 && line.y0 - e.y1 < height * 1.5 && line.x0 < e.x1 + height * 4 && line.x1 > e.x0 - height * 8)) continue;
-    // Le symbole des kamas est parfois lu comme un autre signe
-    const text = line.text.trim().replace(new RegExp(`^(${AMOUNT}) ?[#%*&€¥]$`), '$1 k');
+    // Le symbole des kamas est parfois lu comme un autre signe, ou comme un « 4 » collé : un groupe a trois chiffres, jamais quatre
+    const text = line.text.trim().replace(new RegExp(`^(${AMOUNT})(?: ?[#%*&€¥]|4)$`), '$1 k');
     const withWord = new RegExp(`^(?:kamas?\\s*:?\\s*(${AMOUNT}|\\d+)|(${AMOUNT}|\\d+)\\s*(?:kamas?|₭|k))$`, 'i').exec(text);
     if (withWord) named.push({ value: toNumber(withWord[1] ?? withWord[2]), line });
-    else if (new RegExp(`^${AMOUNT}$`).test(text)) alone.add(toNumber(text));
+    else if (new RegExp(`^${AMOUNT}$`).test(text)) {
+      alone.add(toNumber(text));
+      amounts.push({ value: toNumber(text), line });
+    }
   }
-  if (!named.length) return alone.size === 1 ? [...alone][0] : null;
+  if (!named.length) {
+    // « 67 998 » peut être le début d'un montant dont la fin est mal lue
+    const cut = [...alone].some((v) => lines.some((l) => /^\d[\d .,]*\S{0,5}$/.test(l.text.trim()) && digits(l.text) !== String(v) && digits(l.text).includes(String(v))));
+    return alone.size === 1 && !cut ? [...alone][0] : null;
+  }
   const lowest = named.reduce((a, b) => (b.line.y0 > a.line.y0 ? b : a));
   // Un montant abîmé plus bas est sans doute le vrai : celui du dessus n'est alors que la valeur estimée
   if (lines.some((l) => l.y0 >= lowest.line.y1 && /^\d{1,4}(?:[ .,]?\d{3,4})+\D{0,2}$/.test(l.text.trim())
     && l.x0 < lowest.line.x1 + (lowest.line.x1 - lowest.line.x0) && l.x1 > lowest.line.x0)) return null;
-  // Deux lectures différentes de la même ligne : le doute laisse le champ vide
-  const sameRow = named.filter(({ line }) => line.y1 > lowest.line.y0);
-  return sameRow.every(({ value }) => value === lowest.value) ? lowest.value : null;
+  // Deux lectures différentes de la même ligne : le doute laisse le champ vide, sauf si l'une n'est qu'un morceau de l'autre
+  const sameRow = [...named, ...amounts.filter(({ line }) => line.x0 < lowest.line.x1 && line.x1 > lowest.line.x0 && line.y0 < lowest.line.y1)]
+    .filter(({ line }) => line.y1 > lowest.line.y0);
+  const whole = Math.max(...sameRow.map(({ value }) => value));
+  return sameRow.every(({ value }) => String(whole).includes(String(value))) ? whole : null;
 }
 
 /** Le niveau n'est retenu que juste à côté du nom du personnage : monstres et objets affichent aussi le leur. */
@@ -282,7 +292,7 @@ export function createReader(catalog: CaptureCatalog) {
   const itemById = new Map(catalog.items.map((i) => [i[0], i]));
 
   /** Reconnaît seul le panneau affiché et ajoute ce qu'il prouve aux relevés précédents. */
-  return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string): CaptureFindings {
+  return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string, questTab: CaptureReading['questTab'] = null): CaptureFindings {
     const followed = readFollowed(lines, matchQuest);
     // Une quête suivie à l'écran est commencée, quel que soit le panneau ouvert à côté
     let next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
@@ -306,6 +316,13 @@ export function createReader(catalog: CaptureCatalog) {
       next.unprovenAchievements = union(findings.unprovenAchievements, pick(null))
         .filter((id) => !next.achievements.includes(id) && !refuted.includes(id));
       return next;
+    }
+
+    if (questTab && has(QUESTS_TITLE)) {
+      // À droite de la liste, le détail peut encore montrer une quête de l'onglet précédent
+      const listed = [...readRows(outside.filter((l) => l.x0 < questTab.right), matchQuest).keys()];
+      if (questTab.name === 'hidden') return next;
+      return settleQuests(next, questTab.name === 'running' ? listed : [], questTab.name === 'finished' ? listed : [], []);
     }
 
     if (has(QUESTS_TITLE) || (questRows.size >= 3 && !has(INVENTORY_TITLE))) {
