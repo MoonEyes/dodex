@@ -4,6 +4,9 @@ import {
   IDLE_REQUEST_STATE, acceptsResult, beginRequest, cancelRequest, cooldownUntil, endRequest, evaluateRoute,
 } from '../../../src/services/ai/providerPolicy';
 import type { BlockReason, RouteCost } from '../../../src/services/ai/providerPolicy';
+import { matchesFormat } from './payloadSchema';
+import { isTime, readBook, writeBook } from './quotaLedger';
+import type { Book, Debit, LedgerStore } from './quotaLedger';
 
 export interface Destination {
   providerId: string;
@@ -21,9 +24,9 @@ export interface CostEvidence extends Destination {
   checkedAt: number;
 }
 
-// Relevé /api/show ou /api/tags d'Ollama : remote_host ou remote_model présent => relayed: true
-export interface RelayEvidence extends Destination {
-  relayed: boolean;
+export interface LocalEvidence extends Destination {
+  relayed: boolean; // /api/show ou /api/tags d'Ollama : remote_host ou remote_model présent => true
+  proxied: boolean; // session.resolveProxy(endpoint) côté Electron : tout sauf 'DIRECT' => true
   checkedAt: number;
 }
 
@@ -32,10 +35,9 @@ export interface LiveState {
   configured: boolean;
   available: boolean | null;
   allowCloud: boolean;
-  freeOnly: boolean;
   consents: readonly ConsentGrant[];
   costs: readonly CostEvidence[];
-  relays: readonly RelayEvidence[];
+  locals: readonly LocalEvidence[];
   cooldowns: Readonly<Record<string, number>>;
 }
 
@@ -59,9 +61,19 @@ export interface TransportResponse {
   json(): Promise<unknown>;
 }
 
+export interface GateSecret {
+  header: string;
+  scheme?: 'Bearer';
+  value: string;
+}
+
 export interface GateDeps {
   readState(): LiveState; // synchrone : l'état vivant, jamais une copie de rendu
-  readSecret(providerId: string): { header: string; value: string } | null;
+  // value : la clé brute, sans préfixe, pour pouvoir la chercher dans le corps. null : fournisseur sans clé
+  readSecret(providerId: string): GateSecret | null;
+  // Toutes les clés enregistrées, tous fournisseurs confondus : aucune ne doit partir dans un corps ou une URL
+  knownSecrets(): readonly string[];
+  ledger: LedgerStore;
   transport(url: string, init: TransportInit): Promise<TransportResponse>;
   now(): number;
   timeoutMs?: number;
@@ -73,10 +85,15 @@ export type GateReason =
   | 'builtin-selected'
   | 'state-unavailable'
   | 'invalid-endpoint'
+  | 'insecure-endpoint'
+  | 'local-unverified'
+  | 'evidence-conflict'
+  | 'ledger-unavailable'
   | 'target-changed'
   | 'quota-unknown'
   | 'payload-invalid'
-  | 'secret-in-payload';
+  | 'secret-in-payload'
+  | 'secrets-unavailable';
 
 export type GateOutcome =
   | { kind: 'ok'; target: Destination; data: unknown }
@@ -87,8 +104,6 @@ export type GateOutcome =
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_EVIDENCE_TTL_MS = 60_000;
-// Champs qui délèguent le choix du modèle au serveur, donc un repli éventuellement payant
-const SERVER_FALLBACK_FIELDS = ['models', 'route', 'fallbacks', 'provider'];
 
 export function parseEndpoint(endpoint: string): URL | null {
   let url: URL;
@@ -103,9 +118,16 @@ export function parseEndpoint(endpoint: string): URL | null {
   return url;
 }
 
-// Liste fermée : LAN, 0.0.0.0, sous-domaines trompeurs et formes IPv6 mappées restent externes
+// Liste fermée des seules formes acceptées comme locales
 export function isLoopback(url: URL): boolean {
   return url.hostname === 'localhost' || url.hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
+}
+
+// Autres écritures qui aboutissent à cette machine : jamais prouvables, donc jamais un hôte externe consenti
+function isLoopbackAlias(url: URL): boolean {
+  const host = url.hostname;
+  return /(^|\.)localhost\.*$/.test(host) || host === '0.0.0.0' || host === '[::]'
+    || host === '[::ffff:0:0]' || /^\[::(ffff:)?7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(host);
 }
 
 function same(a: Destination, b: Destination): boolean {
@@ -121,19 +143,56 @@ export function createOracleGate(deps: GateDeps) {
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let requests = IDLE_REQUEST_STATE;
   let active: { controller: AbortController; target: Destination; local: boolean } | null = null;
+  // Double du registre : un 429 reste respecté même si son écriture a échoué
   const cooldowns = new Map<string, number>();
-  // Appels déjà émis sur un même relevé : un quota de 1 n'autorise pas deux envois
-  const spent = new Map<string, { checkedAt: number; calls: number }>();
 
   const keyOf = (d: Destination) => JSON.stringify([d.providerId, d.model, d.endpoint]);
   const blocked = (reason: GateReason, retryAt: number | null = null): GateOutcome => ({ kind: 'blocked', reason, retryAt });
-  const fresh = (checkedAt: number, now: number) => checkedAt <= now && now - checkedAt <= ttl;
+  const fresh = (checkedAt: number, now: number) => isTime(checkedAt) && checkedAt <= now && now - checkedAt <= ttl;
 
-  function isLocal(state: LiveState, target: Destination, url: URL, now: number): boolean {
-    if (!isLoopback(url) || /[:-]cloud$/i.test(target.model)) return false;
-    // Sans preuve fraîche de non-relai, un modèle en boucle locale est traité comme cloud
-    const proofs = state.relays.filter((r) => same(r, target) && fresh(r.checkedAt, now));
-    return proofs.length > 0 && proofs.every((r) => r.relayed === false);
+  // Le relevé le plus récent du triplet, s'il est frais et unique. Un relevé mal daté ou futur
+  // disqualifie l'ensemble : l'ignorer laisserait gagner un relevé plus favorable.
+  function latest<T extends Destination & { checkedAt: number }>(all: readonly T[], target: Destination, now: number): T | 'conflict' | null {
+    const own = all.filter((e) => same(e, target));
+    const checkedAt = Math.max(...own.map((e) => e.checkedAt));
+    if (!fresh(checkedAt, now)) return null; // couvre aussi l'absence (-Infinity) et NaN
+    const newest = own.filter((e) => e.checkedAt === checkedAt);
+    return newest.length === 1 ? newest[0] : 'conflict';
+  }
+
+  function hasLocalProof(state: LiveState, target: Destination, now: number): boolean {
+    if (/[:-]cloud\s*$/i.test(target.model)) return false;
+    const proof = latest(state.locals, target, now);
+    if (proof === null || proof === 'conflict') return false;
+    return state.locals
+      .filter((p) => same(p, target) && fresh(p.checkedAt, now))
+      .every((p) => p.relayed === false && p.proxied === false);
+  }
+
+  function readCost(state: LiveState, target: Destination, book: Book, now: number) {
+    const found = latest(state.costs, target, now);
+    if (found === null || found === 'conflict') return found;
+    if (found.resetAt !== null && !(isTime(found.resetAt) && found.resetAt > now)) return null;
+    const { checkedAt, cost, resetAt, remaining } = found;
+    const debit = book.debits.get(keyOf(target));
+    const debited = debit?.checkedAt === checkedAt && debit.remaining === remaining;
+    // Un autre relevé pris avant le dernier envoi ne compte pas cet envoi, même s'il est livré après
+    if (debit && !debited && !(checkedAt > debit.sentAt)) return null;
+    const used = debited ? debit.calls : 0;
+    const known = remaining !== null && Number.isSafeInteger(remaining) && remaining >= 0;
+    if (!known) return { cost, resetAt, remaining: null, debit: null };
+    const next: Debit = { checkedAt, remaining, sentAt: Math.max(checkedAt, debit?.sentAt ?? 0), calls: used + 1 };
+    return { cost, resetAt, remaining: remaining - used, debit: next };
+  }
+
+  // Horloge en panne : NaN périme toutes les preuves
+  function clock(): number {
+    try {
+      const now = deps.now();
+      return isTime(now) ? now : NaN;
+    } catch {
+      return NaN;
+    }
   }
 
   function readLive(): LiveState | null {
@@ -144,18 +203,31 @@ export function createOracleGate(deps: GateDeps) {
     }
   }
 
-  function check(state: LiveState, target: Destination, url: URL): { local: boolean; block: GateOutcome | null; evidence: CostEvidence | null } {
-    const now = deps.now();
-    const local = isLocal(state, target, url, now);
-    const evidence = state.costs
-      .filter((c) => same(c, target) && fresh(c.checkedAt, now) && (c.resetAt === null || c.resetAt > now))
-      .sort((a, b) => b.checkedAt - a.checkedAt)[0] ?? null;
-    const freeOnly = state.freeOnly !== false;
-    const used = evidence && spent.get(keyOf(target));
-    const known = evidence !== null && typeof evidence.remaining === 'number' && Number.isFinite(evidence.remaining);
-    const remaining = known
-      ? evidence!.remaining! - (used && used.checkedAt === evidence!.checkedAt ? used.calls : 0)
-      : null;
+  type Check =
+    | { block: GateOutcome }
+    | { block: null; local: true }
+    | { block: null; local: false; book: Book; debit: Debit };
+
+  function check(state: LiveState, target: Destination, url: URL): Check {
+    try {
+      return evaluate(state, target, url);
+    } catch {
+      return { block: blocked('state-unavailable') }; // état malformé
+    }
+  }
+
+  function evaluate(state: LiveState, target: Destination, url: URL): Check {
+    const now = clock();
+    const local = isLoopback(url);
+    // L'adresse ne révèle pas la vraie destination : aucun accord cloud ne peut la couvrir
+    if (local ? !hasLocalProof(state, target, now) : isLoopbackAlias(url)) return { block: blocked('local-unverified') };
+    if (!local && url.protocol !== 'https:') return { block: blocked('insecure-endpoint') };
+
+    const book = readBook(deps.ledger);
+    if (!local && !book) return { block: blocked('ledger-unavailable') };
+    const evidence = local ? null : readCost(state, target, book!, now);
+    if (evidence === 'conflict') return { block: blocked('evidence-conflict') };
+    const declared = Object.prototype.hasOwnProperty.call(state.cooldowns, target.providerId) ? state.cooldowns[target.providerId] : 0;
 
     const verdict = evaluateRoute(
       {
@@ -170,29 +242,58 @@ export function createOracleGate(deps: GateDeps) {
       {
         allowCloud: state.allowCloud === true,
         consentedProviderIds: state.consents.some((c) => same(c, target)) ? [target.providerId] : [],
-        freeOnly,
+        freeOnly: true,
       },
       {
         now,
         cooldowns: {
           [target.providerId]: Math.max(
-            Object.prototype.hasOwnProperty.call(state.cooldowns, target.providerId) ? state.cooldowns[target.providerId] : 0,
+            Number.isNaN(Number(declared)) ? 0 : declared, // NaN annulerait les deux autres pauses
             cooldowns.get(target.providerId) ?? 0,
+            book?.cooldowns.get(target.providerId) ?? 0,
           ),
         },
-        quotas: local ? {} : { [target.providerId]: { remaining, resetAt: evidence?.resetAt ?? null } },
+        quotas: evidence ? { [target.providerId]: evidence } : {},
       },
     );
-    if (!verdict.allowed) return { local, block: blocked(verdict.reason, verdict.retryAt), evidence };
-    // La politique pure laisse passer un quota inconnu ; en mode gratuit, l'intégration ne le peut pas
-    if (!local && freeOnly && remaining === null) return { local, block: blocked('quota-unknown'), evidence };
-    return { local, block: null, evidence };
+    if (!verdict.allowed) return { block: blocked(verdict.reason, verdict.retryAt) };
+    if (local) return { block: null, local };
+    // La politique pure laisse passer un quota inconnu ; l'intégration ne le peut pas
+    if (!evidence?.debit) return { block: blocked('quota-unknown') };
+    return { block: null, local, book: book!, debit: evidence.debit };
+  }
+
+  // Toute écriture emporte aussi les pauses dont une écriture précédente a échoué
+  function save(book: Book, now: number): boolean {
+    for (const [providerId, until] of cooldowns) {
+      book.cooldowns.set(providerId, Math.max(until, book.cooldowns.get(providerId) ?? 0));
+    }
+    return writeBook(deps.ledger, book, now);
+  }
+
+  function rememberCooldown(providerId: string, res: TransportResponse): number | null {
+    const now = clock();
+    let header: string | null = null;
+    try {
+      header = res.headers.get('retry-after');
+    } catch {
+      // En-tête illisible : cooldownUntil applique la pause par défaut à un 429
+    }
+    const asked = cooldownUntil(res.status, header, now);
+    if (!isTime(asked)) return null;
+    const retryAt = Math.max(asked, cooldowns.get(providerId) ?? 0); // jamais raccourcie
+    cooldowns.set(providerId, retryAt);
+    // Un registre illisible n'est pas réécrit : le remettre à zéro rouvrirait les quotas
+    const book = readBook(deps.ledger);
+    if (book) save(book, now);
+    return retryAt;
   }
 
   function cancel(): void {
     requests = cancelRequest(requests);
-    active?.controller.abort();
+    const stopped = active;
     active = null;
+    stopped?.controller.abort();
   }
 
   // À appeler à chaque changement de réglage : coupe l'appel en vol dont la cible ou l'accord a disparu
@@ -200,12 +301,17 @@ export function createOracleGate(deps: GateDeps) {
     if (active && !stillWanted(active.target, active.local)) cancel();
   }
 
-  // Après l'envoi, seuls le choix et l'accord comptent : le quota a légitimement baissé
+  // Après l'envoi, le quota a légitimement baissé ; le choix, l'accord et la preuve locale doivent tenir
   function stillWanted(target: Destination, local: boolean): boolean {
-    const state = readLive();
-    if (!state?.selected || !same(state.selected, target)) return false;
-    if (local) return !state.relays.some((r) => same(r, target) && r.relayed !== false);
-    return state.allowCloud === true && state.consents.some((c) => same(c, target));
+    const now = clock();
+    const state = readLive(); // en dernier : rien ne s'exécute entre cette lecture et le verdict
+    try {
+      if (!state?.selected || !same(state.selected, target)) return false;
+      if (local) return hasLocalProof(state, target, now);
+      return state.allowCloud === true && state.consents.some((c) => same(c, target));
+    } catch {
+      return false; // état malformé
+    }
   }
 
   async function ask(buildBody: (target: Destination) => Promise<Record<string, unknown>> | Record<string, unknown>): Promise<GateOutcome> {
@@ -221,6 +327,7 @@ export function createOracleGate(deps: GateDeps) {
     // Premier contrôle : ne pas préparer de contexte pour une route déjà refusée
     const early = check(initial, target, url);
     if (early.block) return early.block;
+    if (!acceptsResult(requests, id)) return { kind: 'cancelled' };
 
     const controller = new AbortController();
     active = { controller, target, local: early.local };
@@ -239,18 +346,20 @@ export function createOracleGate(deps: GateDeps) {
         controller.abort();
       }, timeoutMs);
 
-      let body: string;
+      const live = () => acceptsResult(requests, id) && !controller.signal.aborted;
+
+      let body = '';
+      let valid = false;
       try {
-        const built = await Promise.race([Promise.resolve(buildBody(target)), aborted]);
-        if (SERVER_FALLBACK_FIELDS.some((f) => f in built)) return blocked('payload-invalid');
-        const inBody = 'model' in built;
-        const inPath = url.pathname.includes(`/${encodeURIComponent(target.model)}:`);
-        if (inBody ? built.model !== target.model : !inPath) return blocked('payload-invalid');
+        const built = await Promise.race([(async () => buildBody(target))(), aborted]);
+        // toJSON ou un accesseur peut changer le contenu à la sérialisation : seule la chaîne finale est contrôlée
         body = JSON.stringify(built);
+        valid = matchesFormat(JSON.parse(body), target, url);
       } catch {
-        return controller.signal.aborted ? cancelled() : blocked('payload-invalid');
+        // valid reste faux ; l'annulation est distinguée juste après
       }
-      if (!acceptsResult(requests, id)) return cancelled();
+      if (!live()) return cancelled();
+      if (!valid) return blocked('payload-invalid');
 
       // --- Contrôle final : aucun await entre cette lecture et transport() ---
       const state = readLive();
@@ -259,35 +368,45 @@ export function createOracleGate(deps: GateDeps) {
       const final = check(state, target, url);
       if (final.block) return final.block;
 
-      active = { controller, target, local: final.local };
-
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (!final.local) {
-        let secret: { header: string; value: string } | null;
+        let secret: GateSecret | null;
         try {
           secret = deps.readSecret(target.providerId);
         } catch {
           return blocked('not-configured');
         }
-        if (secret) {
-          if (!secret.value) return blocked('not-configured');
-          if (body.includes(secret.value) || url.href.includes(secret.value)) return blocked('secret-in-payload');
-          headers[secret.header] = secret.value;
+        if (secret && !secret.value) return blocked('not-configured');
+        try {
+          const secrets = [...deps.knownSecrets(), secret?.value ?? ''].map((s) => s.trim()).filter(Boolean);
+          // Formes brute, échappée en JSON et encodée dans l'URL
+          const forms = secrets.flatMap((s) => [s, JSON.stringify(s).slice(1, -1), encodeURIComponent(s)]);
+          if (forms.some((f) => body.includes(f) || url.href.includes(f))) return blocked('secret-in-payload');
+        } catch {
+          return blocked('secrets-unavailable');
         }
-      }
-      if (final.evidence) {
-        const key = keyOf(target);
-        const prev = spent.get(key);
-        const calls = prev && prev.checkedAt === final.evidence.checkedAt ? prev.calls : 0;
-        spent.set(key, { checkedAt: final.evidence.checkedAt, calls: calls + 1 });
+        if (secret) headers[secret.header] = secret.scheme ? `${secret.scheme} ${secret.value}` : secret.value;
+        // Débit écrit avant l'envoi : un arrêt brutal pendant l'appel ne rend pas le quota
+        const now = clock();
+        final.book.debits.set(keyOf(target), { ...final.debit, sentAt: Math.max(final.debit.sentAt, now) });
+        if (!save(final.book, now)) return blocked('ledger-unavailable');
       }
 
+      // Registre et lecture des clés sont des rappels : ils ont pu annuler, révoquer ou changer le choix.
+      // Plus aucun rappel entre ce contrôle et transport().
+      if (!live() || !stillWanted(target, final.local) || !live()) return cancelled();
+
       let res: TransportResponse;
+      let retryAt: number | null = null;
       try {
         res = await Promise.race([
           deps.transport(url.href, {
             method: 'POST', headers, body, redirect: 'error', credentials: 'omit',
             referrerPolicy: 'no-referrer', cache: 'no-store', signal: controller.signal,
+          }).then((r) => {
+            // Ici et non après la course : un 429 tardif compte même si l'appel a été annulé
+            retryAt = rememberCooldown(target.providerId, r);
+            return r;
           }),
           aborted,
         ]);
@@ -296,10 +415,6 @@ export function createOracleGate(deps: GateDeps) {
         return { kind: 'failed', reason: 'network', status: null, retryAt: null };
       }
 
-      // Le 429 est mémorisé même si la réponse n'intéresse plus personne
-      const now = deps.now();
-      const retryAt = cooldownUntil(res.status, res.headers.get('retry-after'), now);
-      if (retryAt !== null) cooldowns.set(target.providerId, retryAt);
       if (!acceptsResult(requests, id) || !stillWanted(target, final.local)) return cancelled();
       if (res.redirected || (res.status >= 300 && res.status < 400) || (res.url !== '' && res.url !== url.href)) {
         return { kind: 'failed', reason: 'redirect', status: res.status, retryAt: null };
@@ -317,6 +432,7 @@ export function createOracleGate(deps: GateDeps) {
       return { kind: 'ok', target, data };
     } finally {
       clearTimeout(timer);
+      controller.abort(); // libère la connexion d'une réponse jetée ; sans effet sur une réponse déjà lue
       requests = endRequest(requests, id);
       if (active?.controller === controller) active = null;
     }
