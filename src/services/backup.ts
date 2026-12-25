@@ -75,12 +75,26 @@ function hasShape(raw: unknown, shape: Shape): raw is string {
   }
 }
 
-function readBuilds(): Build[] {
+function readJson(raw: unknown): unknown {
   try {
-    return listOf<Build>(JSON.parse(localStorage.getItem(BUILDS) || '[]'), isBuild);
+    return typeof raw === 'string' ? JSON.parse(raw) : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+const readBuilds = (): Build[] => listOf<Build>(readJson(localStorage.getItem(BUILDS)), isBuild);
+
+/** DODEX 2.11.0 range tout le stockage dans `data` (fichier) ou `extras` (Cloud), guides et builds compris. */
+function fromFlatStorage(data: Record<string, any>): Record<string, any> {
+  const flat = isObject(data.data) ? data.data : data.extras;
+  if (data.version !== 2 || !isObject(flat)) return data;
+  return {
+    ...data,
+    extras: flat,
+    customGuides: data.customGuides ?? readJson(flat[STATE_KEYS.customGuides]),
+    builds: data.builds ?? listOf<Build>(readJson(flat[BUILDS]), (b) => isObject(b) && b.isMine === true),
+  };
 }
 
 /** Contenu commun au fichier JSON et au Cloud. Les clés API IA et la configuration Cloud n'y figurent jamais. */
@@ -102,6 +116,27 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     // Une donnée locale illisible manque au fichier : elle ne doit pas passer pour absente
     ...(partial ? { partial } : {}),
   };
+}
+
+/**
+ * Sauvegarde lue directement dans le stockage : elle marche même quand l'interface a planté.
+ * Elle passe par `createBackup`, donc sans clé API ni configuration Cloud.
+ */
+export function createStoredBackup() {
+  return createBackup(
+    readLocalProfiles(),
+    readJson(localStorage.getItem(STATE_KEYS.settings)) as AppSettings,
+    listOf<CustomGuide>(readJson(localStorage.getItem(STATE_KEYS.customGuides)), isGuide)
+  );
+}
+
+export function downloadBackup(backup = createStoredBackup()) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `dodex-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function readProfile(p: Record<string, any>): CharacterProfile {
@@ -135,17 +170,13 @@ function damagedFieldsOf(raw: Record<string, any>, read: CharacterProfile): stri
   return [...new Set([...Object.keys(raw), ...Object.keys(clean)])].filter((k) => JSON.stringify(raw[k]) !== JSON.stringify(clean[k]));
 }
 
-function readLocalProfiles(): CharacterProfile[] {
-  try {
-    return listOf<CharacterProfile>(JSON.parse(localStorage.getItem(STATE_KEYS.profiles) || '[]'), (p) => isObject(p) && !!text(p.id));
-  } catch {
-    return [];
-  }
-}
+const readLocalProfiles = (): CharacterProfile[] =>
+  listOf<CharacterProfile>(readJson(localStorage.getItem(STATE_KEYS.profiles)), (p) => isObject(p) && !!text(p.id));
 
 /** Lit une sauvegarde, anciennes versions comprises, sans rien enregistrer. `null` si aucun personnage n'est lisible. */
-export function parseBackup(data: unknown): Backup | null {
-  if (!isObject(data)) return null;
+export function parseBackup(file: unknown): Backup | null {
+  if (!isObject(file)) return null;
+  const data = fromFlatStorage(file);
   const readable = listOf<Record<string, any>>(data.profiles, (p) => isObject(p) && !!text(p.id) && isString(p.name));
   const profiles = uniqueById(readable.map(readProfile));
   if (!profiles.length) return null;
@@ -191,8 +222,7 @@ export function mergeById<T extends { id: string }>(restored: T[], current: T[])
  */
 export function restoreBackup(
   backup: Backup,
-  current: { settings: AppSettings; customGuides: CustomGuide[] },
-  defaultBuilds: Build[]
+  current: { settings: AppSettings; customGuides: CustomGuide[] }
 ): { profiles: CharacterProfile[]; settings: AppSettings; customGuides: CustomGuide[] } {
   // Les clés API locales restent en place : la sauvegarde n'en contient jamais.
   // Le fournisseur, le modèle et l'adresse de l'Oracle aussi : une sauvegarde ne doit pas y envoyer ces clés.
@@ -212,8 +242,7 @@ export function restoreBackup(
   }
   for (const [name, value] of Object.entries(backup.extras)) changes.set(name, value);
   if (backup.builds.length) {
-    const builds = readBuilds();
-    changes.set(BUILDS, JSON.stringify(mergeById(backup.builds, builds.length ? builds : defaultBuilds)));
+    changes.set(BUILDS, JSON.stringify(mergeById(backup.builds, readBuilds())));
   }
   changes.set(STATE_KEYS.profiles, JSON.stringify(profiles));
   changes.set(STATE_KEYS.activeProfile, backup.profiles[0].id);

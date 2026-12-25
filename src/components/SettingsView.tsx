@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterProfile, CustomGuide, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
-import { Backup, createBackup, parseBackup } from '../services/backup';
+import { Backup, createBackup, downloadBackup, parseBackup } from '../services/backup';
 import { ConfirmDialog } from './ConfirmDialog';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 
@@ -52,7 +52,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateSettings,
   onRefreshWindows,
   onRestoreBackup,
-  appVersion = '2.10.0',
+  appVersion = '2.11.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -128,17 +128,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const exportBackup = () => {
-    const blob = new Blob([JSON.stringify(createBackup(profiles, settings, customGuides), null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `dodex-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportBackup = () => downloadBackup(createBackup(profiles, settings, customGuides));
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -153,7 +143,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (backup) setPendingRestore({ backup, from: 'file' });
         else setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
       } catch {
-        setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
+        setImportStatus('⚠️ Impossible de restaurer ce fichier.');
       }
     };
     reader.readAsText(file);

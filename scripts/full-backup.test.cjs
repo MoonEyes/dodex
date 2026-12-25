@@ -10,7 +10,7 @@ require.extensions['.ts'] = (module, filename) => {
   module._compile(outputText, filename);
 };
 
-const { createBackup, parseBackup, mergeById, restoreBackup, STATE_KEYS } = require('../src/services/backup.ts');
+const { createBackup, parseBackup, mergeById, restoreBackup, createStoredBackup, STATE_KEYS } = require('../src/services/backup.ts');
 const { pushCloudBackup, pullCloudBackup } = require('../src/services/cloudSync.ts');
 
 const FAKE = 'FAUSSE-CLE-DE-TEST';
@@ -25,7 +25,7 @@ const profile = {
 };
 const guide = { id: 'g1', name: 'Guide', author: 'Moi', description: '', steps: [{ id: 's1', title: 'Etape' }], createdAt: 1 };
 const build = (id, isMine) => ({ id, name: id, classId: 8, isMine, items: {}, dofus: [] });
-const restore = (backup, { guides = [], builds = [] } = {}) => restoreBackup(backup, { settings, customGuides: guides }, builds);
+const restore = (backup, { guides = [] } = {}) => restoreBackup(backup, { settings, customGuides: guides });
 const data = {
   dodex_ocre_counts_p1: '{"12":2}',
   dodex_wanted_captured_p1: '["w"]',
@@ -60,14 +60,14 @@ test('a backup survives a round trip to an empty computer', t => {
   const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [guide])));
   const target = storage(t);
   const backup = parseBackup(file);
-  restore(backup, { builds: [build('exemple', false)] });
+  restore(backup);
   assert.deepEqual(backup.profiles, [profile]);
   assert.deepEqual(backup.customGuides, [guide]);
   assert.deepEqual(backup.settings, { themePreset: 'aurora' });
   for (const [k, v] of Object.entries(data)) assert.equal(target.get(k), v, k);
   assert.deepEqual(JSON.parse(target.get(STATE_KEYS.profiles)), [profile]);
   assert.equal(target.get(STATE_KEYS.activeProfile), 'p1');
-  assert.deepEqual(JSON.parse(target.get(BUILDS)).map(b => b.id), ['mien', 'exemple']);
+  assert.deepEqual(JSON.parse(target.get(BUILDS)).map(b => b.id), ['mien']);
 });
 test('a backup never holds the API key, the cloud configuration or another profile', t => {
   storage(t, { ...data, dodex_cloud_config_v1: FAKE, dodex_char_todos_p2: `[{"text":"${FAKE}"}]`, krosmoguide_settings_v1: FAKE });
@@ -117,7 +117,7 @@ test('merging keeps local items and prefers the backup for the same id', () => {
 });
 test('local builds are kept when a backup is restored', t => {
   const store = storage(t, { [BUILDS]: JSON.stringify([build('local', true)]) });
-  restore(parseBackup({ profiles: [profile], builds: [build('b', true)] }), { builds: [build('exemple', false)] });
+  restore(parseBackup({ profiles: [profile], builds: [build('b', true)] }));
   assert.deepEqual(JSON.parse(store.get(BUILDS)).map(b => b.id), ['b', 'local']);
 });
 test('a failed write puts every previous value back, whichever key fails', async t => {
@@ -205,7 +205,7 @@ test('restoring never changes where Oracle sends questions', t => {
   const store = storage(t);
   const local = { ...settings, aiProvider: 'local', aiModel: 'mien', ollamaUrl: 'http://127.0.0.1:11434' };
   const file = createBackup([profile], { ...settings, themePreset: 'autre', aiProvider: 'openai', aiModel: 'x', ollamaUrl: 'https://exemple.invalid' }, []);
-  const restored = restoreBackup(parseBackup(file), { settings: local, customGuides: [] }, []);
+  const restored = restoreBackup(parseBackup(file), { settings: local, customGuides: [] });
   assert.deepEqual(restored.settings, { ...local, themePreset: 'autre' });
   assert.deepEqual(JSON.parse(store.get(STATE_KEYS.settings)), { ...local, themePreset: 'autre' });
 });
@@ -226,4 +226,30 @@ test('cloud push sends the full backup and pull writes nothing', async t => {
   assert.equal(target.size, 0);
   global.fetch = async () => ({ ok: true, json: async () => [] });
   assert.equal((await pullCloudBackup(cfg)).ok, false);
+});
+
+test('the emergency backup reads storage alone and never contains an API key', t => {
+  storage(t, {
+    ...data, [STATE_KEYS.profiles]: JSON.stringify([profile]), [STATE_KEYS.customGuides]: JSON.stringify([guide]),
+    [STATE_KEYS.settings]: JSON.stringify({ ...settings, aiApiKey: FAKE }), dodex_cloud_config_v1: JSON.stringify(cfg),
+  });
+  const file = JSON.stringify(createStoredBackup());
+  for (const secret of [FAKE, cfg.supabaseAnonKey, cfg.syncPassphrase]) assert.equal(file.includes(secret), false);
+  const backup = parseBackup(JSON.parse(file));
+  assert.deepEqual([backup.profiles, backup.customGuides, backup.extras], [[profile], [guide], data]);
+});
+
+test('the emergency backup survives unreadable storage', t => {
+  storage(t, { [STATE_KEYS.profiles]: '{', [STATE_KEYS.settings]: '{', [STATE_KEYS.customGuides]: '{' });
+  assert.deepEqual(createStoredBackup().profiles, []);
+});
+
+test('a DODEX 2.11.0 file or cloud save keeps guides, own builds and progress', t => {
+  storage(t);
+  const flat = { ...data, [STATE_KEYS.customGuides]: JSON.stringify([guide]), [BUILDS]: JSON.stringify([build('mien', true), build('autre', false)]) };
+  for (const field of ['data', 'extras']) {
+    const backup = parseBackup({ version: 2, profiles: [profile], settings: { themePreset: 'onyx', aiApiKey: '' }, [field]: flat });
+    assert.deepEqual([backup.extras, backup.customGuides, backup.builds.map(b => b.id)], [data, [guide], ['mien']]);
+    assert.equal(backup.complete, false);
+  }
 });

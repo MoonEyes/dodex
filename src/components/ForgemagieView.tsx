@@ -67,7 +67,7 @@ export const ForgemagieView: React.FC = () => {
     const t = setTimeout(() => {
       setSearching(true);
       searchEquipmentItems(itemQuery.trim() || 'Anneau', [], { maxLevel: 200, limit: 12 })
-        .then((res) => {
+        .then(({ items: res }) => {
           if (!active) return;
           setItemResults(res);
           if (!selectedItem && res.length > 0) setSelectedItem(res[0]);

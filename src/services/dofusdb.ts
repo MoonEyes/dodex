@@ -1,3 +1,4 @@
+import { cachedJson } from './offlineCache';
 import { Coord, DofusCategory, LiveQuestDetail, LiveQuestSummary, LiveStep, QuestActionKind } from '../types/dofus';
 
 const BASE = 'https://api.dofusdb.fr';
@@ -12,11 +13,8 @@ const questSummaryCache = new Map<number, LiveQuestSummary>();
 const categoryQuestsCache = new Map<number, LiveQuestSummary[]>();
 let categoriesCache: DofusCategory[] | null = null;
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`DofusDB HTTP ${res.status}`);
-  return res.json();
-}
+// Réseau d'abord, dernière copie enregistrée si DofusDB ne répond pas.
+const fetchJson = <T,>(url: string): Promise<T> => cachedJson<T>(url);
 
 export async function fetchQuestCategories(): Promise<DofusCategory[]> {
   if (categoriesCache) return categoriesCache;
@@ -598,6 +596,7 @@ export interface WeaponDamageLine {
 }
 
 export interface LiveItemDetail {
+  conditions?: string;
   appearanceId?: number;
   id: number;
   name: string;
@@ -702,10 +701,10 @@ const CHARAC_LABELS: Record<number, string> = {
   90: 'Dommages Eau',
   91: 'Dommages Air',
   92: 'Dommages Neutre',
-  112: '% Dommages Sorts',
-  113: '% Dommages Armes',
-  114: '% Dommages Distance',
-  115: '% Dommages Mêlée',
+  120: '% Dommages Distance',
+  122: '% Dommages Armes',
+  123: '% Dommages Sorts',
+  125: '% Dommages Mêlée',
 };
 
 const fullItemDetailCache = new Map<number, LiveItemDetail>();
@@ -746,7 +745,8 @@ function parseEffectArray(effects: any[]): { stats: string[]; numericStats: Reco
       const from = Number(ef.from || 0);
       const to = Number(ef.to || 0);
       if (from === 0 && to === 0) continue;
-      const maxVal = to !== 0 ? (Math.abs(to) >= Math.abs(from) ? to : from) : from;
+      // Meilleur jet : le plus grand bonus, ou le plus petit malus (« -16 à -20 » → -16).
+      const maxVal = to !== 0 ? Math.max(from, to) : from;
       numericStats[charId] = (numericStats[charId] || 0) + maxVal;
       const sign = from > 0 || to > 0 ? '+' : '';
       const range = to > from ? `${from} à ${to}` : `${from}`;
@@ -766,6 +766,7 @@ function parseLiveItem(raw: any): LiveItemDetail {
     iconUrl: raw.img || (raw.iconId ? `${BASE}/img/items/${raw.iconId}.png` : ''),
     description: raw.description?.fr || '',
     stats: stats.slice(0, 14),
+    conditions: raw.criterions || raw.criteria || undefined,
     numericStats,
     typeId: raw.typeId ?? 0,
     appearanceId: Number.isSafeInteger(raw.appearanceId) ? raw.appearanceId : 0,
@@ -791,10 +792,11 @@ export async function fetchItemSetsBatch(setIds: number[]): Promise<Map<number, 
       missing.push(id);
     }
   }
-  if (missing.length > 0) {
+  for (let k = 0; k < missing.length; k += 50) {
+    const chunk = missing.slice(k, k + 50);
     const qs = new URLSearchParams();
-    qs.set('$limit', String(missing.length));
-    for (const id of missing) qs.append('id[$in][]', String(id));
+    qs.set('$limit', String(chunk.length));
+    for (const id of chunk) qs.append('id[$in][]', String(id));
     try {
       const res = await fetchJson<{ data: any[] }>(`${BASE}/item-sets?${qs.toString()}`);
       for (const raw of res.data) {
@@ -973,10 +975,11 @@ export async function fetchItemsBatch(itemIds: number[]): Promise<Map<number, Li
     }
   }
 
-  if (missing.length > 0) {
+  for (let k = 0; k < missing.length; k += 50) {
+    const chunk = missing.slice(k, k + 50);
     const qs = new URLSearchParams();
-    qs.set('$limit', String(missing.length));
-    for (const id of missing) qs.append('id[$in][]', String(id));
+    qs.set('$limit', String(chunk.length));
+    for (const id of chunk) qs.append('id[$in][]', String(id));
     try {
       const res = await fetchJson<{ data: any[] }>(`${BASE}/items?${qs.toString()}`);
       for (const raw of res.data) {
@@ -991,43 +994,48 @@ export async function fetchItemsBatch(itemIds: number[]): Promise<Map<number, Li
   return result;
 }
 
+/** Une page d'objets équipables. `nextSkip` sert à demander la suite, `total` compte tout ce qui correspond. */
 export async function searchEquipmentItems(
   query: string,
   typeIds?: number[],
-  options?: { maxLevel?: number; characteristicId?: number; limit?: number }
-): Promise<LiveItemDetail[]> {
-  const normalized = query
-    .trim()
+  options?: { maxLevel?: number; characteristicId?: number; limit?: number; skip?: number }
+): Promise<{ items: LiveItemDetail[]; total: number; nextSkip: number }> {
+  const words = query
     .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .split(/\s+/)[0];
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const skip = options?.skip ?? 0;
 
-  if (!normalized && (!typeIds || typeIds.length === 0)) return [];
+  if (!words.length && !typeIds?.length) return { items: [], total: 0, nextSkip: 0 };
 
   const qs = new URLSearchParams();
-  qs.set('$limit', String(options?.limit ?? 18));
+  qs.set('$limit', String(options?.limit ?? 40));
+  qs.set('$skip', String(skip));
   qs.set('$sort[level]', '-1');
-  if (normalized) {
-    qs.set('slug.fr[$search]', normalized);
-  }
-  if (options?.maxLevel && options.maxLevel > 0 && options.maxLevel <= 200) {
+  qs.set('$sort[id]', '-1'); // ordre stable d'une page à l'autre
+  // Chaque mot doit être dans le nom, quel que soit l'ordre.
+  words.forEach((word, i) => qs.set(`$and[${i}][slug.fr][$search]`, word));
+  if (options?.maxLevel && options.maxLevel > 0 && options.maxLevel < 200) {
     qs.set('level[$lte]', String(options.maxLevel));
   }
   if (options?.characteristicId && options.characteristicId > 0) {
     qs.append('effects.characteristic', String(options.characteristicId));
   }
-  if (typeIds && typeIds.length > 0) {
-    for (const tid of typeIds) qs.append('typeId[$in][]', String(tid));
-  }
-  const res = await fetchJson<{ data: any[] }>(`${BASE}/items?${qs.toString()}`);
-  return res.data
+  for (const tid of typeIds ?? []) qs.append('typeId[$in][]', String(tid));
+
+  const res = await fetchJson<{ data: any[]; total: number }>(`${BASE}/items?${qs.toString()}`);
+  const items = res.data
     .filter((raw) => Boolean(raw?.img || (raw?.iconId && Number(raw.iconId) > 0)))
     .map((raw) => {
       const d = parseLiveItem(raw);
       fullItemDetailCache.set(d.id, d);
       return d;
     });
+  return { items, total: res.total ?? items.length, nextSkip: skip + res.data.length };
 }
 
 export interface RecipeIngredient {
@@ -1621,9 +1629,9 @@ export async function fetchSubareaCoord(subareaId: number): Promise<{ x: number;
 // UNIVERSAL DOFUSBOOK / TEXT BUILD IMPORTER (LIVE DOFUSDB RESOLUTION)
 // ==========================================
 
-const WEAPON_TYPE_IDS = new Set([2, 3, 4, 5, 6, 7, 8, 19, 20, 21, 22, 114]);
+const WEAPON_TYPE_IDS = new Set([2, 3, 4, 5, 6, 7, 8, 19, 20, 21, 22, 114, 271]);
 const DOFUS_TYPE_IDS = new Set([23, 151, 217]);
-const PET_TYPE_IDS = new Set([18, 121, 196]);
+const PET_TYPE_IDS = new Set([18, 121, 196, 331, 332, 333]);
 
 export interface ResolvedImportItem {
   dofusdbId: number;
@@ -1683,7 +1691,7 @@ function mapTypeIdToSlot(typeId: number): ResolvedImportItem['slot'] | null {
 
 export async function resolveDofusBookTextImport(rawInput: string): Promise<DofusBookImportResult> {
   const trimmed = rawInput.trim();
-  const urlMatch = trimmed.match(/https?:\/\/(?:www\.)?(?:dofusbook\.net|d-bk\.net)\S+/i);
+  const urlMatch = trimmed.match(/https?:\/\/(?:www\.)?(?:dofusbook\.net|d-bk\.net|huzounet\.fr)\S+/i);
   const nonUrlLines = trimmed
     .split(/[\n,;•|]+/)
     .map((l) => l.replace(/https?:\/\/\S+/gi, '').trim())
@@ -1723,7 +1731,7 @@ export async function resolveDofusBookTextImport(rawInput: string): Promise<Dofu
     if (seenClean.has(normKey)) continue;
     seenClean.add(normKey);
     candidates.push({ cleanName: cleaned, rawLine: line, exo });
-    if (candidates.length >= 28) break;
+    if (candidates.length >= 150) break;
   }
 
   const normalizeSlug = (s: string) =>
@@ -1742,58 +1750,67 @@ export async function resolveDofusBookTextImport(rawInput: string): Promise<Dofu
   const unmatchedLines: string[] = [];
   let ringCount = 0;
 
-  await Promise.all(
-    candidates.map(async (cand) => {
-      try {
-        const norm = normalizeSlug(cand.cleanName);
-        const tryQuery = async (searchText: string) => {
-          const qs = new URLSearchParams();
-          qs.set('slug.fr[$search]', searchText);
-          qs.set('$limit', '8');
-          const res = await fetchJson<{ data: any[] }>(`${BASE}/items?${qs.toString()}`);
-          return (res.data || []).filter((it) => mapTypeIdToSlot(Number(it.typeId)) !== null);
-        };
+  const addMatch = (raw: any, cand: (typeof candidates)[number]) => {
+    let slot = mapTypeIdToSlot(Number(raw.typeId))!;
+    if (slot === 'Anneau 1') {
+      ringCount += 1;
+      if (ringCount >= 2) slot = 'Anneau 2';
+    }
+    matched.push({
+      dofusdbId: Number(raw.id),
+      name: raw.name?.fr || cand.cleanName,
+      level: Number(raw.level || 200),
+      iconUrl: raw.img || (raw.iconId ? `${BASE}/img/items/${raw.iconId}.png` : ''),
+      typeId: Number(raw.typeId),
+      slot,
+      exo: cand.exo,
+    });
+  };
 
-        let valid = await tryQuery(norm);
+  // 1. Noms exacts, demandés par paquets. DofusDB garde les apostrophes dans ses « slugs ».
+  const slugOf = (name: string) =>
+    name.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[’`]/g, "'")
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const exactBySlug = new Map<string, any>();
+  const slugs = candidates.map((c) => slugOf(c.cleanName));
+  for (let k = 0; k < slugs.length; k += 25) {
+    const qs = new URLSearchParams();
+    qs.set('$limit', '50');
+    for (const slug of slugs.slice(k, k + 25)) qs.append('slug.fr[$in][]', slug);
+    const res = await fetchJson<{ data: any[] }>(`${BASE}/items?${qs.toString()}`);
+    for (const raw of res.data || []) {
+      if (mapTypeIdToSlot(Number(raw.typeId)) === null) continue;
+      const key = slugOf(raw.name?.fr || '');
+      // Certains noms existent deux fois : garder l'objet qui a le plus d'effets.
+      if ((raw.effects?.length ?? 0) >= (exactBySlug.get(key)?.effects?.length ?? -1)) exactBySlug.set(key, raw);
+    }
+  }
+  const rest: typeof candidates = [];
+  for (const cand of candidates) {
+    const hit = exactBySlug.get(slugOf(cand.cleanName));
+    if (hit) addMatch(hit, cand);
+    else rest.push(cand);
+  }
 
-        // Fallback: drop short French articles & trailing plural 's' so colloquial DofusBook/chat names match 100%
-        if (valid.length === 0) {
-          const stripped = norm
-            .split(' ')
-            .filter((w) => w.length > 2 && !['des', 'les', 'aux', 'sur', 'par'].includes(w))
-            .map((w) => (w.length > 5 && w.endsWith('s') ? w.slice(0, -1) : w))
-            .join(' ');
-          if (stripped && stripped !== norm) {
-            valid = await tryQuery(stripped);
-          }
-        }
+  // 2. Recherche approchée, réservée aux listes tapées à la main : sur une page entière copiée,
+  //    elle prendrait des mots de menu pour des objets.
+  const pastedPage = candidates.length > 28;
+  if (pastedPage && matched.length >= 4) rest.length = 0;
 
-        if (valid.length === 0) {
-          unmatchedLines.push(cand.cleanName);
-          return;
-        }
-        // Prefer exact French name match, otherwise highest-level closest match
-        const exact = valid.find((it) => normalizeSlug(it.name?.fr || '') === norm);
-        const best = exact || valid[0];
-        let slot = mapTypeIdToSlot(Number(best.typeId))!;
-        if (slot === 'Anneau 1') {
-          ringCount += 1;
-          if (ringCount >= 2) slot = 'Anneau 2';
-        }
-        matched.push({
-          dofusdbId: Number(best.id),
-          name: best.name?.fr || cand.cleanName,
-          level: Number(best.level || 200),
-          iconUrl: best.img || (best.iconId ? `${BASE}/img/items/${best.iconId}.png` : ''),
-          typeId: Number(best.typeId),
-          slot,
-          exo: cand.exo,
-        });
-      } catch {
-        unmatchedLines.push(cand.cleanName);
-      }
-    })
-  );
+  for (const cand of rest.slice(0, 28)) {
+    const words = normalizeSlug(cand.cleanName).split(' ').filter((w) => w.length > 2 && !['des', 'les', 'aux', 'sur', 'par'].includes(w));
+    if (!words.length) continue;
+    const qs = new URLSearchParams();
+    qs.set('$limit', '8');
+    words.forEach((w, i) => qs.set(`$and[${i}][slug.fr][$search]`, w.length > 5 && w.endsWith('s') ? w.slice(0, -1) : w));
+    const res = await fetchJson<{ data: any[] }>(`${BASE}/items?${qs.toString()}`);
+    const valid = (res.data || []).filter((it) => mapTypeIdToSlot(Number(it.typeId)) !== null);
+    if (!valid.length) {
+      unmatchedLines.push(cand.cleanName);
+      continue;
+    }
+    addMatch(valid.find((it) => normalizeSlug(it.name?.fr || '') === normalizeSlug(cand.cleanName)) || valid[0], cand);
+  }
 
   return {
     matched,
@@ -1815,9 +1832,7 @@ export async function fetchUpcomingAlmanax(days = 7): Promise<DailyAlmanax[]> {
     return upcomingAlmanaxCache.slice(0, days);
   }
   try {
-    const res = await fetch(`https://api.dofusdu.de/dofus3/v1/fr/almanax?range[size]=${days}`);
-    if (!res.ok) throw new Error('Almanax 7d HTTP error');
-    const arr = await res.json();
+    const arr = await cachedJson<any>(`https://api.dofusdu.de/dofus3/v1/fr/almanax?range[size]=${days}`);
     if (!Array.isArray(arr)) return [];
 
     const mapped: DailyAlmanax[] = arr.map((row: any) => ({
@@ -1828,7 +1843,9 @@ export async function fetchUpcomingAlmanax(days = 7): Promise<DailyAlmanax[]> {
       bonusTitle: row.bonus?.type?.name || 'Bonus Almanax',
       bonusDesc: row.bonus?.description || '',
       kamas: Number(row.reward_kamas || 0),
-    }));
+    }))
+      // Une copie enregistrée peut dater : les jours passés ne sont pas « à venir ».
+      .filter((day) => !day.date || day.date >= new Date().toLocaleDateString('en-CA'));
     upcomingAlmanaxCache = mapped;
     return mapped;
   } catch {
