@@ -117,7 +117,7 @@ function readKamas(lines: CaptureLine[]): number | null {
   }
   const lowest = named.reduce((a, b) => (b.line.y0 > a.line.y0 ? b : a));
   // Un montant abîmé plus bas est sans doute le vrai : celui du dessus n'est alors que la valeur estimée
-  if (lines.some((l) => l.y0 >= lowest.line.y1 && /^\d{1,4}(?:[ .,]?\d{3,4})+\D{0,2}$/.test(l.text.trim())
+  if (lines.some((l) => l.y0 >= lowest.line.y1 && /^\d{1,4}(?:[ .,]\d{3,4})+\D{0,2}$/.test(l.text.trim())
     && l.x0 < lowest.line.x1 + (lowest.line.x1 - lowest.line.x0) && l.x1 > lowest.line.x0)) return null;
   // Deux lectures différentes de la même ligne : le doute laisse le champ vide, sauf si l'une n'est qu'un morceau de l'autre
   const sameRow = [...named, ...amounts.filter(({ line }) => line.x0 < lowest.line.x1 && line.x1 > lowest.line.x0 && line.y0 < lowest.line.y1)]

@@ -348,6 +348,8 @@ test('un montant de kamas coupé ou collé à son symbole ne donne jamais un fau
   assert.equal(kamas('638 009 4284', '3 638 009 428'), 3638009428);
   assert.equal(kamas('638 009 4284', '3 638 009 128'), null);
   assert.equal(kamas('67 998'), 67998);
+  // Nombre sans séparateur plus bas (mini-carte, barre de vie) : pas un montant
+  assert.equal(readAll([[at('Inventaire', 0), at('6 813 455 K', 9), at('2175,', 14, 120)]]).kamas, 6813455);
 });
 
 test('banque ouverte : ses kamas ne sont pas pris pour ceux du sac', () => {
