@@ -226,7 +226,8 @@ export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
 }
 
 /** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
-const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand|concasseur)\b/;
+// Le titre de l'hôtel de vente peut être mal lu : ses autres libellés suffisent
+const FOREIGN = /\b((?:hotel )?des? ventes?|(?:mettre|mise|actuellement|lots?) en vente|prix du lot|echange|boutique|recettes?|mode marchand|concasseur)\b/;
 /** Filtres placés juste au-dessus ou à côté du bouton « Recettes » de l'inventaire. */
 const FILTERS = /\b(toutes categories|aucun tri|recherche)\b/;
 export function showsForeignItems(lines: CaptureLine[]): boolean {

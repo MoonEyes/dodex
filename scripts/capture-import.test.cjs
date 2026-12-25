@@ -295,3 +295,10 @@ test('un nom d’objet de deux ou trois lettres, trop proche du bruit, n’est p
   const read = createReader({ ...small, items: [[1, 'Or', 1], [2, 'Gelano', 2]] });
   assert.deepEqual(read(screen('Inventaire', 'Or', 'Gelano'), NO_FINDINGS, 'Lyra').items.map((i) => i.name), ['Gelano']);
 });
+
+test('un objet mis en vente n’est pas possédé, même si le titre de l’hôtel de vente est mal lu', () => {
+  for (const sign of ['| de vente', 'METTRE EN VENTE', 'Prix du lot', '2/122 lots en vente']) {
+    assert.deepEqual(readAll([screen('Inventaire', sign, 'Gelano')]).items, [], sign);
+  }
+  assert.equal(readAll([screen('Inventaire', 'PRIX MOYEN', 'Gelano')]).items.length, 1);
+});
