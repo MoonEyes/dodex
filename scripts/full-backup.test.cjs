@@ -157,6 +157,33 @@ test('a complete backup clears stale data of the restored characters only', t =>
     assert.equal(store.get('dodex_char_todos_p1'), local.dodex_char_todos_p1);
   }
 });
+test('a damaged entry in a complete backup never erases valid local data', t => {
+  for (const bad of ['{"pas":"une liste"}', 'pas du json', 42, null]) {
+    const store = storage(t, data);
+    const file = createBackup([profile], settings, []);
+    const backup = parseBackup({ ...file, extras: { ...file.extras, dodex_char_todos_p1: bad } });
+    assert.equal(backup.complete, false);
+    restore(backup);
+    for (const [name, value] of Object.entries(data)) assert.equal(store.get(name), value, name);
+  }
+});
+test('unreadable local data does not pass for absent data once exported', t => {
+  storage(t, { ...data, dodex_char_todos_p1: '{"pas":"une liste"}' });
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  const store = storage(t, data);
+  const backup = parseBackup(file);
+  assert.equal(backup.complete, false);
+  restore(backup);
+  assert.equal(store.get('dodex_char_todos_p1'), data.dodex_char_todos_p1);
+});
+test('restoring never changes where Oracle sends questions', t => {
+  const store = storage(t);
+  const local = { ...settings, aiProvider: 'local', aiModel: 'mien', ollamaUrl: 'http://127.0.0.1:11434' };
+  const file = createBackup([profile], { ...settings, themePreset: 'autre', aiProvider: 'openai', aiModel: 'x', ollamaUrl: 'https://exemple.invalid' }, []);
+  const restored = restoreBackup(parseBackup(file), { settings: local, customGuides: [] }, []);
+  assert.deepEqual(restored.settings, { ...local, themePreset: 'autre' });
+  assert.deepEqual(JSON.parse(store.get(STATE_KEYS.settings)), { ...local, themePreset: 'autre' });
+});
 test('cloud push sends the full backup and pull writes nothing', async t => {
   storage(t, data);
   let body;
