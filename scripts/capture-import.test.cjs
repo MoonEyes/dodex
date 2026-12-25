@@ -66,7 +66,6 @@ test('les kamas viennent de l’inventaire, jamais du chat ni d’un prix', () =
   assert.equal(readAll([screen('Inventaire', '12 345 678 kamas')]).kamas, 12345678);
   assert.equal(readAll([screen('Inventaire', 'Vends Gelano 500 000 kamas')]).kamas, null);
   assert.equal(readAll([screen('Hôtel de vente', 'Inventaire', '12 345 678 kamas')]).kamas, null);
-  assert.equal(readAll([screen('Inventaire', '1 000 kamas', '2 000 kamas')]).kamas, null);
   assert.equal(readAll([screen('Inventaire', '12 345 678', '1 234 / 5 000 pods')]).kamas, 12345678);
 });
 
@@ -74,6 +73,35 @@ test('les objets ne sont pris que dans l’inventaire', () => {
   assert.deepEqual(readAll([screen('Inventaire', 'Gelano')]).items.map((i) => i.id), [100]);
   assert.deepEqual(readAll([screen('Gelano')]).items, []);
   assert.deepEqual(readAll([screen('Inventaire', 'Hôtel de vente', 'Gelano')]).items, []);
+});
+
+test('le panneau est reconnu par son bandeau de jeu ou par son contenu', () => {
+  assert.deepEqual(readAll([screen('# Quêtes Q', 'Le conquérant')]).pendingQuests, [1]);
+  assert.deepEqual(readAll([screen('Le conquérant', 'La première leçon', 'Offrande à Fako')]).pendingQuests, [1, 3, 4]);
+  assert.deepEqual(readAll([screen('Le conquérant')]).pendingQuests, []);
+  assert.deepEqual(readAll([[at('Goules', 1), at('5/5', 1, 400), at('Araknes', 2), at('0/3', 2, 400)]]).achievements, [11]);
+  assert.deepEqual(readAll([screen('+ Inventaire (I)', 'Gelano')]).items.map((i) => i.id), [100]);
+});
+
+test('une fiche d’objet hors de l’inventaire ne vaut pas possession', () => {
+  assert.deepEqual(readAll([screen('Gelano', 'Niv. 60', '5 pods', 'Effets')]).items, []);
+});
+
+test('la valeur estimée du sac n’est pas prise pour les kamas', () => {
+  const kamas = at('6 813 455 K', 9);
+  assert.equal(readAll([[at('INVENTAIRE', 0), kamas]]).kamas, 6813455);
+  assert.equal(readAll([[at('INVENTAIRE', 0), at('1 519 907 165 K', 8), kamas]]).kamas, 6813455);
+  assert.equal(readAll([[at('INVENTAIRE', 0), kamas, at('5 813 455 K', 9)]]).kamas, null);
+});
+
+test('le contraste local rend lisible un texte clair ou sombre sur fond coloré', () => {
+  for (const [ink, ground] of [[240, 120], [30, 200]]) {
+    const pixels = Buffer.alloc(60 * 60 * 4, ground);
+    for (let y = 20; y < 40; y += 1) pixels.fill(ink, (y * 60 + 30) * 4, (y * 60 + 32) * 4);
+    capture.localContrast(pixels, 60, 60, 12);
+    assert.ok(pixels[(30 * 60 + 31) * 4] < 60, 'texte noir');
+    assert.equal(pixels[(5 * 60 + 5) * 4], 255, 'fond blanc');
+  }
 });
 
 test('le niveau n’est lu qu’à côté du nom du personnage', () => {

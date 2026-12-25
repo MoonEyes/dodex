@@ -85,18 +85,24 @@ function toNumber(text: string): number {
 
 const AMOUNT = String.raw`\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+`;
 
-/** Ne retient qu'un montant seul sur sa ligne et unique à l'écran : le chat et les prix des autres panneaux sont écartés. */
+/**
+ * Ne retient qu'un montant seul sur sa ligne : le chat et les phrases sont écartés.
+ * L'inventaire affiche la valeur estimée du sac juste au-dessus des kamas : c'est la ligne la plus basse qui compte.
+ */
 function readKamas(lines: CaptureLine[]): number | null {
-  const named = new Set<number>();
+  const named: { value: number; line: CaptureLine }[] = [];
   const alone = new Set<number>();
-  for (const { text } of lines) {
-    const line = text.trim();
-    const withWord = new RegExp(`^(?:kamas?\\s*:?\\s*(${AMOUNT}|\\d+)|(${AMOUNT}|\\d+)\\s*(?:kamas?|₭))$`, 'i').exec(line);
-    if (withWord) named.add(toNumber(withWord[1] ?? withWord[2]));
-    else if (new RegExp(`^${AMOUNT}$`).test(line)) alone.add(toNumber(line));
+  for (const line of lines) {
+    const text = line.text.trim();
+    const withWord = new RegExp(`^(?:kamas?\\s*:?\\s*(${AMOUNT}|\\d+)|(${AMOUNT}|\\d+)\\s*(?:kamas?|₭|k))$`, 'i').exec(text);
+    if (withWord) named.push({ value: toNumber(withWord[1] ?? withWord[2]), line });
+    else if (new RegExp(`^${AMOUNT}$`).test(text)) alone.add(toNumber(text));
   }
-  const amounts = named.size ? named : alone;
-  return amounts.size === 1 ? [...amounts][0] : null;
+  if (!named.length) return alone.size === 1 ? [...alone][0] : null;
+  const lowest = named.reduce((a, b) => (b.line.y0 > a.line.y0 ? b : a));
+  // Deux lectures différentes de la même ligne : le doute laisse le champ vide
+  const sameRow = named.filter(({ line }) => line.y1 > lowest.line.y0);
+  return sameRow.every(({ value }) => value === lowest.value) ? lowest.value : null;
 }
 
 /** Le niveau n'est retenu que juste à côté du nom du personnage : monstres et objets affichent aussi le leur. */
@@ -143,6 +149,12 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
 
 const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
 
+/** Un bandeau de fenêtre se lit « icône Titre touche », par exemple « # Quêtes Q ». */
+const titled = (word: string) => new RegExp(`^(\\S{1,2} )?(?:${word})( \\S{1,3})?$`);
+const ACHIEVEMENTS_TITLE = titled('succes');
+const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
+const INVENTORY_TITLE = titled('inventaire');
+
 export function createReader(catalog: CaptureCatalog) {
   const matchQuest = createMatcher(catalog.quests);
   const matchAchievement = createMatcher(catalog.achievements);
@@ -158,7 +170,8 @@ export function createReader(catalog: CaptureCatalog) {
 
     // Un panneau de succès cite aussi des quêtes : elles n'y disent rien de leur état
     const rows = readRows(lines, matchAchievement);
-    if (has(/^succes\b/)) {
+    const proven = [...rows.values()].filter((proof) => proof !== null).length;
+    if (has(ACHIEVEMENTS_TITLE) || proven >= 2) {
       const pick = (value: boolean | null) => [...rows].filter(([, proof]) => proof === value).map(([id]) => id);
       const refuted = pick(false);
       next.achievements = union(findings.achievements, pick(true)).filter((id) => !refuted.includes(id));
@@ -167,17 +180,18 @@ export function createReader(catalog: CaptureCatalog) {
       return next;
     }
 
-    if (has(/^(journal de )?quetes?\b/)) {
+    const questRows = readRows(lines, matchQuest);
+    if (has(QUESTS_TITLE) || questRows.size >= 3) {
       const finished = has(/\bterminees?\b/);
       const running = has(/^en cours\b/);
-      const found = [...readRows(lines, matchQuest)];
+      const found = [...questRows];
       const active = found.filter(([, proof]) => proof === false || (running && !finished)).map(([id]) => id);
       const rest = found.map(([id]) => id).filter((id) => !active.includes(id));
       return settleQuests(next, active, finished && !running ? rest : [], rest);
     }
 
     // Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi
-    if (has(/^(inventaire|pods)\b|\bpods$/) && !has(/\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/)) {
+    if (has(INVENTORY_TITLE) && !has(/\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/)) {
       const items = new Map(findings.items.map((i) => [i.id, i]));
       for (const { text } of lines) {
         const item = itemById.get(matchItem(text) ?? -1);

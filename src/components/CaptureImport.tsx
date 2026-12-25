@@ -17,7 +17,7 @@ type Status = 'loading' | 'searching' | 'reading' | 'blank' | 'error';
 const STATUS_TEXT: Record<Status, string> = {
   loading: 'Préparation de la lecture…',
   searching: 'Fenêtre Dofus introuvable. Lance le jeu et connecte ton personnage.',
-  reading: 'Lecture en cours. Ouvre ces panneaux dans le jeu, DODEX remplit, tu valides.',
+  reading: 'Lecture en cours. Ouvre ces panneaux dans le jeu et attends que le nombre monte avant de défiler.',
   blank: 'La fenêtre Dofus est réduite ou en plein écran exclusif. Passe-la en mode fenêtré.',
   error: 'La lecture a échoué. Nouvel essai en cours.',
 };

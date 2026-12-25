@@ -5,37 +5,35 @@ const path = require('node:path');
 const MAX_SIDE = 2560;
 // Assez fin pour qu'une seule ligne de texte différente se voie
 const PROBE = { width: 640, height: 360 };
-let worker = null;
-let stopWorker = null;
+let workers = null;
 let lastProbe = null;
 
-function getWorker() {
-  if (!worker) {
+// Le mode « épars » lit les colonnes, le mode « bloc » les petits textes isolés comme « 5/5 » : les deux en parallèle
+function getWorkers() {
+  if (!workers) {
     const { createWorker, OEM, PSM } = require('tesseract.js');
     const langPath = path.join(path.dirname(require.resolve('@tesseract.js-data/fra/package.json')), '4.0.0_best_int');
-    const loading = createWorker('fra', OEM.LSTM_ONLY, { langPath, gzip: true, cacheMethod: 'none' });
-    worker = loading.then((w) => async (png) => {
-      const lines = [];
-      // Le mode « épars » lit les colonnes, le mode « bloc » les petits textes isolés comme « 5/5 »
-      for (const mode of [PSM.SPARSE_TEXT, PSM.SINGLE_BLOCK]) {
-        await w.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '150' });
-        const { data } = await w.recognize(png, {}, { blocks: true, text: false });
-        lines.push(...toLines(data.blocks));
-      }
-      return lines;
+    workers = [PSM.SPARSE_TEXT, PSM.SINGLE_BLOCK].map(async (mode) => {
+      const worker = await createWorker('fra', OEM.LSTM_ONLY, { langPath, gzip: true, cacheMethod: 'none' });
+      await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '150' });
+      return worker;
     });
-    stopWorker = () => loading.then((w) => w.terminate());
-    worker.catch(() => { worker = null; });
+    Promise.all(workers).catch(() => { workers = null; });
   }
-  return worker;
+  return Promise.all(workers);
+}
+
+async function recognize(png) {
+  const engines = await getWorkers();
+  const results = await Promise.all(engines.map((worker) => worker.recognize(png, {}, { blocks: true, text: false })));
+  return results.flatMap(({ data }) => toLines(data.blocks));
 }
 
 async function stopCapture() {
-  const stop = stopWorker;
-  worker = null;
-  stopWorker = null;
+  const current = workers ?? [];
+  workers = null;
   lastProbe = null;
-  if (stop) await stop().catch(() => {});
+  await Promise.allSettled(current.map((loading) => loading.then((worker) => worker.terminate())));
 }
 
 function probeOf(image) {
@@ -61,27 +59,45 @@ function isSame(a, b) {
   return changed < 24;
 }
 
-// Texte sombre sur fond clair, agrandi : bien mieux lu que le texte clair des interfaces du jeu
+// Écart de chaque point à la moyenne de son voisinage : le texte ressort noir sur blanc, qu'il soit clair ou sombre
+// et quelle que soit la couleur du thème choisi en jeu (les titres blancs sur bandeau coloré étaient sinon illisibles)
+function localContrast(pixels, width, height, radius) {
+  const row = width + 1;
+  const sums = new Float64Array(row * (height + 1));
+  const grey = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    let line = 0;
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      const v = (pixels[i] * 29 + pixels[i + 1] * 150 + pixels[i + 2] * 77) >> 8;
+      grey[y * width + x] = v;
+      line += v;
+      sums[(y + 1) * row + x + 1] = sums[y * row + x + 1] + line;
+    }
+  }
+  for (let y = 0; y < height; y += 1) {
+    const top = Math.max(0, y - radius) * row;
+    const bottom = Math.min(height, y + radius + 1);
+    for (let x = 0; x < width; x += 1) {
+      const left = Math.max(0, x - radius);
+      const right = Math.min(width, x + radius + 1);
+      const area = (right - left) * (bottom - top / row);
+      const mean = (sums[bottom * row + right] - sums[top + right] - sums[bottom * row + left] + sums[top + left]) / area;
+      const i = (y * width + x) * 4;
+      const ink = Math.min(255, Math.max(0, (Math.abs(grey[y * width + x] - mean) - 25) * 2.4));
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 255 - ink;
+      pixels[i + 3] = 255;
+    }
+  }
+}
+
 function prepare(nativeImage, image) {
   const { width, height } = image.getSize();
   const factor = height <= 1200 ? 2 : 1.5;
   const big = image.resize({ width: Math.round(width * factor), height: Math.round(height * factor), quality: 'best' });
   const size = big.getSize();
   const pixels = Buffer.from(big.toBitmap());
-  let sum = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const grey = (pixels[i] * 29 + pixels[i + 1] * 150 + pixels[i + 2] * 77) >> 8;
-    pixels[i] = grey;
-    sum += grey;
-  }
-  const invert = sum / (pixels.length / 4) < 128;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const v = invert ? 255 - pixels[i] : pixels[i];
-    pixels[i] = v;
-    pixels[i + 1] = v;
-    pixels[i + 2] = v;
-    pixels[i + 3] = 255;
-  }
+  localContrast(pixels, size.width, size.height, Math.round(12 * factor));
   return nativeImage.createFromBitmap(pixels, size).toPNG();
 }
 
@@ -121,10 +137,9 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
   if (isBlank(probe)) return { status: 'blank' };
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
-  const recognize = await getWorker();
   const lines = await recognize(prepare(nativeImage, source.thumbnail));
   lastProbe = probe;
   return { status: 'read', lines };
 }
 
-module.exports = { readWindow, stopCapture, toLines, isSame, isBlank };
+module.exports = { readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
