@@ -1,7 +1,7 @@
 // Lit la fenêtre Dofus par capture d'écran, à la demande de l'import. Aucune action dans le jeu :
 // ni clic, ni touche, ni lecture de la mémoire ou du réseau. L'image reste en mémoire et n'est jamais enregistrée.
 const path = require('node:path');
-const { READABLE_SIDE, findGrids, fingerprint, itemCells, quantityStrips } = require('./slots.cjs');
+const { READABLE_SIDE, createDigitReader, findGrids, fingerprint, itemCells, quantityStrips } = require('./slots.cjs');
 
 const MAX_SIDE = 2560;
 // Assez fin pour qu'une seule ligne de texte différente se voie
@@ -9,6 +9,7 @@ const PROBE = { width: 640, height: 360 };
 let workers = null;
 let lastProbe = null;
 let lastWindow = '';
+const digitReader = createDigitReader();
 
 // Le mode « épars » lit les colonnes, le mode « bloc » les petits textes isolés comme « 5/5 » : les deux en parallèle
 function getWorkers() {
@@ -129,7 +130,7 @@ function toLines(blocks) {
 }
 
 // Toutes les quantités sont lues d'un coup, empilées dans une seule image ne contenant que leurs chiffres
-async function readQuantities(nativeImage, worker, strips) {
+async function readQuantities(nativeImage, worker, strips, reader) {
   const { width, height } = strips[0];
   const pad = Math.round(height * 0.4);
   const row = height + 2 * pad;
@@ -162,8 +163,9 @@ async function readQuantities(nativeImage, worker, strips) {
   filled.forEach(({ strip, cell }, n) => {
     const text = words[n].sort((a, b) => a.bbox.x0 - b.bbox.x0).map((w) => w.text).join('').replace(/\s/g, '');
     // Autant de chiffres lus que de signes vus, sinon la quantité reste à vérifier par le joueur
-    const sure = /^[1-9]\d*$/.test(text) && text.length === strip.marks && words[n].every((w) => w.confidence >= 80);
+    const sure = /^[1-9]\d*$/.test(text) && text.length === strip.marks && words[n].every((w) => w.confidence >= 90);
     result[cell] = sure ? Number(text) : null;
+    if (sure && !strip.doubtful) reader.learn(strip, text);
   });
   return result;
 }
@@ -176,14 +178,16 @@ async function readGrids(nativeImage, image) {
   const pixels = image.toBitmap();
   const found = findGrids(pixels, width, height).filter((grid) => grid.rows >= MIN_ROWS);
   const grids = [];
+  const pending = [];
   for (const grid of found) {
     const strips = quantityStrips(pixels, width, grid.cells, grid.side);
     const prints = grid.cells.map((cell, i) => fingerprint(pixels, width, cell, grid.side, strips[i].box));
     const { end, dim } = itemCells(prints, grid.columns);
     const cells = grid.cells.map((cell, i) => ({ ...cell, strip: strips[i], print: prints[i] })).slice(0, end).filter((c) => c.print);
     if (!cells.length) continue;
-    const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip));
+    const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip), digitReader);
     const last = grid.cells[grid.cells.length - 1];
+    pending.push(...cells.map((c, i) => ({ strip: c.strip, slot: i, grid: grids.length })).filter(({ slot }) => quantities[slot] === null));
     grids.push({
       dim,
       slots: cells.map((cell, i) => ({
@@ -194,6 +198,8 @@ async function readGrids(nativeImage, image) {
       area: { x0: grid.cells[0].x, y0: grid.cells[0].y, x1: last.x + grid.side, y1: last.y + grid.side },
     });
   }
+  // Une fois tous les chiffres nets appris, dans le sac comme dans le coffre
+  for (const { strip, slot, grid } of pending) grids[grid].slots[slot].qty = digitReader.read(strip);
   return { grids, tooSmall: found.some((grid) => grid.side < READABLE_SIDE) };
 }
 

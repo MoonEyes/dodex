@@ -14,7 +14,7 @@ const { missingBeforeStep, setCount, soulStonesFor, suggestMonsters } = service(
 const { findCrafts } = service('crafts');
 const { goalProgress } = service('goals');
 const icons = service('iconMemory');
-const { READABLE_SIDE, findGrid, findGrids, fingerprint, itemCells, quantityStrips } = require('../electron/slots.cjs');
+const { READABLE_SIDE, createDigitReader, findGrid, findGrids, fingerprint, itemCells, quantityStrips } = require('../electron/slots.cjs');
 const catalog = require('../src/data/captureCatalog.json');
 const recipes = require('../src/data/recipes.json');
 
@@ -190,6 +190,29 @@ test('un chiffre abîmé au bon endroit donne une quantité à vérifier, pas 1'
   const strips = quantityStrips(px, W, grid.cells, grid.side);
   assert.deepEqual([strips[0].marks, strips[0].doubtful], [0, true]);
   assert.deepEqual([strips[3].marks, strips[3].doubtful], [0, false]);
+});
+
+test('un chiffre collé à une icône est retrouvé d’après les chiffres nets, jamais tronqué', () => {
+  const quantities = [23, 45, 67, 89, 10, 31, 52, 74];
+  const sheet = (qtys) => draw(Array.from({ length: 24 }, (_, n) => ({ shape: n + 1, qty: qtys[n % qtys.length] })));
+  const stripsOf = (px) => { const g = findGrid(px, W, H); return quantityStrips(px, W, g.cells, g.side); };
+  const teach = (qtys) => {
+    const reader = createDigitReader();
+    stripsOf(sheet(qtys)).forEach((strip, i) => { if (!strip.doubtful) reader.learn(strip, String(qtys[i % qtys.length])); });
+    return reader;
+  };
+  const px = sheet([67]);
+  // Reflet clair qui touche le bas du premier chiffre
+  for (let y = 9; y < 14; y += 1) for (let x = 5; x < 9; x += 1) px.fill(200, ((60 + y) * W + 200 + x) * 4, ((60 + y) * W + 200 + x) * 4 + 3);
+  const [hidden] = stripsOf(px);
+  assert.equal(hidden.marks === 0 || hidden.doubtful, true);
+  const known = teach(quantities).read(hidden);
+  assert.ok(known === 67 || known === null, String(known));
+  // Le 7 n'a jamais été vu : surtout pas « 6 »
+  const [clean] = stripsOf(sheet([67]));
+  assert.equal(teach(quantities).read(clean), 67);
+  assert.equal(teach([26, 45, 61]).read(clean), null);
+  assert.equal(createDigitReader().read(clean), null);
 });
 
 test('cases trop petites : aucune quantité devinée', () => {

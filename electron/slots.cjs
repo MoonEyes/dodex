@@ -5,6 +5,10 @@ const MIN_SIDE = 26;
 const MAX_SIDE = 150;
 const MIN_CELLS = 8;
 const MAX_GRIDS = 3;
+const SURE_DIGIT = 0.86;
+// Tant qu'un des dix chiffres est inconnu, son sosie (1 pour 7, 3 pour 8) peut passer pour lui : exiger davantage
+const SURE_AMONG_FEW = 0.93;
+const MAYBE_DIGIT = 0.45;
 const BLOCKS = 10;
 // En dessous, les chiffres sont trop petits pour être lus sans erreur
 const READABLE_SIDE = 48;
@@ -360,7 +364,7 @@ function quantityStrips(pixels, width, cells, side) {
           // Chiffres probables mais illisibles : ignorer quand même l'endroit où ils se trouvent
           x0: 0, x1: side * 0.62, y0: best.y0 + shift - 2, y1: best.y1 + shift + 2,
         } : null;
-        return { width: side, height, marks: digits.length, doubtful, ink: clean, box };
+        return { width: side, height, marks: digits.length, doubtful, ink: clean, raw: ink, digits, spot: spot || null, box };
       }),
     };
   };
@@ -379,4 +383,88 @@ function quantityStrips(pixels, width, cells, side) {
   });
 }
 
-module.exports = { READABLE_SIDE, findGrid, findGrids, fingerprint, itemCells, quantityStrips };
+/**
+ * Second lecteur de quantités, pour les chiffres collés à une icône : il compare la case aux chiffres bien lus
+ * ailleurs dans le jeu, que Dofus dessine toujours pareil. Il ne répond que si un seul chiffre ressemble nettement.
+ */
+function createDigitReader() {
+  const shapes = [];
+  let place = null;
+  const PER_DIGIT = 6;
+
+  const cut = (raw, width, height, x0, y0, w, h) => {
+    const box = new Float32Array(w * h);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const [px, py] = [x0 + x, y0 + y];
+      if (px >= 0 && py >= 0 && px < width && py < height) box[y * w + x] = raw[py * width + px];
+    }
+    return box;
+  };
+  const likeness = (a, b) => {
+    let [ma, mb] = [0, 0];
+    for (let i = 0; i < a.length; i += 1) { ma += a[i]; mb += b[i]; }
+    ma /= a.length;
+    mb /= a.length;
+    let [ab, aa, bb] = [0, 0, 0];
+    for (let i = 0; i < a.length; i += 1) {
+      const [da, db] = [a[i] - ma, b[i] - mb];
+      ab += da * db;
+      aa += da * da;
+      bb += db * db;
+    }
+    return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
+  };
+  const bestAt = (strip, xs, ys) => {
+    const best = new Map();
+    for (const s of shapes) for (const x of xs) for (const y of ys) {
+      const like = likeness(cut(strip.raw, strip.width, strip.height, x - 1, y - 1, s.w, s.h), s.ink);
+      if (like > (best.get(s.digit)?.like ?? -1)) best.set(s.digit, { digit: s.digit, like, x1: x + s.w - 3 });
+    }
+    return [...best.values()].sort((a, b) => b.like - a.like);
+  };
+
+  // Un chiffre jamais appris ne ressemble à rien : sans les dix, il faut que la place suivante soit vraiment vide
+  const knowsAll = () => new Set(shapes.map((s) => s.digit)).size === 10;
+  const isOver = (strip, x, y) => {
+    if (knowsAll()) return true;
+    const [w, h] = [Math.max(...shapes.map((s) => s.w)), Math.max(...shapes.map((s) => s.h))];
+    return cut(strip.raw, strip.width, strip.height, x, y - 1, w, h).filter((v) => v > 110).length < w * h * 0.06;
+  };
+
+  return {
+    /** Retient la forme de chiffres lus avec certitude, bien détachés de l'icône. */
+    learn(strip, text) {
+      if (shapes.length && shapes[0].side !== strip.width) shapes.length = 0;
+      if (place && place.side !== strip.width) place = null;
+      if (strip.spot && !place) place = { side: strip.width, x: strip.spot.x0, y: strip.spot.y0, gap: 2 };
+      strip.digits.forEach((b, i) => {
+        if (i) place = place && { ...place, gap: b.x0 - strip.digits[i - 1].x1 };
+        const digit = text[i];
+        if (shapes.filter((s) => s.digit === digit).length >= PER_DIGIT) return;
+        const [w, h] = [b.x1 - b.x0 + 3, b.y1 - b.y0 + 3];
+        shapes.push({ digit, side: strip.width, w, h, ink: cut(strip.raw, strip.width, strip.height, b.x0 - 1, b.y0 - 1, w, h) });
+      });
+    },
+    /** Nombre lu, ou `null` au moindre doute. */
+    read(strip) {
+      if (!place || place.side !== strip.width || !shapes.length) return null;
+      const around = (v, by) => Array.from({ length: 2 * by + 1 }, (_, i) => v - by + i);
+      let text = '';
+      let xs = around(place.x, 2);
+      const ys = around(place.y, 1);
+      while (text.length < 5) {
+        const [first, second] = bestAt(strip, xs, ys);
+        if (!first || first.like < MAYBE_DIGIT) {
+          if (!text || !isOver(strip, xs[2], place.y)) return null;
+          break;
+        }
+        if (first.like < (knowsAll() ? SURE_DIGIT : SURE_AMONG_FEW) || (second && first.like - second.like < 0.08)) return null;
+        text += first.digit;
+        xs = around(first.x1 + place.gap, 2);
+      }
+      return /^[1-9]\d*$/.test(text) ? Number(text) : null;
+    },
+  };
+}
+
+module.exports = { READABLE_SIDE, createDigitReader, findGrid, findGrids, fingerprint, itemCells, quantityStrips };
