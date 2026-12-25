@@ -8,7 +8,7 @@ const ts = require('typescript');
 const file = path.join(__dirname, '..', 'src', 'services', 'captureImport.ts');
 const mod = new Module(file, module);
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { NO_FINDINGS, createMatcher, createReader, draftToPatch, readWindowTitle, settlePending, toDraft } = mod.exports;
+const { NO_FINDINGS, createMatcher, createReader, draftToPatch, readWindowTitle, settleAchievements, settlePending, showsForeignItems, toDraft } = mod.exports;
 const catalog = require('../src/data/captureCatalog.json');
 const capture = require('../electron/capture.cjs');
 
@@ -60,6 +60,46 @@ test('un succès exige une preuve de réussite, et prouve alors ses quêtes', ()
 test('les quêtes citées dans un panneau de succès sont ignorées', () => {
   const found = readAll([screen('Succès', 'Le conquérant', 'Terminées')]);
   assert.deepEqual([...found.quests, ...found.pendingQuests], []);
+});
+
+// Fenêtre « Quêtes » de Dofus 3 : positions relevées sur une image réelle, les trois onglets restent visibles
+const tabs = [at('5 Quêtes', 0, 350), at('SUCCÈS U', 1, 260), at('QUÊTES Q', 1, 350), at('ALMANAX X', 1, 440)];
+const categories = ['PROGRESSION GÉNÉRALE', 'GÉNÉRAL', 'DONJONS', 'MONSTRES', 'Goules'].flatMap((name, i) => [at(name, i + 3, 30), ...(i ? [at(`${i}4%`, i + 3, 200)] : [])]);
+
+test('onglet Succès de Dofus 3 : le badge « EN COURS » contredit la réussite, les catégories sont ignorées', () => {
+  const found = readAll([[...tabs, ...categories, at('Le double effet Gisgoul', 4, 300), at('Araknes EN COURS', 6, 300), at('Offrande à Fako', 8, 300)]]);
+  assert.deepEqual(found.achievements, []);
+  assert.deepEqual(found.unprovenAchievements, [10]);
+  assert.deepEqual([...found.pendingQuests, ...found.activeQuests], []);
+  assert.deepEqual(draftOf(settleAchievements(found)).achievements, [10]);
+  // Badge lu à part, à côté du nom
+  assert.deepEqual(readAll([[...tabs, ...categories, at('Araknes', 6, 300), at('EN COURS', 6, 380)]]).unprovenAchievements, []);
+});
+
+test('onglet Quêtes de Dofus 3 : lu comme des quêtes malgré l’onglet Succès visible', () => {
+  const found = readAll([[...tabs, at('Le conquérant', 4, 300), at('EN COURS', 4, 420), at('Offrande à Fako', 6, 300)]]);
+  assert.deepEqual(found.activeQuests, [1]);
+  assert.deepEqual(found.pendingQuests, [4]);
+});
+
+test('les quêtes suivies à l’écran sont commencées et ne gênent pas l’inventaire', () => {
+  const found = readAll([[
+    at('QUÊTES SUIVIES (3)', 0, 30), at('Le conquérant', 1, 5), at('Il y a un os de Wabbit', 2, 5), at('Offrande à Fako', 3, 5),
+    at('Inventaire', 1, 600), at('Visible : 122', 9, 700), at('195 514 k', 9.5, 700), at('22 468 %', 11, 720),
+  ]]);
+  assert.deepEqual(found.activeQuests, [1, 2, 4]);
+  assert.deepEqual(found.pendingQuests, []);
+  assert.equal(found.kamas, 22468);
+  // Sans le montant du bas, la valeur estimée n'est pas prise pour les kamas
+  assert.equal(readAll([[at('Inventaire', 1, 600), at('Visible : 122', 9, 700), at('195 514 k', 9.5, 700)]]).kamas, null);
+});
+
+test('le bouton « Recettes » de l’inventaire n’est pas une fenêtre de recettes', () => {
+  const inventory = [at('Inventaire', 0, 300), at('Toutes catégories', 1, 400), at('Aucun tri', 2, 300), at('RECETTES', 2, 420), at('Gelano', 5, 300)];
+  assert.equal(showsForeignItems(inventory), false);
+  assert.deepEqual(readAll([inventory]).items.map((i) => i.id), [100]);
+  assert.equal(showsForeignItems([at('Recettes', 0, 300), at('Gelano', 5, 300)]), true);
+  assert.equal(showsForeignItems([...inventory, at('Hôtel de vente', 0, 0)]), true);
 });
 
 test('les kamas viennent de l’inventaire, jamais du chat ni d’un prix', () => {

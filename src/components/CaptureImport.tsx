@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
-  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settlePending, toDraft,
+  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -123,13 +123,14 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   };
   const lists = [
     { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet des quêtes terminées, puis fais défiler' },
-    { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, puis fais défiler chaque catégorie' },
+    { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, choisis « Personnage », décoche « Masquer les succès déverrouillés », puis fais défiler chaque catégorie' },
     { key: 'items' as const, label: 'Objets', entries: read?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
   ];
   const fields = [
     { key: 'level' as const, label: 'Niveau', value: draft?.level ?? null, help: 'Ouvre la fiche du personnage' },
     { key: 'kamas' as const, label: 'Kamas', value: draft?.kamas ?? null, help: "Ouvre l'inventaire" },
   ];
+  const unprovenNames = nameOf(catalog?.achievements, findings.unprovenAchievements.filter((id) => !rejected.has(`achievements:${id}`)));
   const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
 
   return (
@@ -239,10 +240,21 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           </div>
         )}
 
-        {findings.unprovenAchievements.length > 0 && (
-          <p style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            {findings.unprovenAchievements.length} succès lus sans date ni progression complète : non enregistrés.
-          </p>
+        {unprovenNames.length > 0 && (
+          <div style={{ padding: 11, borderRadius: 8, border: '1px solid var(--kg-border-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <strong style={{ fontSize: 12.5, color: '#fff' }}>
+              {unprovenNames.length === 1 ? 'Ce succès est-il obtenu ?' : `Ces ${unprovenNames.length} succès sont-ils obtenus ?`}
+            </strong>
+            <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Lus sans le badge « En cours ». Sans réponse, ils ne sont pas enregistrés.</span>
+            <NameChips
+              entries={unprovenNames}
+              title="Pas obtenu : le retirer"
+              onRemove={(id) => setRejected((set) => new Set(set).add(`achievements:${id}`))}
+            />
+            <div>
+              <button type="button" className="dofus-btn" onClick={() => setFindings(settleAchievements)}>Tous obtenus</button>
+            </div>
+          </div>
         )}
 
         <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.5 }}>

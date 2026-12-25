@@ -48,6 +48,9 @@ function distance(a: string, b: string, max: number): number {
   return previous[b.length];
 }
 
+/** Badge affiché après le nom d'un succès ou d'une quête non terminés. */
+const BADGE = / en cours$/;
+
 const digits = (s: string) => s.replace(/\D/g, '');
 
 /** Retrouve l'identifiant d'un nom lu à l'écran. Un nom ambigu ne donne rien : mieux vaut un oubli qu'une erreur. */
@@ -60,7 +63,7 @@ export function createMatcher(entries: readonly (readonly [number, string, ...un
   const names = [...exact];
 
   return (text) => {
-    const full = normalize(text);
+    const full = normalize(text).replace(BADGE, '');
     // Une icône est souvent lue comme une ou deux lettres avant le nom ; un niveau peut le suivre
     const variants = [full, full.replace(/^\S{1,2} /, ''), full.replace(/ (niv|niveau) \d+$/, '')];
     for (const v of variants) if (exact.has(v)) return exact.get(v)!;
@@ -92,8 +95,13 @@ const AMOUNT = String.raw`\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+`;
 function readKamas(lines: CaptureLine[]): number | null {
   const named: { value: number; line: CaptureLine }[] = [];
   const alone = new Set<number>();
+  const estimates = lines.filter((l) => /\bvisibles?\b/i.test(l.text));
   for (const line of lines) {
-    const text = line.text.trim();
+    const height = line.y1 - line.y0;
+    // « Visible : 122 », et juste dessous la valeur estimée des objets affichés
+    if (estimates.some((e) => line.y0 >= e.y0 && line.y0 - e.y1 < height * 1.5 && line.x0 < e.x1 + height * 4 && line.x1 > e.x0 - height * 8)) continue;
+    // Le symbole des kamas est parfois lu comme un autre signe
+    const text = line.text.trim().replace(new RegExp(`^(${AMOUNT}) ?[#%*&€¥]$`), '$1 k');
     const withWord = new RegExp(`^(?:kamas?\\s*:?\\s*(${AMOUNT}|\\d+)|(${AMOUNT}|\\d+)\\s*(?:kamas?|₭|k))$`, 'i').exec(text);
     if (withWord) named.push({ value: toNumber(withWord[1] ?? withWord[2]), line });
     else if (new RegExp(`^${AMOUNT}$`).test(text)) alone.add(toNumber(text));
@@ -120,9 +128,10 @@ function readLevel(lines: CaptureLine[], characterName: string): number | null {
   return levels.size === 1 ? [...levels][0] : null;
 }
 
-/** « 5/5 » ou une date prouvent la réussite, « 2/5 » la contredit. */
+/** « 5/5 » ou une date prouvent la réussite, « 2/5 » ou le badge « EN COURS » la contredisent. */
 function proofOf(text: string): boolean | null {
   if (/\b\d{2}[/.]\d{2}[/.]\d{4}\b/.test(text)) return true;
+  if (BADGE.test(` ${normalize(text)}`)) return false;
   const ratio = /(?:^|\s)(\d{1,4})\s*\/\s*(\d{1,4})(?:\s|$)/.exec(text);
   return ratio && Number(ratio[2]) > 0 ? Number(ratio[1]) >= Number(ratio[2]) : null;
 }
@@ -140,11 +149,36 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
       .sort((a, b) => a.gap - b.gap);
     const [first] = near;
     const second = near.find((n) => n.id !== first?.id);
-    if (!first || first.gap > first.height * 1.6 || (second && second.gap === first.gap)) continue;
+    // Un « En cours » seul est un badge à côté du nom ; au-dessus, c'est un titre de liste
+    const reach = normalize(line.text) === 'en cours' ? 0.8 : 1.6;
+    if (!first || first.gap > first.height * reach || (second && second.gap === first.gap)) continue;
     // Deux preuves contraires sur la même ligne : on ne retient pas la réussite
     rows.set(first.id, rows.get(first.id) === false ? false : proof);
   }
   return rows;
+}
+
+/** Liste « Quêtes suivies » affichée en permanence sur le bord de l'écran de jeu. */
+function readFollowed(lines: CaptureLine[], match: (text: string) => number | null) {
+  const found = { ids: [] as number[], lines: new Set<CaptureLine>() };
+  for (const title of lines.filter((l) => /\bquetes suivies\b/.test(normalize(l.text)))) {
+    const width = title.x1 - title.x0;
+    for (const line of lines) {
+      if (line.y0 < title.y0 || line.x0 < title.x0 - width || line.x0 > title.x1) continue;
+      const id = match(line.text);
+      if (id !== null) found.ids.push(id);
+      if (id !== null || line === title) found.lines.add(line);
+    }
+  }
+  return found;
+}
+
+/** Sans la colonne des catégories de succès, reconnaissable à ses pourcentages, ni ce qui est à sa gauche. */
+function besideCategories(lines: CaptureLine[]): CaptureLine[] {
+  const percents = lines.filter((l) => /^\S?\d{1,3} ?%$/.test(l.text.trim())).map((l) => l.x1).sort((a, b) => a - b);
+  if (percents.length < 4) return lines;
+  const right = percents[percents.length >> 1];
+  return lines.filter((l) => l.x0 >= right);
 }
 
 const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
@@ -152,6 +186,8 @@ const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
 /** Un bandeau de fenêtre se lit « icône Titre touche », par exemple « # Quêtes Q ». */
 const titled = (word: string) => new RegExp(`^(\\S{1,2} )?(?:${word})( \\S{1,3})?$`);
 const ACHIEVEMENTS_TITLE = titled('succes');
+/** Textes propres à l'onglet des succès. */
+const ACHIEVEMENTS_TAB = /\b(progression ?generale|succes deverrouilles)\b/;
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
 /** Objets dont le nom exact est affiché, quel que soit le panneau : signe d'une infobulle ouverte. */
 export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
@@ -161,7 +197,19 @@ export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
 
 /** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
 const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/;
-export const showsForeignItems = (lines: CaptureLine[]) => lines.some((l) => FOREIGN.test(normalize(l.text)));
+/** Filtres placés juste au-dessus ou à côté du bouton « Recettes » de l'inventaire. */
+const FILTERS = /\b(toutes categories|aucun tri|recherche)\b/;
+export function showsForeignItems(lines: CaptureLine[]): boolean {
+  const filters = lines.filter((l) => FILTERS.test(normalize(l.text)));
+  return lines.some((line) => {
+    const text = normalize(line.text);
+    if (!FOREIGN.test(text)) return false;
+    const height = line.y1 - line.y0;
+    const isButton = /^(\S{1,2} )?recettes$/.test(text)
+      && filters.some((f) => Math.abs(f.y0 - line.y0) < height * 6 && f.x0 < line.x1 + height * 20 && f.x1 > line.x0 - height * 20);
+    return !isButton;
+  });
+}
 const INVENTORY_TITLE = titled('inventaire');
 
 export function createReader(catalog: CaptureCatalog) {
@@ -173,39 +221,48 @@ export function createReader(catalog: CaptureCatalog) {
 
   /** Reconnaît seul le panneau affiché et ajoute ce qu'il prouve aux relevés précédents. */
   return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string): CaptureFindings {
-    const labels = lines.map((l) => normalize(l.text));
+    const followed = readFollowed(lines, matchQuest);
+    // Une quête suivie à l'écran est commencée, quel que soit le panneau ouvert à côté
+    let next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
+    if (followed.ids.length) next = settleQuests(next, followed.ids, [], []);
+    const outside = lines.filter((l) => !followed.lines.has(l));
+    const labels = outside.map((l) => normalize(l.text));
     const has = (pattern: RegExp) => labels.some((t) => pattern.test(t));
-    const next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
+    // Dans Dofus 3, succès, quêtes et almanax sont trois onglets d'une même fenêtre : leurs noms y sont tous affichés
+    const tabbed = has(ACHIEVEMENTS_TITLE) && has(QUESTS_TITLE);
 
     // Un panneau de succès cite aussi des quêtes : elles n'y disent rien de leur état
-    const rows = readRows(lines, matchAchievement);
+    const rows = readRows(besideCategories(outside), matchAchievement);
+    const questRows = readRows(outside, matchQuest);
     const proven = [...rows.values()].filter((proof) => proof !== null).length;
-    if (has(ACHIEVEMENTS_TITLE) || proven >= 2) {
+    if (tabbed ? has(ACHIEVEMENTS_TAB) || rows.size > questRows.size : has(ACHIEVEMENTS_TITLE) || proven >= 2) {
       const pick = (value: boolean | null) => [...rows].filter(([, proof]) => proof === value).map(([id]) => id);
       const refuted = pick(false);
-      next.achievements = union(findings.achievements, pick(true)).filter((id) => !refuted.includes(id));
+      next.achievements = union(next.achievements, pick(true)).filter((id) => !refuted.includes(id));
       next.unprovenAchievements = union(findings.unprovenAchievements, pick(null))
         .filter((id) => !next.achievements.includes(id) && !refuted.includes(id));
       return next;
     }
 
-    const questRows = readRows(lines, matchQuest);
-    if (has(QUESTS_TITLE) || questRows.size >= 3) {
+    if (has(QUESTS_TITLE) || (questRows.size >= 3 && !has(INVENTORY_TITLE))) {
       const finished = has(/\bterminees?\b/);
-      const running = has(/^en cours\b/);
+      // « En cours » à hauteur d'un nom est le badge de cette quête, pas le titre de la liste
+      const named = outside.filter((l) => matchQuest(l.text) !== null);
+      const running = outside.some((l) => /^en cours\b/.test(normalize(l.text))
+        && !named.some((n) => n !== l && l.y0 < n.y1 && l.y1 > n.y0 && l.x0 >= n.x1));
       const found = [...questRows];
       const active = found.filter(([, proof]) => proof === false || (running && !finished)).map(([id]) => id);
       const rest = found.map(([id]) => id).filter((id) => !active.includes(id));
       return settleQuests(next, active, finished && !running ? rest : [], rest);
     }
 
-    if (has(INVENTORY_TITLE) && !showsForeignItems(lines)) {
+    if (has(INVENTORY_TITLE) && !showsForeignItems(outside)) {
       const items = new Map(findings.items.map((i) => [i.id, i]));
-      for (const { text } of lines) {
+      for (const { text } of outside) {
         const item = itemById.get(matchItem(text) ?? -1);
         if (item) items.set(item[0], { id: item[0], name: item[1], iconUrl: `https://api.dofusdb.fr/img/items/${item[2]}.png` });
       }
-      return { ...next, kamas: readKamas(lines) ?? findings.kamas, items: [...items.values()] };
+      return { ...next, kamas: readKamas(outside) ?? findings.kamas, items: [...items.values()] };
     }
     return next;
   };
@@ -227,6 +284,11 @@ export function settlePending(findings: CaptureFindings, finished: boolean): Cap
   return finished
     ? settleQuests(findings, [], findings.pendingQuests, [])
     : settleQuests(findings, findings.pendingQuests, [], []);
+}
+
+/** Réponse du joueur : les succès lus sans badge « EN COURS » sont obtenus. */
+export function settleAchievements(findings: CaptureFindings): CaptureFindings {
+  return { ...findings, achievements: union(findings.achievements, findings.unprovenAchievements), unprovenAchievements: [] };
 }
 
 /** Toutes les quêtes que le jeu impose avant celles-ci, de proche en proche. */
