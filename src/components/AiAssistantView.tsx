@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Loader2, Send, Trash2 } from 'lucide-react';
-import { Sparkles } from './DofusGlyphs';
+import { Bot, Send } from 'lucide-react';
+import { Loader2, Sparkles, Trash2 } from './DofusGlyphs';
 import { AppSettings, CharacterProfile, ChatMessage, DofusRoadmap, LiveQuestDetail } from '../types/dofus';
 import { askDofusAI } from '../services/aiAssistant';
 import { getClassById } from '../data/classes';

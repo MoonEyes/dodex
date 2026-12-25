@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, ExternalLink, Eye, Image as ImageIcon, Lightbulb, Maximize2, MessageSquare, X } from 'lucide-react';
-import { Compass, Navigation, ShoppingBag, Sparkles, Swords } from './DofusGlyphs';
+import { ChevronUp, ExternalLink, Eye, Image as ImageIcon, Lightbulb, Maximize2, MessageSquare, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Compass, Navigation, ShoppingBag, Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile, DplnHintImage, DplnQuestGuide, LiveQuestDetail, RoadmapQuest } from '../types/dofus';
 import { buildVerifiedGuideLinks, fetchQuestById } from '../services/dofusdb';
 import { fetchDplnGuide } from '../services/dplnGuide';

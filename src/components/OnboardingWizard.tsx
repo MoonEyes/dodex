@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Monitor, Palette, RotateCcw, UserPlus, X } from 'lucide-react';
-import { Compass, Sparkles } from './DofusGlyphs';
+import { ArrowLeft, ArrowRight, Monitor, Palette, RotateCcw, UserPlus, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Compass, Sparkles } from './DofusGlyphs';
 import { AppSettings, DofusWindowInfo, ThemePresetId } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';

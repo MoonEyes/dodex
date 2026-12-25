@@ -1,19 +1,5 @@
-import {
-  Columns2,
-  Copy,
-  Download,
-  Expand,
-  Lock,
-  Minus,
-  Monitor,
-  PanelRight,
-  Pin,
-  PinOff,
-  Search,
-  Square,
-  Unlock,
-  X,
-} from 'lucide-react';
+import { Columns2, Copy, Download, Expand, Lock, Minus, Monitor, Pin, PinOff, Search, Square, Unlock, X } from 'lucide-react';
+import { PanelRight } from '../DofusGlyphs';
 import type { TabId, ToastState } from '../../app/types';
 import type { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress, OverlayMode } from '../../types/dofus';
 import { DOFUS_UI_ICONS } from '../../data/uiIcons';

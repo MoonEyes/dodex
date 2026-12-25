@@ -1,7 +1,7 @@
 import { SectionNav } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Globe, Heart, Lock, Plus, Scale, Search, Trash2, User } from 'lucide-react';
-import { Sparkles } from './DofusGlyphs';
+import { ArrowUpRight, Globe, Heart, Lock, Plus, Scale, Search, User } from 'lucide-react';
+import { Sparkles, Trash2 } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import {
   DofusSlotItem,

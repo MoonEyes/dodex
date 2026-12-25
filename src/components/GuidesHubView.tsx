@@ -2,8 +2,8 @@ import { SectionNav } from './EclipseNav';
 import { guides } from './NavigationItems';
 import './GuidesHubView.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Plus, Search, Trash2, Upload } from 'lucide-react';
-import { Compass, Sparkles } from './DofusGlyphs';
+import { Plus, Search, Upload } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Compass, Loader2, PanelRight, Sparkles, Trash2 } from './DofusGlyphs';
 import {
   ActiveGuideFocus,
   CharacterProfile,

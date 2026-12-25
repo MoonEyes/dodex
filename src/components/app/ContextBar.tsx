@@ -1,4 +1,5 @@
-import { Columns2, PanelRight } from 'lucide-react';
+import { Columns2 } from 'lucide-react';
+import { PanelRight } from '../DofusGlyphs';
 
 interface ContextBarProps {
   currentNavBreadcrumb: { group: string; label: string };

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, PanelRight, Pin, Search, Layers } from 'lucide-react';
+import { Pin, Search, Layers } from 'lucide-react';
+import { CheckCircle2, Circle, PanelRight } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, DofusCategory, LiveQuestSummary } from '../types/dofus';
 import { fetchQuestCategories, searchQuests } from '../services/dofusdb';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';

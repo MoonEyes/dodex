@@ -1,7 +1,7 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Crosshair, Loader2, Plus, RotateCcw, Search, Shield, Trash2, Zap } from 'lucide-react';
-import { Flame, Swords } from './DofusGlyphs';
+import { Crosshair, Plus, RotateCcw, Search, Shield, Zap } from 'lucide-react';
+import { Flame, Loader2, Swords, Trash2 } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
 import {

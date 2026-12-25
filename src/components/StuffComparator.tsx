@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Loader2, Scale } from 'lucide-react';
+import { ArrowLeftRight, Scale } from 'lucide-react';
+import { Loader2 } from './DofusGlyphs';
 import {
   DofusSlotItem,
   EquipmentSlot,

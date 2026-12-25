@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, CheckCircle2, Circle, Copy, Hammer, Loader2, Package, X } from 'lucide-react';
-import { Coins, ShoppingBag } from './DofusGlyphs';
+import { Copy, Hammer, Package, X } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Coins, Loader2, ShoppingBag } from './DofusGlyphs';
 import { addItemsToShoppingList } from '../services/shoppingList';
 import {
   fetchItemRecipe,

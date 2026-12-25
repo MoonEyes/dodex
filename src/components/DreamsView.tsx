@@ -1,7 +1,7 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Search, Shield } from 'lucide-react';
-import { Flame, Sparkles, Swords } from './DofusGlyphs';
+import { Search, Shield } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Flame, Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import {

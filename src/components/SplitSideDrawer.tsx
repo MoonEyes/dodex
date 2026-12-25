@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Columns2, PanelRight, Search, X } from 'lucide-react';
-import { ShoppingBag } from './DofusGlyphs';
+import { Columns2, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelRight, ShoppingBag } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DOFUS_ZAAPS } from '../data/zaaps';

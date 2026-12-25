@@ -1,7 +1,7 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import { Award, Check, ChevronLeft, ChevronRight, Copy, Crown, Dices, Palette, Pause, Play, Plus, RotateCcw, Save, Search, X } from 'lucide-react';
-import { Flame, Sparkles } from './DofusGlyphs';
+import { Award, Copy, Crown, Dices, Palette, Pause, Play, Plus, RotateCcw, Save, Search, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flame, Sparkles } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import { CharacterColors } from '../services/characterRenderer';
 import unityCosmeticsRaw from '../data/unityCosmetics.json';

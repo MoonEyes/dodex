@@ -6,7 +6,7 @@ import {
   SpritePlayback,
   type Directions,
 } from 'd3-ts-renderer';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from './DofusGlyphs';
 import unityBreedsRaw from '../data/unityBreeds.json';
 import { CharacterColors } from '../services/characterRenderer';
 

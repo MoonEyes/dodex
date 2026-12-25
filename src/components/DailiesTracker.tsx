@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck2, CheckCircle2, Circle, RotateCcw } from 'lucide-react';
-import { Coins } from './DofusGlyphs';
+import { CalendarCheck2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Circle, Coins } from './DofusGlyphs';
 import { CoordChip } from './CoordChip';
 
 interface DailyTask {

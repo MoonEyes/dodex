@@ -2,8 +2,8 @@ import { FilterGroup } from './EclipseNav';
 import { NavRailCrest } from './NavRailCrest';
 import './Companion.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, ExternalLink, Eye, ListChecks, Loader2, Lock, Maximize2, PanelLeft, PanelRight, Pause, Play, RotateCcw, Search, Timer, Unlock, X, Zap } from 'lucide-react';
-import { Sparkles } from './DofusGlyphs';
+import { Award, ChevronUp, ExternalLink, Eye, ListChecks, Lock, Maximize2, PanelLeft, Pause, Play, RotateCcw, Search, Timer, Unlock, X, Zap } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Sparkles } from './DofusGlyphs';
 import {
   ActiveGuideFocus,
   CharacterProfile,

@@ -1,5 +1,15 @@
 import { useState } from 'react';
 import {
+  AlertTriangle as LucideAlertTriangle,
+  Check as LucideCheck,
+  CheckCircle2 as LucideCheckCircle2,
+  ChevronDown as LucideChevronDown,
+  ChevronLeft as LucideChevronLeft,
+  ChevronRight as LucideChevronRight,
+  Circle as LucideCircle,
+  Loader2 as LucideLoader2,
+  PanelRight as LucidePanelRight,
+  Trash2 as LucideTrash2,
   Compass as LucideCompass,
   Coins as LucideCoins,
   Flame as LucideFlame,
@@ -19,7 +29,7 @@ import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
  */
 const broken = new Set<string>();
 
-function glyph(src: string, Fallback: LucideIcon, label: string) {
+function glyph(src: string, Fallback: LucideIcon, label: string, mirror = false) {
   function DofusGlyph({ size = 16, style, className }: LucideProps) {
     const [failed, setFailed] = useState(() => broken.has(src));
     if (failed) return <Fallback size={size} style={style} className={className} />;
@@ -32,7 +42,7 @@ function glyph(src: string, Fallback: LucideIcon, label: string) {
         width={size}
         height={size}
         className={className}
-        style={{ objectFit: 'contain', flexShrink: 0, ...style, color: undefined }}
+        style={{ objectFit: 'contain', flexShrink: 0, ...(mirror ? { transform: 'scaleX(-1)' } : null), ...style, color: undefined }}
         onError={() => {
           broken.add(src);
           setFailed(true);
@@ -51,3 +61,20 @@ export const Coins = glyph(DOFUS_UI_ICONS.doplon, LucideCoins, 'Coins');
 export const ShoppingBag = glyph(DOFUS_UI_ICONS.hdvBourse, LucideShoppingBag, 'ShoppingBag');
 export const Compass = glyph(DOFUS_UI_ICONS.treasureCompass, LucideCompass, 'Compass');
 export const Navigation = glyph(DOFUS_UI_ICONS.zaapPortal, LucideNavigation, 'Navigation');
+
+/**
+ * Icônes de statut et de navigation peintes dans le style Dofus (public/glyphs, générées avec Higgsfield).
+ * Fichiers locaux : elles s'affichent aussi hors ligne.
+ */
+const G = (name: string) => `./glyphs/${name}.png`;
+
+export const CheckCircle2 = glyph(G('done'), LucideCheckCircle2, 'CheckCircle2');
+export const Check = glyph(G('done'), LucideCheck, 'Check');
+export const Circle = glyph(G('todo'), LucideCircle, 'Circle');
+export const Loader2 = glyph(G('loading'), LucideLoader2, 'Loader2');
+export const PanelRight = glyph(G('hud'), LucidePanelRight, 'PanelRight');
+export const ChevronRight = glyph(G('next'), LucideChevronRight, 'ChevronRight');
+export const ChevronLeft = glyph(G('next'), LucideChevronLeft, 'ChevronLeft', true);
+export const ChevronDown = glyph(G('down'), LucideChevronDown, 'ChevronDown');
+export const AlertTriangle = glyph(G('warn'), LucideAlertTriangle, 'AlertTriangle');
+export const Trash2 = glyph(G('trash'), LucideTrash2, 'Trash2');

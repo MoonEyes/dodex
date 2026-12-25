@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { Check, ChevronDown } from './DofusGlyphs';
 
 export interface PickerOption {
   value: string;

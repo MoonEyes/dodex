@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Check, CheckCircle2, Circle, Copy, Package, Plus, Trash2 } from 'lucide-react';
-import { Coins, ShoppingBag } from './DofusGlyphs';
+import { Copy, Package, Plus } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Coins, ShoppingBag, Trash2 } from './DofusGlyphs';
 import { addItemsToShoppingList, useShoppingList } from '../services/shoppingList';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
