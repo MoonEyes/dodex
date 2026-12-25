@@ -186,10 +186,38 @@ const slot = (v, qty) => ({ print: flat(v), icon: '', qty });
 test('piles additionnées, défilement non compté deux fois, quantité illisible à vérifier', () => {
   const none = () => null;
   let stacks = icons.addSlots([], [slot(10, 5), slot(10, 7), slot(100, null), slot(100, 2)], none);
-  assert.deepEqual(stacks.map((s) => s.qty), [12, null]);
+  assert.deepEqual(stacks.map((s) => [s.qty, Boolean(s.atLeast)]), [[12, false], [2, true]]);
   stacks = icons.addSlots(stacks, [slot(10, 5), slot(200, 1)], none);
-  assert.deepEqual(stacks.map((s) => s.qty), [12, null, 1]);
+  assert.deepEqual(stacks.map((s) => s.qty), [12, 2, 1]);
   assert.equal(new Set(stacks.map((s) => s.key)).size, 3);
+});
+
+test('10 et une pile illisible donnent « au moins 10 », jamais 10 ni 11 tout court', () => {
+  const none = () => null;
+  const small = { items: [[1, 'Bois', 5]] };
+  const itemsOf = (list) => icons.stacksToItems(list.map((s) => ({ ...s, itemId: 1 })), small);
+  const partial = icons.addSlots([], [slot(10, 10), slot(10, null)], none);
+  assert.deepEqual(itemsOf(partial), [{ id: 1, name: 'Bois', qty: 10, atLeast: true }]);
+  // Une seule des deux piles revue après défilement ne rend pas le total exact
+  assert.equal(icons.addSlots(partial, [slot(10, 10)], none)[0].atLeast, true);
+  assert.deepEqual(itemsOf(icons.addSlots(partial, [slot(10, 10), slot(10, 4)], none)), [{ id: 1, name: 'Bois', qty: 14 }]);
+  const fixed = [{ ...partial[0], qty: 13, atLeast: false, edited: true }];
+  assert.deepEqual(itemsOf(icons.addSlots(fixed, [slot(10, 10), slot(10, null)], none)), [{ id: 1, name: 'Bois', qty: 13 }]);
+  assert.deepEqual(itemsOf(icons.addSlots([], [slot(10, null)], none)), [{ id: 1, name: 'Bois' }]);
+  const [idea] = findCrafts([[9, 1, [1], [5]]], new Map([[1, 10]]), 3, new Set([1]));
+  assert.deepEqual([idea.times, idea.unsure], [2, true]);
+});
+
+test('aucune icône n’est demandée à DofusDB sans le choix du joueur', () => {
+  const read = (name) => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8');
+  for (const name of ['services/captureImport.ts', 'services/iconMemory.ts', 'components/CaptureImport.tsx', 'components/IconStacks.tsx']) {
+    assert.doesNotMatch(read(name), /https?:|fetch\(/, name);
+  }
+  const panel = read('components/StockPanel.tsx');
+  assert.match(panel, /const \[icons, setIcons\] = useState\(false\)/);
+  const images = panel.match(/.*<img .*/g);
+  assert.equal(images.length, 2);
+  for (const line of images) assert.match(line, /\{icons && /);
 });
 
 test('une correction ou un retrait du joueur résiste aux lectures suivantes', () => {

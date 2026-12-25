@@ -8,6 +8,7 @@ const MAX_SIDE = 2560;
 const PROBE = { width: 640, height: 360 };
 let workers = null;
 let lastProbe = null;
+let lastWindow = '';
 
 // Le mode « épars » lit les colonnes, le mode « bloc » les petits textes isolés comme « 5/5 » : les deux en parallèle
 function getWorkers() {
@@ -92,9 +93,12 @@ function localContrast(pixels, width, height, radius) {
   }
 }
 
+// Agrandissement avant lecture du texte : les positions des lignes sont données dans cette image agrandie
+const zoomOf = (height) => (height <= 1200 ? 2 : 1.5);
+
 function prepare(nativeImage, image) {
   const { width, height } = image.getSize();
-  const factor = height <= 1200 ? 2 : 1.5;
+  const factor = zoomOf(height);
   const big = image.resize({ width: Math.round(width * factor), height: Math.round(height * factor), quality: 'best' });
   const size = big.getSize();
   const pixels = Buffer.from(big.toBitmap());
@@ -184,27 +188,51 @@ async function readSlots(nativeImage, image) {
     qty: quantities[i],
     icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
   }));
-  return { slots, tooSmall };
+  const last = grid.cells[grid.cells.length - 1];
+  const area = { x0: grid.cells[0].x, y0: grid.cells[0].y, x1: last.x + grid.side, y1: last.y + grid.side };
+  return { slots, tooSmall, area };
 }
 
-async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
+/** Fenêtre du processus demandé. Deux fenêtres au même titre, ou un processus remplacé : rien n'est lu. */
+function pickWindow(windows, { title, id }) {
+  const same = windows.filter((w) => w.MainWindowTitle === title);
+  if (same.length > 1) return { status: 'ambiguous' };
+  if (!same.length || same[0].Id !== id) return { status: 'not-found' };
+  return { title, id, handle: same[0].Handle };
+}
+
+/** Image à lire : celle dont l'identifiant système est connu, sinon la seule à porter ce titre. */
+function pickSource(sources, { title, handle }) {
+  const named = sources.filter((s) => s.name === title);
+  const own = handle ? named.filter((s) => s.id.split(':')[1] === String(handle)) : named;
+  if (own.length > 1) return { status: 'ambiguous' };
+  return own.length ? { source: own[0] } : { status: 'not-found' };
+}
+
+async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   const { size, scaleFactor } = screen.getPrimaryDisplay();
   const ratio = Math.min(1, MAX_SIDE / (size.width * scaleFactor));
   const sources = await desktopCapturer.getSources({
     types: ['window'],
     thumbnailSize: { width: Math.round(size.width * scaleFactor * ratio), height: Math.round(size.height * scaleFactor * ratio) },
   });
-  const source = sources.find((s) => s.name === title);
-  if (!source || source.thumbnail.isEmpty()) return { status: 'not-found' };
+  const { source, status } = pickSource(sources, target);
+  if (!source) return { status };
+  if (source.thumbnail.isEmpty()) return { status: 'not-found' };
+  const identity = `${target.id}|${source.id}|${target.title}`;
+  if (identity !== lastWindow || target.fresh) lastProbe = null;
+  lastWindow = identity;
 
   const probe = probeOf(source.thumbnail);
   if (isBlank(probe)) return { status: 'blank' };
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
   const lines = await recognize(prepare(nativeImage, source.thumbnail));
-  const { slots, tooSmall } = await readSlots(nativeImage, source.thumbnail);
+  const { slots, tooSmall, area } = await readSlots(nativeImage, source.thumbnail);
+  const factor = zoomOf(source.thumbnail.getSize().height);
+  const grid = area && Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor]));
   lastProbe = probe;
-  return { status: 'read', lines, slots, tooSmall };
+  return { status: 'read', lines, slots, tooSmall, grid };
 }
 
-module.exports = { readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { pickSource, pickWindow, readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };

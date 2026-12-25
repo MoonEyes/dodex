@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
   type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
+  isStorageGrid, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -16,11 +17,12 @@ interface CaptureImportProps {
   onClose: () => void;
 }
 
-type Status = 'loading' | 'searching' | 'reading' | 'blank' | 'error';
+type Status = 'loading' | 'searching' | 'ambiguous' | 'reading' | 'blank' | 'error';
 
 const STATUS_TEXT: Record<Status, string> = {
   loading: 'Préparation de la lecture…',
   searching: 'Fenêtre Dofus introuvable. Lance le jeu et connecte ton personnage.',
+  ambiguous: 'Deux fenêtres Dofus portent le même nom : impossible de savoir laquelle lire. Garde une seule des deux ouverte.',
   reading: 'Lecture en cours. Ouvre ces panneaux dans le jeu et attends que le nombre monte avant de défiler.',
   blank: 'La fenêtre Dofus est réduite ou en plein écran exclusif. Passe-la en mode fenêtré.',
   error: 'La lecture a échoué. Nouvel essai en cours.',
@@ -46,18 +48,20 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [catalog, setCatalog] = useState<CaptureCatalog | null>(null);
   const [findings, setFindings] = useState<CaptureFindings>(NO_FINDINGS);
   const [status, setStatus] = useState<Status>('loading');
-  const [chosenTitle, setChosenTitle] = useState('');
+  const [chosenKey, setChosenKey] = useState('');
   const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
   const [stacks, setStacks] = useState<IconStack[]>([]);
   const [hovering, setHovering] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
+  const sourceRef = useRef('');
 
-  const titles = dofusWindows.map((w) => w.MainWindowTitle);
-  const linked = titles.find((t) => t === profile.dofusWindowTitle)
-    ?? titles.find((t) => t.split(' - ')[0].trim().toLowerCase() === profile.name.trim().toLowerCase());
-  // Plusieurs personnages ouverts et aucun reconnu : lire le mauvais mélangerait leurs progressions
-  const title = titles.includes(chosenTitle) ? chosenTitle : linked ?? (titles.length === 1 ? titles[0] : '');
+  // Lire un autre personnage mélangerait leurs progressions : sans certitude, c'est au joueur de choisir
+  const source = pickDofusWindow(dofusWindows, profile, chosenKey);
+  const sourceKey = source ? windowKey(source) : '';
+  const title = source?.MainWindowTitle ?? '';
+  const id = source?.Id ?? 0;
+  const owner = title.split(' - ')[0].trim();
 
   useEffect(() => {
     let active = true;
@@ -76,32 +80,44 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setStatus('searching');
       return;
     }
+    // Autre fenêtre, ou jeu relancé : ce qui a été lu avant n'appartient peut-être pas au même personnage
+    if (sourceRef.current && sourceRef.current !== sourceKey) {
+      setFindings(NO_FINDINGS);
+      setStacks([]);
+      setRejected(new Set());
+      setTyped({});
+      setHovering(false);
+      setTooSmall(false);
+    }
+    sourceRef.current = sourceKey;
     let active = true;
+    let fresh = true;
     const readLines = createReader(catalog);
     const showsItemName = createNameSpotter(catalog);
     const recognize = createRecognizer(loadIconMemory());
     (async () => {
       while (active) {
-        const reading = await window.krosmoAPI?.readDofusWindow?.({ title }).catch(() => null);
+        const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, fresh }).catch(() => null);
         if (!active) return;
         if (reading?.status === 'read') {
+          fresh = false;
           const lines = reading.lines ?? [];
           setFindings((previous) => readLines(lines, previous, profile.name));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
-          const slots = reading.slots ?? [];
+          const slots = isStorageGrid(lines, reading.grid) ? reading.slots ?? [] : [];
           const covered = slots.length > 0 && showsItemName(lines);
           setHovering(covered);
           setTooSmall(slots.length > 0 && !!reading.tooSmall);
           if (slots.length && !covered && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
         }
-        if (reading?.status === 'blank') setStatus('blank');
+        if (reading?.status === 'blank' || reading?.status === 'ambiguous') setStatus(reading.status);
         else if (reading?.status === 'not-found') setStatus('searching');
         else setStatus(reading && reading.status !== 'error' ? 'reading' : 'error');
         await pause(reading?.status === 'read' || reading?.status === 'unchanged' ? 500 : 2500);
       }
     })();
     return () => { active = false; };
-  }, [catalog, title, profile.name]);
+  }, [catalog, sourceKey, title, id, profile.name]);
 
   const read = catalog ? toDraft(findings, catalog, rejected) : null;
   // Une valeur corrigée à la main l'emporte sur les lectures suivantes
@@ -152,14 +168,20 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
         </div>
 
         <p role="status" style={{ fontSize: 12.5, color: status === 'reading' ? 'var(--kg-secondary)' : 'var(--kg-text-muted)', lineHeight: 1.5 }}>
-          {!title && titles.length > 1 ? 'Plusieurs personnages sont ouverts. Choisis celui à lire.' : STATUS_TEXT[status]}
+          {!source && dofusWindows.length > 0 ? `Aucune fenêtre ouverte n'est reconnue comme celle de ${profile.name}. Clique celle à lire.` : STATUS_TEXT[status]}
         </p>
 
-        {titles.length > 1 && (
+        {source && normalize(owner) !== normalize(profile.name) && (
+          <p role="alert" style={{ fontSize: 12, color: '#fbbf24' }}>
+            Tu lis la fenêtre « {owner} » : ce qu'elle affiche sera enregistré pour {profile.name}.
+          </p>
+        )}
+
+        {(dofusWindows.length > 1 || (!source && dofusWindows.length > 0)) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {titles.map((t) => (
-              <button key={t} type="button" aria-pressed={t === title} className={t === title ? 'dofus-btn dofus-btn-primary' : 'dofus-btn'} onClick={() => setChosenTitle(t)}>
-                {t.split(' - ')[0]}
+            {dofusWindows.map((w) => (
+              <button key={windowKey(w)} type="button" title={w.MainWindowTitle} aria-pressed={windowKey(w) === sourceKey} className={windowKey(w) === sourceKey ? 'dofus-btn dofus-btn-primary' : 'dofus-btn'} onClick={() => setChosenKey(windowKey(w))}>
+                {w.MainWindowTitle.split(' - ')[0]}
               </button>
             ))}
           </div>

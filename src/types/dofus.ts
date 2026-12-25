@@ -220,6 +220,8 @@ export interface DofusWindowInfo {
   Id: number;
   ProcessName: string;
   MainWindowTitle: string;
+  /** Identifiant Windows de la fenêtre. */
+  Handle?: number;
 }
 
 export interface ChatMessage {
@@ -309,9 +311,11 @@ export interface CaptureSlot {
 }
 
 export interface CaptureReading {
-  status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'error';
+  status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'ambiguous' | 'error';
   lines?: CaptureLine[];
   slots?: CaptureSlot[];
+  /** Place de la grille, dans le même repère que les lignes. */
+  grid?: { x0: number; y0: number; x1: number; y1: number };
   /** Cases trop petites pour lire leurs quantités. */
   tooSmall?: boolean;
 }
@@ -322,6 +326,8 @@ export interface OwnedItem {
   iconUrl?: string;
   /** Absente tant que le joueur ne l'a pas indiquée. */
   qty?: number;
+  /** `qty` est un minimum : une pile du même objet n'a pas pu être lue. */
+  atLeast?: boolean;
 }
 
 export interface PersonalGoal {
@@ -348,7 +354,7 @@ export interface KrosmoAPI {
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
-  readDofusWindow?: (payload: { title: string }) => Promise<CaptureReading>;
+  readDofusWindow?: (payload: { title: string; id: number; fresh: boolean }) => Promise<CaptureReading>;
   stopDofusReading?: () => Promise<void>;
   travel: (payload: {
     x: number;

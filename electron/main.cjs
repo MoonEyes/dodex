@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, desktopCapturer, nativeImage } = require('electron');
-const { readWindow, stopCapture } = require('./capture.cjs');
+const { pickWindow, readWindow, stopCapture } = require('./capture.cjs');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -528,7 +528,7 @@ while ($true) {
     if ($req.cmd -eq "LIST") {
       $procs = @(Get-Process | Where-Object {
         $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
-      } | Select-Object Id, ProcessName, MainWindowTitle)
+      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } })
       $out = @{ id = $req.id; ok = $true; windows = $procs } | ConvertTo-Json -Compress -Depth 4
       [Console]::Out.WriteLine($out)
       [Console]::Out.Flush()
@@ -966,22 +966,17 @@ app.whenReady().then(async () => {
     return isClickThrough;
   });
 
-  let dofusTitles = [];
-  ipcMain.handle('window:list-dofus', async () => {
-    const windows = await listDofusWindows();
-    dofusTitles = windows.map((w) => w.MainWindowTitle);
-    return windows;
-  });
+  ipcMain.handle('window:list-dofus', () => listDofusWindows());
 
   let captureBusy = false;
   ipcMain.handle('capture:read', async (_e, payload) => {
-    const title = String(payload?.title || '');
-    // Seule une fenêtre Dofus déjà détectée peut être lue, jamais une autre application
-    if (!dofusTitles.includes(title)) return { status: 'not-found' };
     if (captureBusy) return { status: 'unchanged' };
     captureBusy = true;
     try {
-      return await readWindow({ desktopCapturer, nativeImage, screen }, title);
+      // Liste relue à chaque fois : seule la fenêtre du processus Dofus choisi peut être lue, jamais une autre
+      const target = pickWindow(await listDofusWindows(), { title: String(payload?.title || ''), id: payload?.id });
+      if (target.status) return target;
+      return await readWindow({ desktopCapturer, nativeImage, screen }, { ...target, fresh: payload?.fresh === true });
     } catch (err) {
       console.error('Lecture de la fenêtre Dofus impossible :', err?.message);
       return { status: 'error' };

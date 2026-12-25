@@ -1,4 +1,4 @@
-import type { CaptureLine, CharacterProfile, OwnedItem } from '../types/dofus';
+import type { CaptureLine, CaptureReading, CharacterProfile, DofusWindowInfo, OwnedItem } from '../types/dofus';
 
 /** [id, nom, quêtes prouvées] : préalables d'une quête, ou quêtes qui composent un succès. */
 type Entry = [id: number, name: string, quests: number[]];
@@ -136,10 +136,12 @@ function proofOf(text: string): boolean | null {
   if (/\b\d{2}[/.]\d{2}[/.]\d{4}\b/.test(text)) return true;
   if (BADGE.test(` ${normalize(text)}`)) return false;
   const ratio = /(?:^|\s)(\d{1,4})\s*\/\s*(\d{1,4})(?:\s|$)/.exec(text);
-  return ratio && Number(ratio[2]) > 0 ? Number(ratio[1]) >= Number(ratio[2]) : null;
+  // « 6/5 » n'existe pas dans le jeu : mal lu, il ne prouve rien
+  if (!ratio || Number(ratio[2]) === 0 || Number(ratio[1]) > Number(ratio[2])) return null;
+  return Number(ratio[1]) === Number(ratio[2]);
 }
 
-/** Associe chaque preuve au nom le plus proche en hauteur, dans la limite d'une ligne. */
+/** Associe chaque preuve au nom de la même ligne, à sa droite et dans la même fenêtre, ou juste au-dessus d'elle. */
 function readRows(lines: CaptureLine[], match: (text: string) => number | null): Map<number, boolean | null> {
   const names = lines.map((line) => ({ line, id: match(line.text) })).filter((n): n is { line: CaptureLine; id: number } => n.id !== null);
   const rows = new Map<number, boolean | null>(names.map((n) => [n.id, null]));
@@ -148,6 +150,12 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
     const proof = proofOf(line.text);
     if (proof === null) continue;
     const near = names
+      .filter(({ line: name }) => {
+        const height = name.y1 - name.y0;
+        // Une autre colonne ou une autre fenêtre à la même hauteur ne prouve rien
+        const beside = names.some((n) => n.line !== name && Math.abs(middle(n.line) - middle(name)) < height && n.line.x0 > name.x1 && n.line.x0 <= line.x0);
+        return line.x1 > name.x0 && line.x0 - name.x1 < height * 45 && !beside;
+      })
       .map((n) => ({ id: n.id, gap: Math.abs(middle(n.line) - middle(line)), height: n.line.y1 - n.line.y0 }))
       .sort((a, b) => a.gap - b.gap);
     const [first] = near;
@@ -227,6 +235,28 @@ export function showsForeignItems(lines: CaptureLine[]): boolean {
   });
 }
 const INVENTORY_TITLE = titled('inventaire');
+const STORAGE_TITLE = titled('inventaire|banque|coffre');
+/** La grille de cases est sous un titre « Inventaire », « Banque » ou « Coffre » : sinon elle peut être n'importe quoi. */
+export function isStorageGrid(lines: CaptureLine[], grid: CaptureReading['grid']): boolean {
+  if (!grid) return false;
+  const width = grid.x1 - grid.x0;
+  return lines.some((l) => {
+    const middle = (l.x0 + l.x1) / 2;
+    return STORAGE_TITLE.test(normalize(l.text)) && l.y1 <= grid.y0 + (l.y1 - l.y0) && middle > grid.x0 - width * 1.5 && middle < grid.x1 + width * 0.2;
+  });
+}
+
+/** Fenêtre à lire : celle choisie par le joueur, sinon celle liée au personnage. Jamais devinée. */
+export function pickDofusWindow(
+  windows: DofusWindowInfo[], profile: Pick<CharacterProfile, 'name' | 'dofusWindowTitle'>, chosen: string
+): DofusWindowInfo | null {
+  const name = normalize(profile.name);
+  const found = windows.filter((w) => windowKey(w) === chosen);
+  const linked = windows.filter((w) => normalize(w.MainWindowTitle.split(' - ')[0]) === name);
+  const saved = windows.filter((w) => w.MainWindowTitle === profile.dofusWindowTitle);
+  return [found, linked, saved].find((list) => list.length === 1)?.[0] ?? null;
+}
+export const windowKey = (w: DofusWindowInfo) => `${w.Id}|${w.MainWindowTitle}`;
 
 export function createReader(catalog: CaptureCatalog) {
   const matchQuest = createMatcher(catalog.quests);
@@ -278,7 +308,8 @@ export function createReader(catalog: CaptureCatalog) {
       for (const { text } of outside) {
         if (CITED.test(text)) continue;
         const item = itemById.get(matchItem(text) ?? -1);
-        if (item) items.set(item[0], { id: item[0], name: item[1], iconUrl: `https://api.dofusdb.fr/img/items/${item[2]}.png` });
+        // « Or » ou « Eau » sortent aussi du bruit lu sur les icônes : trop courts pour être crus
+        if (item && item[1].length > 3) items.set(item[0], { id: item[0], name: item[1] });
       }
       return { ...next, kamas: readKamas(outside) ?? findings.kamas, items: [...items.values()] };
     }
@@ -368,7 +399,12 @@ export function draftToPatch(
 ): Partial<CharacterProfile> {
   const items = new Map((profile.ownedItems ?? []).map((i) => [i.id, i]));
   // L'écran ne donne pas la quantité : celle déjà saisie est conservée
-  for (const item of draft.items) items.set(item.id, { ...items.get(item.id), ...item });
+  for (const item of draft.items) {
+    const old = items.get(item.id);
+    // Une quantité connue reste, sauf si la nouvelle lecture est complète ou prouve qu'il y en a davantage
+    if (old?.qty !== undefined && (item.qty === undefined || (item.atLeast && item.qty <= old.qty))) continue;
+    items.set(item.id, item);
+  }
   return {
     completedQuestIds: union(profile.completedQuestIds, draft.quests),
     completedAchievements: [...new Set([...(profile.completedAchievements ?? []), ...draft.achievements.map((id) => `live-ach-${id}`)])],

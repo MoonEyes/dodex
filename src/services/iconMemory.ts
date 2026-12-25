@@ -10,6 +10,10 @@ export interface IconStack {
   icon: string;
   /** `null` : quantité illisible, à vérifier. */
   qty: number | null;
+  /** Une pile au moins n'a pas pu être lue : `qty` est un minimum. */
+  atLeast?: boolean;
+  /** Nombre de piles vues ensemble. */
+  piles: number;
   itemId: number | null;
   /** Quantité saisie par le joueur : les lectures suivantes ne la changent plus. */
   edited?: boolean;
@@ -88,19 +92,34 @@ export function createRecognizer(memory: IconMemory): (print: number[]) => numbe
   };
 }
 
+type Count = { qty: number | null; atLeast?: boolean; piles: number };
+/** Le total n'est exact que si la lecture montrant le plus de piles les a toutes lues. */
+function bestOf(old: Count, now: Count): Count {
+  const qty = old.qty === null && now.qty === null ? null : Math.max(old.qty ?? 0, now.qty ?? 0);
+  const piles = Math.max(old.piles, now.piles);
+  const exact = [old, now].some((c) => c.qty !== null && c.qty === qty && !c.atLeast && c.piles === piles);
+  return { qty, piles, atLeast: qty !== null && !exact };
+}
+
 /** Ajoute les cases d'une capture à celles déjà vues : les piles d'une même icône s'additionnent, le défilement ne compte pas double. */
 export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => number | null): IconStack[] {
-  const seen: { print: number[]; icon: string; qty: number | null }[] = [];
+  const seen: { print: number[]; icon: string; qty: number | null; atLeast?: boolean; piles: number }[] = [];
   for (const slot of slots) {
     const same = seen.find((s) => distance(s.print, slot.print) <= SAME);
-    if (!same) seen.push({ print: slot.print, icon: slot.icon, qty: slot.qty });
-    else same.qty = same.qty === null || slot.qty === null ? null : same.qty + slot.qty;
+    if (!same) {
+      seen.push({ print: slot.print, icon: slot.icon, qty: slot.qty, piles: 1 });
+      continue;
+    }
+    // 10 et une pile illisible : au moins 10
+    if (same.qty === null || slot.qty === null) same.atLeast = true;
+    if (same.qty !== null || slot.qty !== null) same.qty = (same.qty ?? 0) + (slot.qty ?? 0);
+    same.piles += 1;
   }
   const next = [...stacks];
   for (const s of seen) {
     const i = next.findIndex((o) => distance(o.print, s.print) <= SAME);
     if (i < 0) next.push({ ...s, key: next.reduce((max, o) => Math.max(max, o.key), 0) + 1, itemId: recognize(s.print) });
-    else if (!next[i].edited && s.qty !== null && s.qty > (next[i].qty ?? 0)) next[i] = { ...next[i], qty: s.qty };
+    else if (!next[i].edited) next[i] = { ...next[i], ...bestOf(next[i], s) };
   }
   return next;
 }
@@ -109,7 +128,7 @@ export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (
 export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog, 'items'>): OwnedItem[] {
   const byId = new Map(catalog.items.map((i) => [i[0], i]));
   const items = new Map<number, OwnedItem>();
-  for (const { itemId, qty, removed } of stacks) {
+  for (const { itemId, qty, atLeast, removed } of stacks) {
     const item = itemId === null || removed ? undefined : byId.get(itemId);
     if (!item) continue;
     const old = items.get(item[0]);
@@ -117,8 +136,8 @@ export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog,
     items.set(item[0], {
       id: item[0],
       name: item[1],
-      iconUrl: `https://api.dofusdb.fr/img/items/${item[2]}.png`,
       ...(total === undefined ? {} : { qty: total }),
+      ...(total !== undefined && (atLeast || qty === null || old?.atLeast || (old && old.qty === undefined)) ? { atLeast: true } : {}),
     });
   }
   return [...items.values()];

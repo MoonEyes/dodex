@@ -39,7 +39,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
   }, [query, catalog, readItems, stacks]);
 
   const change = (key: number, patch: Partial<IconStack>) => onChange(all.map((s) => (s.key === key ? { ...s, ...patch } : s)));
-  const toCheck = stacks.filter((s) => s.itemId === null || s.qty === null).length;
+  const toCheck = stacks.filter((s) => s.itemId === null || s.qty === null || s.atLeast).length;
 
   return (
     <div style={{ padding: 11, borderRadius: 8, background: 'rgba(0,0,0,0.32)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -57,17 +57,17 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
               key={s.key}
               type="button"
               aria-pressed={s.key === openKey}
-              aria-label={`${name}, quantité ${s.qty ?? 'à vérifier'}`}
+              aria-label={`${name}, quantité ${s.qty === null ? 'à vérifier' : s.atLeast ? `au moins ${s.qty}, à vérifier` : s.qty}`}
               title={name}
               onClick={() => { setOpenKey(s.key === openKey ? null : s.key); setQuery(''); }}
               style={{
                 position: 'relative', width: 46, height: 46, padding: 0, borderRadius: 7, cursor: 'pointer', background: 'none', overflow: 'hidden',
-                border: `2px solid ${s.itemId === null || s.qty === null ? DOUBT : s.key === openKey ? 'var(--kg-accent)' : 'transparent'}`,
+                border: `2px solid ${s.itemId === null || s.qty === null || s.atLeast ? DOUBT : s.key === openKey ? 'var(--kg-accent)' : 'transparent'}`,
               }}
             >
               <img src={s.icon} alt="" style={{ width: '100%', height: '100%' }} />
-              <span className="tabular-nums" style={{ position: 'absolute', right: 0, bottom: 0, padding: '0 3px', fontSize: 10, fontWeight: 700, background: 'rgba(0,0,0,0.8)', color: s.qty === null ? DOUBT : '#fff' }}>
-                {s.qty ?? '?'}
+              <span className="tabular-nums" style={{ position: 'absolute', right: 0, bottom: 0, padding: '0 3px', fontSize: 10, fontWeight: 700, background: 'rgba(0,0,0,0.8)', color: s.qty === null || s.atLeast ? DOUBT : '#fff' }}>
+                {s.qty === null ? '?' : `${s.qty}${s.atLeast ? '+?' : ''}`}
               </span>
             </button>
           );
@@ -92,7 +92,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
               value={open.qty ?? ''}
               onChange={(e) => {
                 const typed = e.target.value.replace(/\D/g, '');
-                change(open.key, { edited: true, qty: typed ? Math.min(1_000_000, Number(typed)) : null });
+                change(open.key, { edited: true, atLeast: false, qty: typed ? Math.min(1_000_000, Number(typed)) : null });
               }}
               style={{ width: 80, textAlign: 'right' }}
             />
@@ -107,6 +107,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
               </button>
             ))}
           </div>
+          {open.atLeast && <span style={{ fontSize: 11, color: DOUBT }}>Une pile n'a pas pu être lue : tu en as au moins {open.qty}. Saisis le total pour corriger.</span>}
           {open.itemId !== null && twins.has(open.itemId) && (
             <span style={{ fontSize: 11, color: DOUBT }}>D'autres objets ont la même icône : vérifie que c'est bien « {names.get(open.itemId)} ».</span>
           )}

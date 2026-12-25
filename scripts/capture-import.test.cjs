@@ -8,7 +8,7 @@ const ts = require('typescript');
 const file = path.join(__dirname, '..', 'src', 'services', 'captureImport.ts');
 const mod = new Module(file, module);
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { NO_FINDINGS, createMatcher, createReader, draftToPatch, readWindowTitle, settleAchievements, settlePending, showsForeignItems, toDraft } = mod.exports;
+const { NO_FINDINGS, createMatcher, createReader, draftToPatch, isStorageGrid, pickDofusWindow, readWindowTitle, settleAchievements, settlePending, showsForeignItems, toDraft, windowKey } = mod.exports;
 const catalog = require('../src/data/captureCatalog.json');
 const capture = require('../electron/capture.cjs');
 
@@ -208,4 +208,68 @@ test('un décor animé ne relance pas la lecture, une image unie est signalée',
 test('la capture n’agit jamais dans le jeu et n’écrit aucun fichier', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'electron', 'capture.cjs'), 'utf8');
   assert.doesNotMatch(source, /sendToHelper|SendKeys|clipboard|writeFile|https?:|fetch\(/);
+});
+
+test('seule la fenêtre du personnage est choisie sans demander', () => {
+  const win = (Id, name) => ({ Id, ProcessName: 'Dofus', MainWindowTitle: `${name} - Feca - 3.7 - Release` });
+  const lyra = { name: 'Lyra', dofusWindowTitle: '' };
+  const [a, b] = [win(1, 'Lyra'), win(2, 'Borak')];
+  assert.equal(pickDofusWindow([b], lyra, ''), null);
+  assert.equal(pickDofusWindow([a, b], lyra, ''), a);
+  assert.equal(pickDofusWindow([a, b], lyra, windowKey(b)), b);
+  assert.equal(pickDofusWindow([a, win(3, 'Lyra')], lyra, ''), null);
+  // Le même processus passe à un autre personnage : le choix précédent ne vaut plus
+  assert.equal(pickDofusWindow([win(2, 'Autre')], lyra, windowKey(b)), null);
+  assert.equal(pickDofusWindow([b], { ...lyra, dofusWindowTitle: b.MainWindowTitle }, ''), b);
+});
+
+test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', async () => {
+  const title = 'Lyra - Feca';
+  const win = (Id, Handle) => ({ Id, Handle, ProcessName: 'Dofus', MainWindowTitle: title });
+  assert.deepEqual(capture.pickWindow([win(1, 50)], { title, id: 1 }), { title, id: 1, handle: 50 });
+  assert.equal(capture.pickWindow([win(2, 60)], { title, id: 1 }).status, 'not-found');
+  assert.equal(capture.pickWindow([win(1, 50), win(2, 60)], { title, id: 1 }).status, 'ambiguous');
+  assert.equal(capture.pickWindow([], { title, id: 1 }).status, 'not-found');
+  const [game, other] = [{ id: 'window:50:0', name: title }, { id: 'window:60:0', name: title }];
+  assert.equal(capture.pickSource([other, game], { title, handle: 50 }).source, game);
+  assert.equal(capture.pickSource([other], { title, handle: 50 }).status, 'not-found');
+  assert.equal(capture.pickSource([other, game], { title }).status, 'ambiguous');
+  const deps = {
+    desktopCapturer: { getSources: async () => [other] },
+    screen: { getPrimaryDisplay: () => ({ size: { width: 1920, height: 1080 }, scaleFactor: 1 }) },
+  };
+  assert.equal((await capture.readWindow(deps, { title, id: 1, handle: 50 })).status, 'not-found');
+});
+
+test('une preuve d’une autre colonne, trop loin ou impossible laisse le succès sans preuve', () => {
+  const read = (...lines) => readAll([[at('Succès', 0), ...lines]]);
+  const proven = read(at('Goules', 2), at('5/5', 2, 300));
+  assert.deepEqual(proven.achievements, [11]);
+  assert.deepEqual(read(at('Goules', 2), at('6/5', 2, 300)).achievements, []);
+  assert.deepEqual(read(at('Goules', 2, 400), at('5/5', 2, 10)).achievements, []);
+  assert.deepEqual(read(at('Goules', 2), at('5/5', 2, 1500)).achievements, []);
+  const columns = read(at('Goules', 2), at('Araknes', 2, 300), at('5/5', 2, 600));
+  assert.deepEqual(columns.achievements, [12]);
+  assert.deepEqual(columns.unprovenAchievements, [11]);
+});
+
+test('une grille sans titre d’inventaire ou de banque au-dessus d’elle est ignorée', () => {
+  const grid = { x0: 500, y0: 300, x1: 800, y1: 700 };
+  for (const title of ['Inventaire', '# Banque B', 'Coffre']) assert.equal(isStorageGrid([at(title, 3, 550)], grid), true, title);
+  assert.equal(isStorageGrid([at('Inventaire', 3, 1500)], grid), false);
+  assert.equal(isStorageGrid([at('Inventaire', 15, 550)], grid), false);
+  assert.equal(isStorageGrid([at('Sorts', 3, 550)], grid), false);
+  assert.equal(isStorageGrid([at('Inventaire', 3, 550)], undefined), false);
+});
+
+test('une quantité partielle ne remplace pas une quantité connue plus grande', () => {
+  const patch = (old, qty, atLeast) => draftToPatch({ completedQuestIds: [], completedAchievements: [], ownedItems: [{ id: 1, name: 'Bois', ...old }] }, { ...toDraft(NO_FINDINGS, small), items: [{ id: 1, name: 'Bois', qty, atLeast }] }).ownedItems[0];
+  assert.equal(patch({ qty: 30 }, 10, true).qty, 30);
+  assert.deepEqual(patch({ qty: 5 }, 10, true), { id: 1, name: 'Bois', qty: 10, atLeast: true });
+  assert.equal(patch({ qty: 30 }, 10).qty, 10);
+});
+
+test('un nom d’objet de deux ou trois lettres, trop proche du bruit, n’est pas retenu', () => {
+  const read = createReader({ ...small, items: [[1, 'Or', 1], [2, 'Gelano', 2]] });
+  assert.deepEqual(read(screen('Inventaire', 'Or', 'Gelano'), NO_FINDINGS, 'Lyra').items.map((i) => i.name), ['Gelano']);
 });
