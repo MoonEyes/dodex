@@ -53,6 +53,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [stacks, setStacks] = useState<IconStack[]>([]);
   const [hovering, setHovering] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
+  const [skippedGrid, setSkippedGrid] = useState(false);
+  const [dim, setDim] = useState(0);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
   const [confirmed, setConfirmed] = useState(false);
   const sourceRef = useRef('');
@@ -91,6 +93,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setConfirmed(false);
       setHovering(false);
       setTooSmall(false);
+      setSkippedGrid(false);
+      setDim(0);
     }
     sourceRef.current = sourceKey;
     let active = true;
@@ -107,9 +111,13 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           const lines = reading.lines ?? [];
           setFindings((previous) => readLines(lines, previous, profile.name, reading.questTab));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
-          const slots = isStorageGrid(lines, reading.grid) ? reading.slots ?? [] : [];
+          const grids = reading.grids ?? [];
+          const owned = grids.filter((g) => isStorageGrid(lines, g.area, grids.filter((o) => o !== g).map((o) => o.area)));
+          const slots = owned.flatMap((g) => g.slots);
           const covered = slots.length > 0 && showsItemName(lines);
           setHovering(covered);
+          setDim(owned.reduce((sum, g) => sum + g.dim, 0));
+          setSkippedGrid(owned.length > 0 && owned.length < grids.length);
           setTooSmall(slots.length > 0 && !!reading.tooSmall);
           if (slots.length && !covered && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
         }
@@ -251,6 +259,13 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
 
         {tooSmall && (
           <p style={{ fontSize: 11.5, color: '#fbbf24' }}>Les cases sont trop petites pour lire les quantités : agrandis l'interface dans les options de Dofus, ou écris-les à la main.</p>
+        )}
+
+        {skippedGrid && (
+          <p style={{ fontSize: 11.5, color: '#fbbf24' }}>Une seconde fenêtre d'objets est ouverte, mais son titre est illisible : elle n'est pas lue. Dégage son titre ou déplace-la un peu.</p>
+        )}
+        {dim > 0 && (
+          <p style={{ fontSize: 11.5, color: '#fbbf24' }}>{dim > 1 ? `${dim} objets affichés sont trop sombres pour être reconnus : survole-les pour faire lire leur nom.` : 'Un objet affiché est trop sombre pour être reconnu : survole-le pour faire lire son nom.'}</p>
         )}
 
         {catalog && stacks.some((s) => !s.removed) && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}

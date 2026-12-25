@@ -285,6 +285,17 @@ test('une grille sans titre d’inventaire ou de banque au-dessus d’elle est i
   assert.equal(isStorageGrid([at('Inventaire', 4, 550)], undefined), false);
 });
 
+test('coffre ouvert à côté du sac : chaque grille a besoin de son propre titre', () => {
+  const [chest, bag] = [{ x0: 100, y0: 300, x1: 500, y1: 700 }, { x0: 600, y0: 300, x1: 1000, y1: 700 }];
+  const both = [at('laventaire', 4, 200), at('Imventaïre &', 4, 700)];
+  assert.deepEqual([isStorageGrid(both, chest, [bag]), isStorageGrid(both, bag, [chest])], [true, true]);
+  // Titre du sac illisible : celui du coffre ne vaut pas pour lui
+  assert.deepEqual([isStorageGrid([both[0]], chest, [bag]), isStorageGrid([both[0]], bag, [chest])], [true, false]);
+  const shop = [at('Hôtel de vente', 4, 200), both[1]];
+  assert.deepEqual([isStorageGrid(shop, chest, [bag]), isStorageGrid(shop, bag, [chest])], [false, true]);
+  assert.equal(isStorageGrid([at('Aventure', 4, 200)], chest), false);
+});
+
 test('une quantité partielle ne remplace pas une quantité connue plus grande', () => {
   const patch = (old, qty, atLeast) => draftToPatch({ completedQuestIds: [], completedAchievements: [], ownedItems: [{ id: 1, name: 'Bois', ...old }] }, { ...toDraft(NO_FINDINGS, small), items: [{ id: 1, name: 'Bois', qty, atLeast }] }).ownedItems[0];
   assert.equal(patch({ qty: 30 }, 10, true).qty, 30);

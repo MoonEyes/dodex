@@ -14,7 +14,7 @@ const { missingBeforeStep, setCount, soulStonesFor, suggestMonsters } = service(
 const { findCrafts } = service('crafts');
 const { goalProgress } = service('goals');
 const icons = service('iconMemory');
-const { READABLE_SIDE, findGrid, fingerprint, quantityStrips } = require('../electron/slots.cjs');
+const { READABLE_SIDE, findGrid, findGrids, fingerprint, itemCells, quantityStrips } = require('../electron/slots.cjs');
 const catalog = require('../src/data/captureCatalog.json');
 const recipes = require('../src/data/recipes.json');
 
@@ -127,6 +127,24 @@ test('la grille de l’inventaire est repérée, un écran sans cases ne donne r
   assert.ok(Math.abs(grid.cells[0].x - 200) <= 2 && Math.abs(grid.cells[0].y - 60) <= 2);
   assert.equal(findGrid(Buffer.alloc(W * H * 4, 90), W, H), null);
   assert.equal(findGrid(draw(board.slice(0, 5)), W, H), null);
+});
+
+test('coffre et sac ouverts ensemble : les deux grilles sont trouvées, pas une barre de petites cases', () => {
+  const one = draw(board);
+  const wide = W * 2 + 40;
+  const px = Buffer.alloc(wide * H * 4, 60);
+  for (let y = 0; y < H; y += 1) for (const x of [0, W + 17]) one.copy(px, (y * wide + x) * 4, y * W * 4, (y + 1) * W * 4);
+  const grids = findGrids(px, wide, H);
+  assert.deepEqual(grids.map((g) => [g.columns, g.rows]), [[6, 4], [6, 4]]);
+  assert.deepEqual(grids.map((g) => Math.round((g.cells[0].x - 200) / 10) * 10).sort((a, b) => a - b), [0, Math.round((W + 17) / 10) * 10]);
+  assert.equal(findGrids(one, W, H).length, 1);
+});
+
+test('un texte posé après les objets n’est pas un objet, une case sombre entre deux est signalée', () => {
+  const cells = (text) => [...text].map((c) => (c === 'o' ? [1] : null));
+  assert.deepEqual(itemCells(cells('oo.oo' + 'o....' + '.....' + '...oo'), 5), { end: 6, dim: 1 });
+  assert.deepEqual(itemCells(cells('ooooo' + 'ooo..'), 5), { end: 8, dim: 0 });
+  assert.deepEqual(itemCells(cells('.....' + '...oo'), 5), { end: 0, dim: 0 });
 });
 
 test('une icône garde son empreinte malgré le fond, la quantité et la position', () => {

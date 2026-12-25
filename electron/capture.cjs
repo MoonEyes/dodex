@@ -1,7 +1,7 @@
 // Lit la fenêtre Dofus par capture d'écran, à la demande de l'import. Aucune action dans le jeu :
 // ni clic, ni touche, ni lecture de la mémoire ou du réseau. L'image reste en mémoire et n'est jamais enregistrée.
 const path = require('node:path');
-const { READABLE_SIDE, findGrid, fingerprint, quantityStrips } = require('./slots.cjs');
+const { READABLE_SIDE, findGrids, fingerprint, itemCells, quantityStrips } = require('./slots.cjs');
 
 const MAX_SIDE = 2560;
 // Assez fin pour qu'une seule ligne de texte différente se voie
@@ -171,26 +171,30 @@ async function readQuantities(nativeImage, worker, strips) {
 // Les barres de sorts et de raccourcis sont aussi des grilles, mais n'ont que deux ou trois rangées
 const MIN_ROWS = 4;
 
-async function readSlots(nativeImage, image) {
+async function readGrids(nativeImage, image) {
   const { width, height } = image.getSize();
   const pixels = image.toBitmap();
-  const grid = findGrid(pixels, width, height);
-  if (!grid || grid.rows < MIN_ROWS) return { slots: [], tooSmall: false };
-  const tooSmall = grid.side < READABLE_SIDE;
-  const strips = quantityStrips(pixels, width, grid.cells, grid.side);
-  const cells = grid.cells
-    .map((cell, i) => ({ ...cell, strip: strips[i], print: fingerprint(pixels, width, cell, grid.side, strips[i].box) }))
-    .filter((c) => c.print);
-  if (!cells.length) return { slots: [], tooSmall };
-  const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip));
-  const slots = cells.map((cell, i) => ({
-    print: cell.print,
-    qty: quantities[i],
-    icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
-  }));
-  const last = grid.cells[grid.cells.length - 1];
-  const area = { x0: grid.cells[0].x, y0: grid.cells[0].y, x1: last.x + grid.side, y1: last.y + grid.side };
-  return { slots, tooSmall, area };
+  const found = findGrids(pixels, width, height).filter((grid) => grid.rows >= MIN_ROWS);
+  const grids = [];
+  for (const grid of found) {
+    const strips = quantityStrips(pixels, width, grid.cells, grid.side);
+    const prints = grid.cells.map((cell, i) => fingerprint(pixels, width, cell, grid.side, strips[i].box));
+    const { end, dim } = itemCells(prints, grid.columns);
+    const cells = grid.cells.map((cell, i) => ({ ...cell, strip: strips[i], print: prints[i] })).slice(0, end).filter((c) => c.print);
+    if (!cells.length) continue;
+    const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip));
+    const last = grid.cells[grid.cells.length - 1];
+    grids.push({
+      dim,
+      slots: cells.map((cell, i) => ({
+        print: cell.print,
+        qty: quantities[i],
+        icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
+      })),
+      area: { x0: grid.cells[0].x, y0: grid.cells[0].y, x1: last.x + grid.side, y1: last.y + grid.side },
+    });
+  }
+  return { grids, tooSmall: found.some((grid) => grid.side < READABLE_SIDE) };
 }
 
 const TABS = [['running', /^en ?cours \(\d+\)$/], ['finished', /^terminees \(\d+\)$/], ['hidden', /^masquees \(\d+\)$/]];
@@ -258,12 +262,12 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
   const lines = await recognize(prepare(nativeImage, source.thumbnail));
-  const { slots, tooSmall, area } = await readSlots(nativeImage, source.thumbnail);
+  const { grids: found, tooSmall } = await readGrids(nativeImage, source.thumbnail);
   const factor = zoomOf(source.thumbnail.getSize().height);
-  const grid = area && Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor]));
+  const grids = found.map(({ area, ...grid }) => ({ ...grid, area: Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor])) }));
   lastProbe = probe;
   const questTab = readQuestTab(lines, source.thumbnail.toBitmap(), source.thumbnail.getSize(), factor);
-  return { status: 'read', lines, slots, tooSmall, grid, questTab };
+  return { status: 'read', lines, grids, tooSmall, questTab };
 }
 
-module.exports = { pickSource, pickWindow, readQuestTab, readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };

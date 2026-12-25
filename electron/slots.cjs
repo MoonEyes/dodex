@@ -4,6 +4,7 @@
 const MIN_SIDE = 26;
 const MAX_SIDE = 150;
 const MIN_CELLS = 8;
+const MAX_GRIDS = 3;
 const BLOCKS = 10;
 // En dessous, les chiffres sont trop petits pour être lus sans erreur
 const READABLE_SIDE = 48;
@@ -90,22 +91,39 @@ function regular(positions, side) {
 }
 
 /** @returns {{x:number,y:number,side:number,columns:number,rows:number,cells:{x:number,y:number}[]}|null} */
-function findGrid(pixels, width, height) {
+const findGrid = (pixels, width, height) => findGrids(pixels, width, height)[0] ?? null;
+
+/** Les grilles visibles, la plus complète d'abord. Un coffre ouvert en montre deux : le sien et celle du sac. */
+function findGrids(pixels, width, height) {
   const grey = toGrey(pixels, width * height);
   // Cadres nets, puis cadres adoucis par une mise à l'échelle : garder la grille la plus complète
-  return [5, 3].map((contrast) => gridAt(grey, width, height, contrast))
-    .reduce((a, b) => (b && (!a || b.cells.length > a.cells.length) ? b : a));
+  const views = [5, 3].map((contrast) => {
+    const upright = findEdges(grey, width, height, 1, width, contrast);
+    const level = findEdges(grey, height, width, width, 1, contrast);
+    const squares = [
+      ...pairEdges(upright).map((s) => ({ cx: s.lane + s.side / 2, cy: s.mid, side: s.side })),
+      ...pairEdges(level).map((s) => ({ cx: s.mid, cy: s.lane + s.side / 2, side: s.side })),
+    ];
+    return { upright, level, squares };
+  });
+  const grids = [];
+  while (grids.length < MAX_GRIDS) {
+    const next = views.map((view) => gridAt(view, width, height, grids[0]?.side))
+      .reduce((a, b) => (b && (!a || b.cells.length > a.cells.length) ? b : a));
+    if (!next) break;
+    grids.push(next);
+    const [first, last] = [next.cells[0], next.cells[next.cells.length - 1]];
+    const free = (s) => s.cx < first.x || s.cx > last.x + next.side || s.cy < first.y - next.side || s.cy > last.y + next.side * 2;
+    for (const view of views) view.squares = view.squares.filter(free);
+  }
+  return grids;
 }
 
-function gridAt(grey, width, height, contrast) {
-  const upright = findEdges(grey, width, height, 1, width, contrast);
-  const level = findEdges(grey, height, width, width, 1, contrast);
-  const squares = [
-    ...pairEdges(upright).map((s) => ({ cx: s.lane + s.side / 2, cy: s.mid, side: s.side })),
-    ...pairEdges(level).map((s) => ({ cx: s.mid, cy: s.lane + s.side / 2, side: s.side })),
-  ];
+/** `like` : le jeu dessine toutes ses cases à la même taille, le reste (équipement, menus) n'est pas un coffre. */
+function gridAt({ upright, level, squares }, width, height, like) {
   let best = null;
   for (let size = MIN_SIDE; size <= MAX_SIDE; size += Math.max(1, Math.round(size * 0.04))) {
+    if (like && Math.abs(size - like) > like * 0.08) continue;
     const same = squares.filter((s) => Math.abs(s.side - size) <= Math.max(1.5, size * 0.05));
     // Le même carré est vu par plusieurs bords voisins : n'en garder qu'un
     const found = new Map();
@@ -235,6 +253,16 @@ function fingerprint(pixels, width, cell, side, digits = null) {
   return Array.from(sums, (v) => Math.min(255, Math.round(v / full)));
 }
 
+/**
+ * Le jeu range les objets sans trou : après une rangée entière de cases vides, ce qui ressemble à une icône est
+ * un texte posé sur la grille. `dim` : cases sans icône visible entre deux objets, donc des objets trop sombres.
+ */
+function itemCells(prints, columns) {
+  let end = 0;
+  for (let i = 0; i < prints.length && i - end < columns; i += 1) if (prints[i]) end = i + 1;
+  return { end, dim: prints.slice(0, end).filter((p) => !p).length };
+}
+
 /** Groupes de points qui se touchent, avec leur cadre. */
 function blobs(ink, width, height, floor) {
   const seen = new Uint8Array(width * height);
@@ -351,4 +379,4 @@ function quantityStrips(pixels, width, cells, side) {
   });
 }
 
-module.exports = { READABLE_SIDE, findGrid, fingerprint, quantityStrips };
+module.exports = { READABLE_SIDE, findGrid, findGrids, fingerprint, itemCells, quantityStrips };

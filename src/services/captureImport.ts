@@ -1,4 +1,4 @@
-import type { CaptureLine, CaptureReading, CharacterProfile, DofusWindowInfo, OwnedItem } from '../types/dofus';
+import type { CaptureArea, CaptureLine, CaptureReading, CharacterProfile, DofusWindowInfo, OwnedItem } from '../types/dofus';
 
 /** [id, nom, quêtes prouvées] : préalables d'une quête, ou quêtes qui composent un succès. */
 type Entry = [id: number, name: string, quests: number[]];
@@ -251,23 +251,36 @@ export function showsForeignItems(lines: CaptureLine[]): boolean {
     return !isButton;
   });
 }
-const INVENTORY_TITLE = titled('inventaire');
-const STORAGE_TITLE = titled('inventaire|banque|coffre');
+// Le titre, en gras sur fond rouge, est souvent lu avec une ou deux lettres fausses : « Imventaire », « laventaire »
+const INVENTORY = '[a-z]{1,3}venta[a-z]{1,2}e';
+const INVENTORY_TITLE = titled(INVENTORY);
+const STORAGE_TITLE = titled(`${INVENTORY}|banque|coffre`);
 /** Titres des autres fenêtres du jeu : ce qu'elles montrent ne prouve ni un succès ni un objet possédé. */
 const OTHER_TITLE = titled('(?:mes )?sorts|personnage|metiers|amis|guilde|alliances?|montures?|elevage|hotel (?:de|des) ventes?|boutique|concasseur|bestiaire|echange|artisanat|atelier');
-/** Le titre de fenêtre le plus proche au-dessus de la grille est « Inventaire », « Banque » ou « Coffre ». */
-export function isStorageGrid(lines: CaptureLine[], grid: CaptureReading['grid']): boolean {
-  if (!grid) return false;
+/** Éloignement d'un titre de fenêtre placé au-dessus de la grille, `Infinity` s'il ne peut pas être le sien. */
+function titleDistance(l: CaptureLine, grid: CaptureArea): number {
   const width = grid.x1 - grid.x0;
+  const middle = (l.x0 + l.x1) / 2;
+  const up = grid.y0 - l.y1;
+  if (up < l.y0 - l.y1 || up > width * 0.6) return Infinity;
+  const away = Math.hypot(Math.max(0, grid.x0 - middle, middle - grid.x1), up);
+  return away < width ? away : Infinity;
+}
+
+/**
+ * Le titre de fenêtre le plus proche au-dessus de la grille est « Inventaire », « Banque » ou « Coffre ».
+ * Un titre plus proche d'une autre grille ne compte pas : il nomme la fenêtre d'à côté.
+ */
+export function isStorageGrid(lines: CaptureLine[], grid: CaptureArea | undefined, others: CaptureArea[] = []): boolean {
+  if (!grid) return false;
   let nearest = { away: Infinity, storage: false };
   for (const l of lines) {
     const text = normalize(l.text);
     const storage = STORAGE_TITLE.test(text);
-    const middle = (l.x0 + l.x1) / 2;
-    const up = grid.y0 - l.y1;
-    if ((!storage && !OTHER_TITLE.test(text)) || up < l.y0 - l.y1 || up > width * 0.6) continue;
-    const away = Math.hypot(Math.max(0, grid.x0 - middle, middle - grid.x1), up);
-    if (away < width && (away < nearest.away || (away === nearest.away && !storage))) nearest = { away, storage };
+    if (!storage && !OTHER_TITLE.test(text)) continue;
+    const away = titleDistance(l, grid);
+    if (away === Infinity || others.some((o) => titleDistance(l, o) < away)) continue;
+    if (away < nearest.away || (away === nearest.away && !storage)) nearest = { away, storage };
   }
   return nearest.storage;
 }
