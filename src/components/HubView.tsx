@@ -25,6 +25,7 @@ import { getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
+import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
@@ -90,6 +91,8 @@ export const HubView: React.FC<HubViewProps> = ({
   const recommendedStuff = (preferred.length ? preferred : eligible)
     .sort((a,b) => requiredLevel(b)-requiredLevel(a))[0] ??
     [...META_STUFFS].sort((a,b)=>requiredLevel(a)-requiredLevel(b))[0];
+
+  const recommendedStats = useStuffStats([recommendedStuff]).stats?.get(recommendedStuff.id);
 
   // Live Daily + 7-Day Upcoming Almanax (with per-day "Acheté / Préparé" monocompte checklist!)
   const [almanax, setAlmanax] = useState<DailyAlmanax | null>(null);
@@ -308,7 +311,7 @@ export const HubView: React.FC<HubViewProps> = ({
                 <Shield size={10} /> {recommendedStuff.levelBracket > profile.level ? 'Prochain palier' : 'Équipement conseillé'}
               </span>
               <span className="dofus-badge">
-                {recommendedStuff.statsSummary.pa}/{recommendedStuff.statsSummary.pm} • Niv. {recommendedStuff.levelBracket}
+                {recommendedStats ? `${recommendedStats.pa}/${recommendedStats.pm} • ` : ''}Niv. {requiredLevel(recommendedStuff)}
               </span>
             </div>
             <h3 className="font-dofus" style={{ fontSize: 15, color: '#fff', marginTop: 9 }}>

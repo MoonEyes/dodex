@@ -2,7 +2,7 @@ import { Inspection } from './Inspection';
 import { FilterGroup, ChoicePanel, SectionNav } from './EclipseNav';
 import { workshop } from './NavigationItems';
 import './Equipment.css';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -61,13 +61,14 @@ import {
   resolveDofusBookTextImport,
   searchEquipmentItems,
 } from '../services/dofusdb';
+import { activeBonuses, computeBuildStats } from '../utils/buildStats';
 import { CharacterColors } from '../services/characterRenderer';
 import { DofusPicker, PickerOption } from './DofusPicker';
 import { DofusTooltip } from './DofusTooltip';
 import { CraftOverlayModal } from './CraftOverlayModal';
 import { DofusUnityCanvas, getOfficialUnityColors } from './DofusUnityCanvas';
 import { ComparableBuild, StuffComparator } from './StuffComparator';
-import { CommunityBuild, CommunityCatalog, SEED_COMMUNITY_BUILDS } from './CommunityCatalog';
+import { CommunityBuild, CommunityCatalog, REMOVED_EXAMPLE_IDS } from './CommunityCatalog';
 import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './CosmeticShowroom';
 import { DamageSimulator } from './DamageSimulator';
 import { ForgemagieView } from './ForgemagieView';
@@ -204,12 +205,12 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       const raw = localStorage.getItem(STORAGE_COMMUNITY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed.filter((b) => !REMOVED_EXAMPLE_IDS.has(b?.id));
       }
     } catch {
       // ignore
     }
-    return SEED_COMMUNITY_BUILDS;
+    return [];
   });
 
   useEffect(() => {
@@ -271,6 +272,10 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
   const [armoryStatId, setArmoryStatId] = useState<number | null>(null);
   const [swapResults, setSwapResults] = useState<LiveItemDetail[]>([]);
   const [searchingSwap, setSearchingSwap] = useState(false);
+  const [swapPage, setSwapPage] = useState({ total: 0, nextSkip: 0, key: '' });
+  const [allLevels, setAllLevels] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [swapError, setSwapError] = useState(false);
 
   useEffect(() => {
     if (initialStuffId) {
@@ -389,156 +394,44 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
     };
   }, [allEquippedIds.join(',')]);
 
-  // Active Set Bonuses
-  const activeSetBonuses = useMemo(() => {
-    const counts = new Map<number, number>();
-    const seenItems = new Set<number>();
-    for (const sl of ALL_SLOTS) {
-      const it = getSlotItem(sl);
-      if (!it || seenItems.has(it.dofusdbId)) continue;
-      seenItems.add(it.dofusdbId);
-      const det = itemDetailsMap.get(it.dofusdbId);
-      if (det && det.itemSetId > 0) {
-        counts.set(det.itemSetId, (counts.get(det.itemSetId) || 0) + 1);
-      }
-    }
-    const list: { set: LiveItemSet; count: number; total: number; bonus: { stats: string[]; numericStats: Record<number, number> } }[] = [];
-    counts.forEach((count, setId) => {
-      if (count < 2) return;
-      const s = itemSetsMap.get(setId);
-      if (!s) return;
-      const bonus = s.bonusesByCount[count];
-      if (bonus && (bonus.stats.length > 0 || Object.keys(bonus.numericStats).length > 0)) {
-        list.push({ set: s, count, total: Math.max(count, s.itemIds.length), bonus });
-      }
-    });
-    return list;
-  }, [isCreatorMode, creatorItems, activeMetaStuff, lowCostMode, lowCostVariant, metaOverrides, itemDetailsMap, itemSetsMap]);
+  // Bonus de panoplie et stats : même calcul que le catalogue et le comparateur (utils/buildStats).
+  const activeSetBonuses = useMemo(
+    () => activeBonuses(ALL_SLOTS.map(getSlotItem), itemDetailsMap, itemSetsMap),
+    [isCreatorMode, creatorItems, activeMetaStuff, lowCostMode, lowCostVariant, metaOverrides, itemDetailsMap, itemSetsMap],
+  );
 
-  // Real-Time Stat Engine (Base + Parcho + Capital + Items + Per-Item Exos + Set Bonuses!)
-  const computedStats = useMemo(() => {
-    const lvl = Math.min(200, Math.max(1, activeLevel));
-    const totals: Record<number, number> = {
-      1: lvl >= 100 ? 7 : 6,
-      23: 3,
-      11: 55 + (lvl - 1) * 5,
-      10: parcho ? 100 : 0,
-      15: parcho ? 100 : 0,
-      13: parcho ? 100 : 0,
-      14: parcho ? 100 : 0,
-      12: parcho ? 100 : 0,
-      19: 0,
-      18: 0,
-      25: 0,
-      48: 100,
-      86: 0,
-      49: 0,
-      78: 0,
-      79: 0,
-      33: 0,
-      34: 0,
-      35: 0,
-      36: 0,
-      37: 0,
-      112: 0,
-      114: 0,
-      115: 0,
-    };
+  const computedStats = useMemo(
+    () => computeBuildStats(
+      { level: activeLevel, items: ALL_SLOTS.map(getSlotItem), dofus: [0, 1, 2, 3, 4, 5].map(getDofusItem), parcho, investElement },
+      itemDetailsMap, itemSetsMap,
+    ),
+    [allEquippedIds, itemDetailsMap, itemSetsMap, activeLevel, parcho, investElement, isCreatorMode, creatorItems, metaOverrides, lowCostMode, lowCostVariant],
+  );
 
-    const investBonus = Math.min(300, Math.floor(lvl * 1.5));
-    const vitInvest = Math.max(0, lvl * 5 - investBonus * 2);
-    if (investElement === 'vit') totals[11] += lvl * 5;
-    if (investElement === 'str') { totals[10] += investBonus; totals[11] += vitInvest; }
-    if (investElement === 'int') { totals[15] += investBonus; totals[11] += vitInvest; }
-    if (investElement === 'cha') { totals[13] += investBonus; totals[11] += vitInvest; }
-    if (investElement === 'agi') { totals[14] += investBonus; totals[11] += vitInvest; }
+  // Armurerie : tous les objets équipables de DofusDB, page par page.
+  const armoryTypes = inspectedTarget.kind === 'equip' ? SLOT_TYPE_IDS[inspectedTarget.slot] : [23, 151, 217];
+  const armoryOptions = { maxLevel: allLevels ? 200 : activeLevel, characteristicId: armoryStatId ?? undefined };
+  const armoryKey = JSON.stringify([swapQuery, armoryTypes, armoryOptions]);
+  const armoryKeyRef = useRef(armoryKey);
+  armoryKeyRef.current = armoryKey;
 
-    // Equipment + Per-Item Exos (ALL 9 exo types: PA, PM, PO, Crit, %Sort, %Dist, %Mêlée, %Rés, +Vita!)
-    for (const sl of ALL_SLOTS) {
-      const it = getSlotItem(sl);
-      if (!it) continue;
-      const det = itemDetailsMap.get(it.dofusdbId);
-      if (det) {
-        for (const [k, v] of Object.entries(det.numericStats)) {
-          const cid = Number(k);
-          totals[cid] = (totals[cid] || 0) + v;
-        }
-      }
-      const exoSpec = getExoSpec(it.exo);
-      if (exoSpec) {
-        for (const [k, v] of Object.entries(exoSpec.statEffects)) {
-          const cid = Number(k);
-          totals[cid] = (totals[cid] || 0) + v;
-        }
-      }
-    }
-
-    // Dofus & Trophies
-    for (let i = 0; i < 6; i++) {
-      const d = getDofusItem(i);
-      if (!d) continue;
-      const det = itemDetailsMap.get(d.dofusdbId);
-      if (!det) continue;
-      for (const [k, v] of Object.entries(det.numericStats)) {
-        const cid = Number(k);
-        totals[cid] = (totals[cid] || 0) + v;
-      }
-    }
-
-    // Set Bonuses
-    for (const sb of activeSetBonuses) {
-      for (const [k, v] of Object.entries(sb.bonus.numericStats)) {
-        const cid = Number(k);
-        totals[cid] = (totals[cid] || 0) + v;
-      }
-    }
-
-    return {
-      pa: Math.min(12, totals[1]),
-      pm: Math.min(6, totals[23]),
-      po: Math.min(6, totals[19]),
-      vit: totals[11],
-      str: totals[10],
-      int: totals[15],
-      cha: totals[13],
-      agi: totals[14],
-      puiss: totals[25],
-      sag: totals[12],
-      pp: totals[48] + Math.floor(totals[13] / 10),
-      crit: totals[18],
-      doCrit: totals[86],
-      doSort: totals[112],
-      doDist: totals[114],
-      doMelee: totals[115],
-      soin: totals[49],
-      tacle: totals[79] + Math.floor(totals[14] / 10),
-      fuite: totals[78] + Math.floor(totals[14] / 10),
-      resNeutre: Math.min(50, totals[37]),
-      resTerre: Math.min(50, totals[33]),
-      resFeu: Math.min(50, totals[34]),
-      resEau: Math.min(50, totals[35]),
-      resAir: Math.min(50, totals[36]),
-    };
-  }, [allEquippedIds, itemDetailsMap, activeSetBonuses, activeLevel, parcho, investElement, isCreatorMode, creatorItems, metaOverrides, lowCostMode, lowCostVariant]);
-
-  // Auto-Populated Live DofusDB Armory Search (works even with empty query!)
   useEffect(() => {
     if (studioTab !== 'meta' && studioTab !== 'creator') return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setSearchingSwap(true);
-      const types =
-        inspectedTarget.kind === 'equip' ? SLOT_TYPE_IDS[inspectedTarget.slot] : [23, 151];
-      searchEquipmentItems(swapQuery, types, {
-        maxLevel: activeLevel,
-        characteristicId: armoryStatId ?? undefined,
-        limit: 18,
-      })
+      setSwapError(false);
+      searchEquipmentItems(swapQuery, armoryTypes, armoryOptions)
         .then((res) => {
-          if (!cancelled) setSwapResults(res);
+          if (cancelled) return;
+          setSwapResults(res.items);
+          setSwapPage({ total: res.total, nextSkip: res.nextSkip, key: armoryKey });
         })
         .catch(() => {
-          if (!cancelled) setSwapResults([]);
+          if (cancelled) return;
+          setSwapResults([]);
+          setSwapPage({ total: 0, nextSkip: 0, key: armoryKey });
+          setSwapError(true);
         })
         .finally(() => {
           if (!cancelled) setSearchingSwap(false);
@@ -548,7 +441,21 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [swapQuery, inspectedTarget, activeLevel, armoryStatId, studioTab]);
+  }, [armoryKey, studioTab]);
+
+  const loadMoreItems = () => {
+    const key = armoryKey;
+    setLoadingMore(true);
+    searchEquipmentItems(swapQuery, armoryTypes, { ...armoryOptions, skip: swapPage.nextSkip })
+      .then((res) => {
+        if (armoryKeyRef.current !== key) return;
+        setSwapResults((prev) => [...prev, ...res.items]);
+        setSwapPage({ total: res.total, nextSkip: res.nextSkip, key });
+        setSwapError(false);
+      })
+      .catch(() => setSwapError(true))
+      .finally(() => setLoadingMore(false));
+  };
 
   const handleEquipSwap = (item: LiveItemDetail) => {
     if (inspectedTarget.kind === 'equip') {
@@ -794,7 +701,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       if (res.isUrlOnly && res.detectedUrl) {
         setImportDetectedUrl(res.detectedUrl);
         setImportError(
-          'DofusBook protège son API publique : ouvre le lien ci-dessous, fais Ctrl+A puis Ctrl+C sur la page du stuff, puis clique "Coller & Importer" !'
+          'Un lien seul ne suffit pas : ouvre-le ci-dessous, fais Ctrl+A puis Ctrl+C sur la page du stuff, puis clique "Coller & Importer".'
         );
         return;
       }
@@ -830,7 +737,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
         }
       }
 
-      setCreatorName(`Import DofusBook (${displayCls.name} ${maxLvl})`);
+      setCreatorName(`Import (${displayCls.name} ${maxLvl})`);
       setCreatorLevel(Math.min(200, Math.max(20, maxLvl)));
       setCreatorItems(nextItems);
       setCreatorDofus(nextDofus);
@@ -1150,7 +1057,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   setShowActionsMenu(false);
                 }}
               >
-                <Share2 size={12} /> Import DofusBook
+                <Share2 size={12} /> Importer un stuff
               </button>
               <button
                 type="button"
@@ -1387,7 +1294,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fff' }}>
-                Importateur Universel — DofusBook / Liste d’items / Code DODEX2
+                Importer un stuff — page DofusBook ou Huzounet, liste d’objets, code DODEX2
               </span>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 <button
@@ -1419,7 +1326,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
               className="dofus-input"
               rows={3}
               style={{ fontSize: 11.5, resize: 'vertical', lineHeight: 1.45 }}
-              placeholder="Colle ici un Ctrl+A / Ctrl+C depuis une page DofusBook, une liste d'équipements (ex: Coiffe de Padgref, Alliance Gloursonne Exo PA...) ou un code DODEX2:..."
+              placeholder="Colle ici un Ctrl+A / Ctrl+C depuis une page de stuff (DofusBook, Huzounet), une liste d'équipements (ex: Coiffe de Padgref, Alliance Gloursonne Exo PA...) ou un code DODEX2:..."
               value={importCode}
               onChange={(e) => setImportCode(e.target.value)}
               autoFocus
@@ -1437,7 +1344,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     style={{ padding: '5px 10px', fontSize: 11 }}
                     onClick={() => onOpenExternal(importDetectedUrl)}
                   >
-                    Ouvrir DofusBook ↗
+                    Ouvrir la page ↗
                   </button>
                 )}
                 <button type="submit" className="dofus-btn dofus-btn-primary" disabled={importingBuild}>
@@ -2014,6 +1921,17 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   </div>
                 </div>
 
+                {computedStats.points.length > 0 && (
+                  <p style={{ margin: 0, fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
+                    Points à placer : {computedStats.points.join(' ; ')}.
+                  </p>
+                )}
+                {computedStats.warnings.length > 0 && (
+                  <p role="alert" style={{ margin: 0, fontSize: 11, color: '#fbbf24', lineHeight: 1.4 }}>
+                    ⚠ Impossible tel quel en jeu : {computedStats.warnings.join(' ; ')}.
+                  </p>
+                )}
+
                 {/* PA / PM / PO / CRIT Hero Gems */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
                   {[
@@ -2440,7 +2358,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div>
                   <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--kg-text-dim)' }}>
-                    Armurerie DofusDB · ≤ Niv. {activeLevel}
+                    Armurerie DofusDB · {allLevels ? 'tous niveaux' : `≤ Niv. ${activeLevel}`}
                   </span>
                   <div className="font-dofus" style={{ fontSize: 14.5, fontWeight: 800, color: '#faf9fd', marginTop: 1 }}>
                     {inspectedTarget.kind === 'equip' ? inspectedTarget.slot : 'Dofus & Trophées'}
@@ -2471,6 +2389,16 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   value={swapQuery}
                   onChange={(e) => setSwapQuery(e.target.value)}
                 />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, color: 'var(--kg-text-muted)' }}>
+                <span aria-live="polite">
+                  {searchingSwap || swapPage.key !== armoryKey ? 'Recherche…' : `${swapResults.length} affiché(s) sur ${swapPage.total}`}
+                </span>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={allLevels} onChange={(e) => setAllLevels(e.target.checked)} />
+                  Tous les niveaux
+                </label>
               </div>
 
               <ChoicePanel label="Caractéristique" value={armoryStatId ?? 'all'} columns={3}
@@ -2530,8 +2458,16 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                   ))}
                   {swapResults.length === 0 && (
                     <div style={{ gridColumn: '1 / -1', fontSize: 11.5, color: 'var(--kg-text-dim)', padding: 12 }}>
-                      Aucun objet trouvé pour ce filtre. Essaie un autre mot-clé ou retire le filtre stat.
+                      {swapError
+                        ? 'DofusDB ne répond pas. Vérifie ta connexion puis réessaie.'
+                        : 'Aucun objet trouvé pour ce filtre. Essaie un autre mot-clé, retire le filtre stat ou coche « Tous les niveaux ».'}
                     </div>
+                  )}
+                  {swapPage.key === armoryKey && swapPage.nextSkip < swapPage.total && (
+                    <button type="button" className="dofus-btn" style={{ gridColumn: '1 / -1', justifyContent: 'center' }}
+                      disabled={loadingMore} onClick={loadMoreItems}>
+                      {loadingMore ? 'Chargement…' : swapError ? 'Échec, réessayer' : 'Voir plus d’objets'}
+                    </button>
                   )}
                 </div>
               )}

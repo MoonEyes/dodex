@@ -18,6 +18,7 @@ import {
   requiredLevel,
 } from '../data/metaStuffs';
 import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
+import { useStuffStats } from '../utils/useStuffStats';
 
 interface StuffCatalogBrowserProps {
   selectedClassId: number;
@@ -157,6 +158,8 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
       return a.name.localeCompare(b.name);
     });
   }, [bracket, elementFilter, budgetFilter, onlyRecommended, onlyWearable, playerLevel, query, selectedClassId]);
+
+  const { stats: realStats, failed: statsFailed } = useStuffStats(META_STUFFS);
 
   const hasActiveFilters =
     bracket !== 0 || elementFilter !== 'Tous' || budgetFilter !== 'Tous' || onlyRecommended || onlyWearable || query.trim().length > 0;
@@ -354,6 +357,8 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
             const isRecommended = stuff.recommendedClassIds.includes(selectedClassId);
             const elStyle = getElementStyle(stuff.element);
             const budStyle = getBudgetStyle(stuff.budget);
+            const st = realStats?.get(stuff.id);
+            const main = st && ([['Force', st.str], ['Intel', st.int], ['Chance', st.cha], ['Agi', st.agi]] as const).reduce((a, x) => (x[1] > a[1] ? x : a));
 
             return (
               <div
@@ -473,27 +478,27 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#60a5fa' }}>
                         <img src={DOFUS_STAT_ICONS.pa} alt="" style={{ width: 13, height: 13 }} />
-                        {stuff.statsSummary.pa} PA
+                        {st?.pa ?? '…'} PA
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#4ade80' }}>
                         <img src={DOFUS_STAT_ICONS.pm} alt="" style={{ width: 13, height: 13 }} />
-                        {stuff.statsSummary.pm} PM
+                        {st?.pm ?? '…'} PM
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#facc15' }}>
                         <img src={DOFUS_STAT_ICONS.po} alt="" style={{ width: 13, height: 13 }} />
-                        {stuff.statsSummary.po} PO
+                        +{st?.po ?? '…'} PO
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#f87171' }}>
                         <img src={DOFUS_STAT_ICONS.vitality} alt="PV" style={{ width: 13, height: 13 }} />
-                        {stuff.statsSummary.vit}
+                        {st ? st.vit.toLocaleString('fr-FR') + ' PV' : '…'}
                       </span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#f472b6' }}>
                         <img src={DOFUS_STAT_ICONS.crit} alt="Crit" style={{ width: 13, height: 13 }} />
-                        {stuff.statsSummary.crit}
+                        {st ? '+' + st.crit + '%' : '…'}
                       </span>
                     </div>
                     <span style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', fontWeight: 600 }}>
-                      {stuff.statsSummary.primaryStat}
+                      {statsFailed ? 'Stats indisponibles (DofusDB injoignable)' : st && main ? `${main[1]} ${main[0]} • ${st.puiss} Puiss` : 'Calcul…'}
                     </span>
                   </div>
 
@@ -575,10 +580,26 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                   </div>
 
                   {/* Why Meta */}
-                  <details style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
+                  {st && st.warnings.length > 0 && (
+                    <p role="alert" style={{ margin: 0, fontSize: 11, color: '#fbbf24', lineHeight: 1.4 }}>
+                      ⚠ Impossible tel quel : {st.warnings.join(' ; ')}.
+                    </p>
+                  )}
+
+                  {st && st.points.length > 0 && (
+                    <p style={{ margin: 0, fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
+                      Points à placer : {st.points.join(' ; ')}.
+                    </p>
+                  )}
+
+                  {st?.note && (
+                    <p style={{ margin: 0, fontSize: 11, color: '#fbbf24', lineHeight: 1.4 }}>⚠ {st.note}</p>
+                  )}
+
+                  {stuff.whyMeta && <details style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>
                     <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Pourquoi ce stuff</summary>
                     <p style={{ margin: '5px 0 0' }}>{stuff.whyMeta}</p>
-                  </details>
+                  </details>}
                 </div>
 
                 {/* Card Footer: Compatible Classes + Action Buttons */}
@@ -612,7 +633,7 @@ export const StuffCatalogBrowser: React.FC<StuffCatalogBrowserProps> = ({
                       )}
                     </div>
                     <span style={{ fontSize: 10, color: 'var(--kg-text-dim)' }}>
-                      Rés : {stuff.statsSummary.res}
+                      {st ? `Rés N/T/F/E/A : ${st.resNeutre}/${st.resTerre}/${st.resFeu}/${st.resEau}/${st.resAir} %` : ''}
                     </span>
                   </div>
 

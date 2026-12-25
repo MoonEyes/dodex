@@ -100,7 +100,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
     const t = setTimeout(() => {
       setSearchingItems(true);
       searchEquipmentItems(itemSearch.trim() || 'Anneau', [], { maxLevel: 200, limit: 16 })
-        .then((res) => {
+        .then(({ items: res }) => {
           if (!active) return;
           setItemResults(res.slice(0, 14));
           if (!selectedItem && res.length > 0) setSelectedItem(res[0]);

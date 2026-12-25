@@ -40,6 +40,7 @@ import {
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
+import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { getClassById } from '../data/classes';
@@ -435,6 +436,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
     META_STUFFS.filter((s) => s.recommendedClassIds.includes(profile.classId) && requiredLevel(s) <= profile.level)
       .sort((a, b) => requiredLevel(b) - requiredLevel(a))[0] ||
     META_STUFFS[0];
+  const recommendedStats = useStuffStats([recommendedStuff]).stats?.get(recommendedStuff.id);
 
   const normalizeText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const localSeries=seriesPickerOptions.filter(o=>!o.value.startsWith('cat:') && normalizeText(o.label).includes(normalizeText(hudQuestQuery)))
@@ -1524,7 +1526,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               </div>
               <strong>{recommendedStuff.name}</strong>
               <div className="dd-stats">
-                <b>{recommendedStuff.statsSummary.pa} PA</b><b>{recommendedStuff.statsSummary.pm} PM</b><b>{recommendedStuff.statsSummary.vit}</b>
+                <b>{recommendedStats?.pa ?? '…'} PA</b><b>{recommendedStats?.pm ?? '…'} PM</b><b>{recommendedStats ? recommendedStats.vit.toLocaleString('fr-FR') + ' PV' : '…'}</b>
               </div>
             </div>
             <div className="dd-gear">

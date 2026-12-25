@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
+import { downloadBackup, restoreData, validProfiles } from '../utils/backup';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 
 interface SettingsViewProps {
@@ -29,7 +30,6 @@ interface SettingsViewProps {
   dofusWindows: DofusWindowInfo[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRefreshWindows: () => void;
-  onImportProfiles: (profiles: CharacterProfile[]) => void;
   appVersion?: string;
   updateInfo?: UpdateInfo | null;
   updateProgress?: UpdateProgress;
@@ -46,8 +46,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  onImportProfiles,
-  appVersion = '2.10.0',
+  appVersion = '2.11.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -88,26 +87,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudMsg(null);
     const res = await pullCloudBackup(cloudCfg);
     setCloudBusy(null);
-    if (res.ok && res.profiles && res.profiles.length > 0) {
-      onImportProfiles(res.profiles);
-      if (res.settings) onUpdateSettings(res.settings);
-      setCloudCfg(loadCloudConfig());
-      setCloudMsg({ ok: true, text: `${res.profiles.length} profil(s) restaurés depuis le Cloud !` });
+    if (res.ok && validProfiles(res.profiles)) {
+      applyRestore(res.profiles, res.settings, res.extras || {});
     } else {
       setCloudMsg({ ok: false, text: res.error || 'Restauration impossible.' });
     }
   };
 
-  const exportBackup = () => {
-    const blob = new Blob([JSON.stringify({ version: 1, profiles, settings }, null, 2)], {
-      type: 'application/json',
+  const applyRestore = (profiles: CharacterProfile[], settings: Partial<AppSettings> | undefined, data: Record<string, unknown>) => {
+    restoreData({
+      ...data,
+      krosmoguide_profiles_v1: JSON.stringify(profiles),
+      ...(settings ? { krosmoguide_settings_v1: JSON.stringify(settings) } : {}),
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `dodex-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // Rechargement immédiat : l'interface en cours réécrirait ses anciennes valeurs.
+    window.location.reload();
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -117,15 +111,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-          onImportProfiles(parsed.profiles);
-          if (parsed.settings) onUpdateSettings(parsed.settings);
-          setImportStatus(`✅ ${parsed.profiles.length} profil(s) importé(s) avec succès !`);
-        } else {
+        if (!validProfiles(parsed.profiles)) {
           setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
+        } else if (window.confirm('Remplacer tes données actuelles par celles de ce fichier ?')) {
+          applyRestore(parsed.profiles, parsed.settings, parsed.data && typeof parsed.data === 'object' ? parsed.data : {});
         }
       } catch {
-        setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
+        setImportStatus('⚠️ Impossible de restaurer ce fichier.');
       }
     };
     reader.readAsText(file);
@@ -556,14 +548,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Backup / Restore JSON */}
       <div className="dofus-panel" style={{ padding: 15, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import des Profils (JSON)</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde complète (JSON)</div>
           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            Exporte ou transfère toute l'avancée de tes personnages sur un autre PC.
+            Profils, avancée, guides perso, builds, Ocre, avis, prix… pour changer de PC. Les clés d’API et les identifiants Cloud n’y sont pas.
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="dofus-btn" onClick={exportBackup}>
+          <button type="button" className="dofus-btn" onClick={downloadBackup}>
             <Download size={13} /> Exporter JSON
           </button>
           <label className="dofus-btn dofus-btn-primary" style={{ cursor: 'pointer' }}>

@@ -1,4 +1,5 @@
 import { AppSettings, CharacterProfile } from '../types/dofus';
+import { collectData } from '../utils/backup';
 
 export interface CloudConfig {
   supabaseUrl: string;
@@ -35,27 +36,6 @@ async function sha256Hex(text: string): Promise<string> {
     .join('');
 }
 
-function collectProfileExtraData(profiles: CharacterProfile[]): Record<string, string> {
-  const extras: Record<string, string> = {};
-  for (const p of profiles) {
-    const keys = [
-      `dodex_ocre_counts_${p.id}`,
-      `dodex_wanted_captured_${p.id}`,
-      `dodex_shopping_list_${p.id}`,
-      `dodex_player_look_${p.id}`,
-      `dodex_dreams_run_${p.id}`,
-      `dodex_almanax_bought_${p.id}`,
-    ];
-    for (const k of keys) {
-      const val = localStorage.getItem(k);
-      if (val) extras[k] = val;
-    }
-  }
-  const hdv = localStorage.getItem('dodex_hdv_prices_v1');
-  if (hdv) extras['dodex_hdv_prices_v1'] = hdv;
-  return extras;
-}
-
 export async function pushCloudBackup(
   cfg: CloudConfig,
   profiles: CharacterProfile[],
@@ -76,8 +56,8 @@ export async function pushCloudBackup(
       data: {
         version: 2,
         profiles,
-        settings,
-        extras: collectProfileExtraData(profiles),
+        settings: { ...settings, aiApiKey: '' },
+        extras: collectData(),
       },
     };
 
@@ -108,6 +88,7 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
   ok: boolean;
   profiles?: CharacterProfile[];
   settings?: Partial<AppSettings>;
+  extras?: Record<string, unknown>;
   error?: string;
 }> {
   const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
@@ -139,16 +120,8 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
     }
 
     const { profiles, settings, extras } = rows[0].data;
-    if (extras && typeof extras === 'object') {
-      for (const [k, v] of Object.entries(extras)) {
-        if (typeof v === 'string' && k.startsWith('dodex_')) {
-          localStorage.setItem(k, v);
-        }
-      }
-    }
-
     saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
-    return { ok: true, profiles, settings };
+    return { ok: true, profiles, settings, extras: extras && typeof extras === 'object' ? extras : {} };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
   }

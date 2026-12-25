@@ -44,6 +44,7 @@ import { AiAssistantView } from './components/AiAssistantView';
 import { ProfilesView } from './components/ProfilesView';
 import { SettingsView } from './components/SettingsView';
 import { QuestLiveDrawer } from './components/QuestLiveDrawer';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { CompactHudView } from './components/CompactHudView';
 import { DofusPicker } from './components/DofusPicker';
 import { DofusTooltip } from './components/DofusTooltip';
@@ -669,6 +670,7 @@ export function App() {
   if (overlayMode === 'hud') {
     return (
       <>
+        <ErrorBoundary fullScreen onLeave={() => handleModeChange('expanded')} leaveLabel="Quitter le HUD">
         <CompactHudView
           profile={activeProfile}
           profiles={profiles}
@@ -714,6 +716,7 @@ export function App() {
           onToggleLock={() => window.krosmoAPI?.setClickThrough(!isLocked)}
           onClose={() => window.krosmoAPI?.close()}
         />
+        </ErrorBoundary>
 
         {toast && (
           <div
@@ -1545,6 +1548,7 @@ export function App() {
           el.style.setProperty('--beam-x', (e.clientX-r.left)+'px');
           el.style.setProperty('--beam-y', (e.clientY-r.top)+'px');
         }} ref={pageId===activeTab?mainScrollRef:undefined} className="dodex-main-content">
+          <ErrorBoundary key={pageId}>
           {pageId === 'hub' && (
             <HubView key={activeProfile.id} lite={lite}
               onStudio={() => {setStudioTab('meta'); navigateTo('stuffs');}}
@@ -1727,11 +1731,7 @@ export function App() {
                 }
               }}
               onRefreshWindows={refreshDofusWindows}
-              onImportProfiles={(imported) => {
-                setProfiles(imported);
-                setActiveProfileId(imported[0].id);
-              }}
-              appVersion={window.krosmoAPI?.appVersion || '2.10.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.11.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}
@@ -1741,6 +1741,7 @@ export function App() {
               onInstallUpdate={handleInstallUpdate}
             />
           )}
+          </ErrorBoundary>
         </main>
         </Frame>)}
         {/* Fenêtres flottantes détachées uniquement (détail de quête, boss, stuff, etc.) */}
