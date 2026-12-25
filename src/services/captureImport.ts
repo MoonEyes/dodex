@@ -64,8 +64,8 @@ export function createMatcher(entries: readonly (readonly [number, string, ...un
 
   return (text) => {
     const full = normalize(text).replace(BADGE, '');
-    // Une icône est souvent lue comme une ou deux lettres avant le nom ; un niveau peut le suivre
-    const variants = [full, full.replace(/^\S{1,2} /, ''), full.replace(/ (niv|niveau) \d+$/, '')];
+    // Une icône est souvent lue comme une ou deux lettres avant le nom ; un niveau, ou un donjon lu « V », peut le suivre
+    const variants = [full, full.replace(/^\S{1,2} /, ''), full.replace(/ (niv|niveau) \d+$/, ''), full.replace(/ [vy]$/, '')];
     for (const v of variants) if (exact.has(v)) return exact.get(v)!;
     if (!fuzzy || full.length < 8) return null;
 
@@ -161,17 +161,28 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
   return rows;
 }
 
-/** Liste « Quêtes suivies » affichée en permanence sur le bord de l'écran de jeu. */
+/**
+ * Liste « Quêtes suivies » affichée en permanence sur le bord gauche de l'écran de jeu. Son titre est petit et souvent
+ * mal lu : des noms de quêtes alignés contre le bord suffisent, sauf si la fenêtre « Quêtes » est ouverte.
+ */
 function readFollowed(lines: CaptureLine[], match: (text: string) => number | null) {
   const found = { ids: [] as number[], lines: new Set<CaptureLine>() };
-  for (const title of lines.filter((l) => /\bquetes suivies\b/.test(normalize(l.text)))) {
-    const width = title.x1 - title.x0;
-    for (const line of lines) {
-      if (line.y0 < title.y0 || line.x0 < title.x0 - width || line.x0 > title.x1) continue;
-      const id = match(line.text);
-      if (id !== null) found.ids.push(id);
-      if (id !== null || line === title) found.lines.add(line);
-    }
+  const title = lines.find((l) => /\bquetes suivies\b/.test(normalize(l.text)));
+  const journal = lines.some((l) => QUESTS_TITLE.test(normalize(l.text)));
+  const edge = Math.max(0, ...lines.map((l) => l.x1)) * 0.05;
+  const named = lines.flatMap((line) => {
+    const aligned = title ? line.y0 > title.y0 && line.x0 >= title.x0 - (title.x1 - title.x0) && line.x0 <= title.x1 : line.x0 < edge;
+    const id = aligned ? match(line.text) : null;
+    return id === null ? [] : [{ line, id }];
+  });
+  if (!title && (journal || new Set(named.map((n) => n.id)).size < 2)) return found;
+  found.ids = named.map((n) => n.id);
+  // Les objectifs écrits sous chaque nom citent des objets et des monstres : toute la colonne est mise de côté
+  const right = Math.max(title?.x1 ?? 0, ...named.map((n) => n.line.x1));
+  const left = Math.min(title?.x0 ?? Infinity, ...named.map((n) => n.line.x0));
+  const top = Math.min(title?.y0 ?? Infinity, ...named.map((n) => n.line.y0));
+  for (const line of lines) {
+    if (line.y0 >= top && line.x0 < right && line.x0 >= left - (line.y1 - line.y0) * 2) found.lines.add(line);
   }
   return found;
 }
@@ -192,10 +203,12 @@ const ACHIEVEMENTS_TITLE = titled('succes');
 /** Textes propres à l'onglet des succès. */
 const ACHIEVEMENTS_TAB = /\b(progression ?generale|succes deverrouilles)\b/;
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
+/** Le chat et les objectifs de quête écrivent les objets entre crochets. */
+const CITED = /[[\]{}]/;
 /** Objets dont le nom exact est affiché, quel que soit le panneau : signe d'une infobulle ouverte. */
 export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
   const match = createMatcher(catalog.items.filter(([, name]) => name.length > 4 && !/^(inventaire|sac|banque|coffre)$/i.test(name)), false);
-  return (lines: CaptureLine[]) => lines.some((l) => match(l.text) !== null);
+  return (lines: CaptureLine[]) => lines.some((l) => !CITED.test(l.text) && match(l.text) !== null);
 }
 
 /** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
@@ -263,6 +276,7 @@ export function createReader(catalog: CaptureCatalog) {
     if (has(INVENTORY_TITLE) && !showsForeignItems(outside)) {
       const items = new Map(findings.items.map((i) => [i.id, i]));
       for (const { text } of outside) {
+        if (CITED.test(text)) continue;
         const item = itemById.get(matchItem(text) ?? -1);
         if (item) items.set(item[0], { id: item[0], name: item[1], iconUrl: `https://api.dofusdb.fr/img/items/${item[2]}.png` });
       }

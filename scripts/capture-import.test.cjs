@@ -94,6 +94,14 @@ test('les quêtes suivies à l’écran sont commencées et ne gênent pas l’i
   assert.equal(readAll([[at('Inventaire', 1, 600), at('Visible : 122', 9, 700), at('195 514 k', 9.5, 700)]]).kamas, null);
 });
 
+test('quêtes suivies au titre illisible : reconnues au bord gauche, leurs objets demandés ne sont pas possédés', () => {
+  const list = [at('SUIVTES ce) 8]', 0, 150), at('Le conquérant', 1, 20), at('xS {Gelano]', 2, 49), at('Gelano', 3, 49), at('Offrande à Fako V', 4, 20)];
+  const found = readAll([[...list, at('Inventaire', 0, 1400), at('Coiffe du Bouftou', 5, 1400), at('[Gelano]', 6, 1400)]]);
+  assert.deepEqual(found.activeQuests, [1, 4]);
+  assert.deepEqual(found.items.map((i) => i.id), [101]);
+  assert.deepEqual(readAll([[...tabs, at('Le conquérant', 4, 5), at('Offrande à Fako', 6, 5)]]).activeQuests, []);
+});
+
 test('défauts vus sur des images réelles : montant abîmé, badge collé, objets au concasseur', () => {
   // Le vrai montant, 241 421, est lu avec un chiffre de trop : ne pas se rabattre sur la valeur estimée
   assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4214', 11, 720)]]).kamas, null);
@@ -126,7 +134,7 @@ test('les objets ne sont pris que dans l’inventaire', () => {
 
 test('le panneau est reconnu par son bandeau de jeu ou par son contenu', () => {
   assert.deepEqual(readAll([screen('# Quêtes Q', 'Le conquérant')]).pendingQuests, [1]);
-  assert.deepEqual(readAll([screen('Le conquérant', 'La première leçon', 'Offrande à Fako')]).pendingQuests, [1, 3, 4]);
+  assert.deepEqual(readAll([[at('Le conquérant', 0, 300), at('La première leçon', 1, 300), at('Offrande à Fako', 2, 300)]]).pendingQuests, [1, 3, 4]);
   assert.deepEqual(readAll([screen('Le conquérant')]).pendingQuests, []);
   assert.deepEqual(readAll([[at('Goules', 1), at('5/5', 1, 400), at('Araknes', 2), at('0/3', 2, 400)]]).achievements, [11]);
   assert.deepEqual(readAll([screen('+ Inventaire (I)', 'Gelano')]).items.map((i) => i.id), [100]);

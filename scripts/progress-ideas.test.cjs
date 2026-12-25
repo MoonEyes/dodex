@@ -164,6 +164,16 @@ test('la ligne de filtres et les onglets collés à la grille ne sont pas pris p
   assert.ok(Math.abs(grid.cells[0].x - 200) <= 2 && Math.abs(grid.cells[0].y - 60) <= 2);
 });
 
+test('un chiffre abîmé au bon endroit donne une quantité à vérifier, pas 1', () => {
+  const px = draw(board);
+  const grid = findGrid(px, W, H);
+  // Case 0, sans quantité : quelques traits clairs épars là où les autres cases ont leur premier chiffre
+  for (const [x, y] of [[3, 2], [4, 2], [5, 3], [3, 5], [6, 6], [7, 6], [4, 8], [5, 8], [6, 10], [3, 10]]) px.fill(100, ((60 + y) * W + 200 + x) * 4, ((60 + y) * W + 200 + x) * 4 + 3);
+  const strips = quantityStrips(px, W, grid.cells, grid.side);
+  assert.deepEqual([strips[0].marks, strips[0].doubtful], [0, true]);
+  assert.deepEqual([strips[3].marks, strips[3].doubtful], [0, false]);
+});
+
 test('cases trop petites : aucune quantité devinée', () => {
   const grid = findGrid(draw(board), W, H);
   const strips = quantityStrips(draw(board), W, grid.cells, READABLE_SIDE - 1);
@@ -193,6 +203,7 @@ test('une correction ou un retrait du joueur résiste aux lectures suivantes', (
 });
 
 test('une infobulle d’objet est repérée même sans titre d’inventaire', () => {
+  assert.equal(createNameSpotter({ items: [[1, 'Laine de Bouftou', 1]] })([{ text: 'xS [Laine de Bouftou]', x0: 0, y0: 0, x1: 9, y1: 9 }]), false);
   const shows = createNameSpotter({ items: [[1, 'Gelano', 5], [2, 'Banque', 6]] });
   assert.equal(shows([{ text: 'Banque' }, { text: 'Gelano' }]), true);
   assert.equal(shows([{ text: 'Banque' }, { text: '12 345' }]), false);

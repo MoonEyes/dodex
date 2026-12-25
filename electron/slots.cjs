@@ -6,7 +6,7 @@ const MAX_SIDE = 150;
 const MIN_CELLS = 8;
 const BLOCKS = 10;
 // En dessous, les chiffres sont trop petits pour être lus sans erreur
-const READABLE_SIDE = 40;
+const READABLE_SIDE = 48;
 
 function toGrey(pixels, count) {
   const grey = new Int16Array(count);
@@ -296,6 +296,18 @@ function quantityStrips(pixels, width, cells, side) {
       const count = strips.filter(({ signs }) => signs.some((b) => cornered(b) && near(b))).length;
       if (!best || count > best.count) best = { count, near, y0, y1 };
     }
+    // Emplacement du premier chiffre, d'après les cases où il est bien vu
+    const firsts = best && top ? strips.flatMap(({ signs }) => signs.filter((b) => b.x0 < side * 0.16 && best.near(b)).slice(0, 1)) : [];
+    const spot = firsts.length >= 3 && {
+      x0: median(firsts.map((b) => b.x0)), x1: median(firsts.map((b) => b.x1)), y0: best.y0, y1: best.y1,
+    };
+    // Des traits clairs à cet endroit sans chiffre reconnu : un chiffre abîmé ou collé à l'icône
+    const traces = (ink) => {
+      if (!spot) return false;
+      let lit = 0;
+      for (let y = spot.y0; y <= spot.y1; y += 1) for (let x = spot.x0; x <= spot.x1; x += 1) lit += ink[y * side + x] > 90;
+      return lit >= (spot.x1 - spot.x0 + 1) * (spot.y1 - spot.y0 + 1) * 0.15;
+    };
     return {
       count: best?.count ?? 0,
       list: strips.map(({ ink, list, signs }) => {
@@ -304,7 +316,7 @@ function quantityStrips(pixels, width, cells, side) {
         const from = digits[0];
         const to = digits[digits.length - 1];
         // Un reflet collé aux chiffres peut en avaler un : la quantité lue serait fausse
-        const doubtful = list.some((b) => !digits.includes(b) && b.y1 - b.y0 + 1 >= side * (digits.length ? 0.05 : 0.1) && (digits.length
+        const doubtful = (!digits.length && traces(ink)) || list.some((b) => !digits.includes(b) && b.y1 - b.y0 + 1 >= side * (digits.length ? 0.05 : 0.1) && (digits.length
           ? b.y0 < from.y1 - 1 && b.y1 > from.y0 + 1 && b.x1 >= from.x0 - side * 0.1 && b.x0 <= to.x1 + side * 0.1
           : cornered(b) && b.y0 < side * 0.2));
         const clean = new Uint8Array(side * height);
