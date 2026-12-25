@@ -49,7 +49,7 @@ function distance(a: string, b: string, max: number): number {
 }
 
 /** Badge affiché après le nom d'un succès ou d'une quête non terminés. */
-const BADGE = / en cours$/;
+const BADGE = / en ?cours$/;
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
@@ -108,6 +108,9 @@ function readKamas(lines: CaptureLine[]): number | null {
   }
   if (!named.length) return alone.size === 1 ? [...alone][0] : null;
   const lowest = named.reduce((a, b) => (b.line.y0 > a.line.y0 ? b : a));
+  // Un montant abîmé plus bas est sans doute le vrai : celui du dessus n'est alors que la valeur estimée
+  if (lines.some((l) => l.y0 >= lowest.line.y1 && /^\d{1,4}(?:[ .,]?\d{3,4})+\D{0,2}$/.test(l.text.trim())
+    && l.x0 < lowest.line.x1 + (lowest.line.x1 - lowest.line.x0) && l.x1 > lowest.line.x0)) return null;
   // Deux lectures différentes de la même ligne : le doute laisse le champ vide
   const sameRow = named.filter(({ line }) => line.y1 > lowest.line.y0);
   return sameRow.every(({ value }) => value === lowest.value) ? lowest.value : null;
@@ -150,7 +153,7 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
     const [first] = near;
     const second = near.find((n) => n.id !== first?.id);
     // Un « En cours » seul est un badge à côté du nom ; au-dessus, c'est un titre de liste
-    const reach = normalize(line.text) === 'en cours' ? 0.8 : 1.6;
+    const reach = BADGE.test(` ${normalize(line.text)}`) ? 0.8 : 1.6;
     if (!first || first.gap > first.height * reach || (second && second.gap === first.gap)) continue;
     // Deux preuves contraires sur la même ligne : on ne retient pas la réussite
     rows.set(first.id, rows.get(first.id) === false ? false : proof);
@@ -196,7 +199,7 @@ export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
 }
 
 /** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
-const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/;
+const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand|concasseur)\b/;
 /** Filtres placés juste au-dessus ou à côté du bouton « Recettes » de l'inventaire. */
 const FILTERS = /\b(toutes categories|aucun tri|recherche)\b/;
 export function showsForeignItems(lines: CaptureLine[]): boolean {
@@ -214,7 +217,8 @@ const INVENTORY_TITLE = titled('inventaire');
 
 export function createReader(catalog: CaptureCatalog) {
   const matchQuest = createMatcher(catalog.quests);
-  const matchAchievement = createMatcher(catalog.achievements);
+  // Deux ou trois lettres se lisent partout dans le décor
+  const matchAchievement = createMatcher(catalog.achievements.filter(([, name]) => name.length > 3));
   // « Inventaire » et « Sac » sont aussi des objets, mais à l'écran ce sont des titres
   const matchItem = createMatcher(catalog.items.filter(([, name]) => !/^(inventaire|sac)$/i.test(name)), false);
   const itemById = new Map(catalog.items.map((i) => [i[0], i]));
@@ -248,7 +252,7 @@ export function createReader(catalog: CaptureCatalog) {
       const finished = has(/\bterminees?\b/);
       // « En cours » à hauteur d'un nom est le badge de cette quête, pas le titre de la liste
       const named = outside.filter((l) => matchQuest(l.text) !== null);
-      const running = outside.some((l) => /^en cours\b/.test(normalize(l.text))
+      const running = outside.some((l) => /^en ?cours\b/.test(normalize(l.text))
         && !named.some((n) => n !== l && l.y0 < n.y1 && l.y1 > n.y0 && l.x0 >= n.x1));
       const found = [...questRows];
       const active = found.filter(([, proof]) => proof === false || (running && !finished)).map(([id]) => id);

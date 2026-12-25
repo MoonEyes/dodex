@@ -94,6 +94,15 @@ test('les quêtes suivies à l’écran sont commencées et ne gênent pas l’i
   assert.equal(readAll([[at('Inventaire', 1, 600), at('Visible : 122', 9, 700), at('195 514 k', 9.5, 700)]]).kamas, null);
 });
 
+test('défauts vus sur des images réelles : montant abîmé, badge collé, objets au concasseur', () => {
+  // Le vrai montant, 241 421, est lu avec un chiffre de trop : ne pas se rabattre sur la valeur estimée
+  assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4214', 11, 720)]]).kamas, null);
+  // Deux lectures du même succès, dont une seule avec le badge
+  const twice = readAll([[...tabs, ...categories, at('Le double effet Gisgoul', 4, 300), at('effet Gisgoul ENCOURS', 4, 380), at('Araknes ENCOURS', 6, 300)]]);
+  assert.deepEqual(twice.unprovenAchievements, []);
+  assert.deepEqual(readAll([screen('Concasseur', 'Inventaire', 'Gelano')]).items, []);
+});
+
 test('le bouton « Recettes » de l’inventaire n’est pas une fenêtre de recettes', () => {
   const inventory = [at('Inventaire', 0, 300), at('Toutes catégories', 1, 400), at('Aucun tri', 2, 300), at('RECETTES', 2, 420), at('Gelano', 5, 300)];
   assert.equal(showsForeignItems(inventory), false);
