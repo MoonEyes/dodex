@@ -105,27 +105,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!pendingRestore) return;
     const { backup, from } = pendingRestore;
     setPendingRestore(null);
-    const report = (ok: boolean, text: string) => {
-      if (from === 'cloud') setCloudMsg({ ok, text });
-      else setImportStatus(`${ok ? '✅' : '⚠️'} ${text}`);
-    };
     try {
       onRestoreBackup(backup);
     } catch {
-      report(false, 'Restauration annulée : le stockage local est plein ou indisponible.');
+      const text = 'Restauration annulée : le stockage local est plein ou indisponible.';
+      if (from === 'cloud') setCloudMsg({ ok: false, text });
+      else setImportStatus(`⚠️ ${text}`);
       return;
     }
-    report(true, `${backup.profiles.length} personnage(s) restauré(s).`);
-    // Changer de personnage remonte cet écran : App notifie aussi le succès, et la date s'enregistre directement.
     if (from === 'cloud') {
-      const next = { ...cloudCfg, lastSyncedAt: Date.now() };
-      setCloudCfg(next);
       try {
-        saveCloudConfig(next);
+        saveCloudConfig({ ...cloudCfg, lastSyncedAt: Date.now() });
       } catch {
         // La restauration a réussi ; seule la date de synchronisation manque.
       }
     }
+    // Immédiat : l'interface en cours réécrirait ses anciennes valeurs. App annonce le succès au retour.
+    window.location.reload();
   };
 
   const exportBackup = () => downloadBackup(createBackup(profiles, settings, customGuides));
@@ -597,7 +593,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import (JSON)</div>
           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            Transfère sur un autre PC l&apos;avancée de tes personnages, tes guides perso, tes builds, ton journal et tes repères de carte. Les clés API IA ne sont pas incluses.
+            Transfère sur un autre PC l&apos;avancée de tes personnages, tes guides perso, tes builds, ton journal, tes repères de carte et ton affichage. Les clés API IA ne sont pas incluses.
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>

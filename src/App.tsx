@@ -45,7 +45,6 @@ import { ProfilesView } from './components/ProfilesView';
 import { SettingsView } from './components/SettingsView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { restoreBackup } from './services/backup';
-import { notifyShoppingListChanged } from './services/shoppingList';
 import { QuestLiveDrawer } from './components/QuestLiveDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CompactHudView } from './components/CompactHudView';
@@ -108,8 +107,6 @@ export function App() {
   const [pendingDelete, setPendingDelete] = useState<{ kind: 'profile' | 'guide'; id: string } | null>(null);
   const profileToDelete = pendingDelete?.kind === 'profile' && profiles.find((p) => p.id === pendingDelete.id);
   const guideToDelete = pendingDelete?.kind === 'guide' && customGuides.find((g) => g.id === pendingDelete.id);
-  // Change après une restauration : les pages ouvertes relisent le stockage au lieu de l'écraser.
-  const [restoreCount, setRestoreCount] = useState(0);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -321,6 +318,12 @@ export function App() {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3000);
   }, []);
+
+  useEffect(() => {
+    const restored = sessionStorage.getItem('dodex-restored');
+    sessionStorage.removeItem('dodex-restored');
+    if (restored) showToast('Sauvegarde restaurée', `${restored} personnage(s)`, 'success');
+  }, [showToast]);
 
   const [questsBeforePrompt, setQuestsBeforePrompt] = useState<{ profileId: string; questId: number; questName: string; missing: { id: number; name: string }[] } | null>(null);
   const toggleQuest = (questId: number) => {
@@ -1587,7 +1590,7 @@ export function App() {
 
         <Strip d={desk} open={m=>{desk.show(m);setPaletteOpen(true)}}/>
         {desk.tabs.filter(id=>id===activeTab||desk.panes.some(w=>w.entry.id==='page-'+id)).map(pageId=>
-        <Frame key={desk.key+pageId+(pageId==='settings'?'':restoreCount)} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
+        <Frame key={desk.key+pageId} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
         <main onPointerMove={e => {
           if (lite || e.pointerType === 'touch') return;
           const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
@@ -1782,19 +1785,8 @@ export function App() {
               }}
               onRefreshWindows={refreshDofusWindows}
               onRestoreBackup={(backup) => {
-                const restored = restoreBackup(backup, { settings, customGuides });
-                const [active] = restored.profiles;
-                setProfiles(restored.profiles);
-                setActiveProfileId(active.id);
-                setCustomGuides(restored.customGuides);
-                updateSettings(restored.settings);
-                setSelectedRoadmapId(active.activeRoadmapId);
-                setActiveCategorySeries(null);
-                setGuideFocus({ kind: 'roadmap', roadmapId: active.activeRoadmapId });
-                if (backup.settings.themePreset || backup.settings.accentColor) setAdaptiveAmbiance(false);
-                setRestoreCount((n) => n + 1);
-                notifyShoppingListChanged();
-                showToast('Sauvegarde restaurée', `${restored.profiles.length} personnage(s)`, 'success');
+                const { profiles: restored } = restoreBackup(backup, { settings, customGuides });
+                sessionStorage.setItem('dodex-restored', String(restored.length));
               }}
               appVersion={window.krosmoAPI?.appVersion || '2.11.0'}
               updateInfo={updateInfo}
@@ -1817,7 +1809,6 @@ export function App() {
         {/* Optional Split-View Companion Right Dock (Alt+S) */}
         {splitOpen && (
           <SplitSideDrawer
-            key={restoreCount}
             activeTool={splitTool}
             onChangeTool={setSplitTool}
             onClose={() => setSplitOpen(false)}

@@ -44,6 +44,8 @@ function storage(t, initial = {}, failOn) {
   const store = new Map(Object.entries(initial));
   const previous = { fetch: global.fetch, localStorage: global.localStorage };
   global.localStorage = {
+    get length() { return store.size; },
+    key: i => [...store.keys()][i] ?? null,
     getItem: k => store.get(k) ?? null,
     removeItem: k => store.delete(k),
     setItem: (k, v) => {
@@ -246,10 +248,42 @@ test('the emergency backup survives unreadable storage', t => {
 
 test('a DODEX 2.11.0 file or cloud save keeps guides, own builds and progress', t => {
   storage(t);
-  const flat = { ...data, [STATE_KEYS.customGuides]: JSON.stringify([guide]), [BUILDS]: JSON.stringify([build('mien', true), build('autre', false)]) };
+  const flat = { ...data, [STATE_KEYS.customGuides]: JSON.stringify([guide]), [BUILDS]: JSON.stringify([build('mien', true), build('autre', false)]), dodex_ui_density: 'compact' };
   for (const field of ['data', 'extras']) {
     const backup = parseBackup({ version: 2, profiles: [profile], settings: { themePreset: 'onyx', aiApiKey: '' }, [field]: flat });
     assert.deepEqual([backup.extras, backup.customGuides, backup.builds.map(b => b.id)], [data, [guide], ['mien']]);
+    assert.deepEqual(backup.comfort, { dodex_ui_density: 'compact' });
     assert.equal(backup.complete, false);
   }
+});
+
+test('display, desk and daily tracking follow the backup, damaged ones are ignored', t => {
+  const today = new Date().toISOString().slice(0, 10);
+  const comfort = {
+    'dodex-lite': '1', dodex_sidebar_collapsed: '0', dodex_adaptive_ambiance: '1', dodex_hud_size_preset: 'micro',
+    dodex_treasure_hunt_v1: '{"x":1,"y":2}', dodex_portals_dakal: '[{},{},{},{}]', [`dodex_hunts_done_${today}`]: '3',
+    'dodex.desk.1.p1': '{"favorites":[{"id":"a","title":"A"}],"history":[]}', 'dodex.desk.1.p1.tabs': '["hub"]',
+    'dodex.desk.1.p1.current': '"hub"', [`dodex_dailies_p1_${today}`]: '["d"]', [`dodex_almanax_p1_${today}`]: '1',
+  };
+  const skipped = {
+    dodex_dailies_p1_2020: '[]', 'dodex_hunts_done_2020-01-01': '9', 'dodex.desk.1.p2': comfort['dodex.desk.1.p1'],
+    dodex_hud_autochain: 'x', dodex_ocre_catalog_v1: '[]', dodex_cloud_config_v1: JSON.stringify(cfg),
+  };
+  storage(t, { ...data, ...comfort, ...skipped });
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  assert.deepEqual(file.comfort, comfort);
+  assert.deepEqual(file.extras, data);
+  const target = storage(t, { dodex_ui_density: 'compact' });
+  const backup = parseBackup({ ...file, comfort: { ...comfort, 'dodex.desk.1.p1': '{"favorites":[null]}', dodex_cloud_config_v1: '{}' } });
+  assert.equal(backup.complete, true);
+  restore(backup);
+  for (const [k, v] of Object.entries(comfort)) assert.equal(target.get(k), k === 'dodex.desk.1.p1' ? undefined : v, k);
+  assert.equal(target.get('dodex_ui_density'), 'compact');
+  assert.equal(target.has('dodex_cloud_config_v1'), false);
+});
+
+test('a restored theme is not replaced by the automatic ambiance', t => {
+  const store = storage(t, { dodex_adaptive_ambiance: '1' });
+  restore(parseBackup({ version: 1, profiles: [profile], settings: { themePreset: 'onyx' } }));
+  assert.equal(store.get('dodex_adaptive_ambiance'), '0');
 });

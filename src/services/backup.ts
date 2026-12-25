@@ -27,6 +27,7 @@ const PRICES = 'dodex_hdv_prices_v1';
 const ICONS = 'dodex_icon_prints_v1';
 const BUILDS = 'dodex_community_builds_v1';
 
+const AMBIANCE = 'dodex_adaptive_ambiance';
 type Build = { id: string; isMine?: boolean };
 
 export interface Backup {
@@ -35,6 +36,8 @@ export interface Backup {
   customGuides: CustomGuide[];
   builds: Build[];
   extras: Record<string, string>;
+  /** Affichage, bureau et suivi du jour. */
+  comfort: Record<string, string>;
   /** Vrai à partir de la version 3 si rien n'est illisible : une donnée absente l'était aussi sur le PC sauvegardé. */
   complete: boolean;
   /** Champs absents ou mal formés de chaque personnage : à la restauration, ceux de ce PC sont gardés. */
@@ -85,6 +88,40 @@ function readJson(raw: unknown): unknown {
 
 const readBuilds = (): Build[] => listOf<Build>(readJson(localStorage.getItem(BUILDS)), isBuild);
 
+const jsonOf = (ok: (v: unknown) => boolean) => (raw: string) => ok(readJson(raw));
+const isFlag = (raw: string) => raw === '0' || raw === '1';
+const isEntry = (v: unknown) => isObject(v) && isString(v.id) && isString(v.title);
+const isDesk = (v: unknown) => isObject(v) && [v.favorites, v.history].every((l) => Array.isArray(l) && l.every(isEntry));
+const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
+
+/**
+ * Confort : affichage, bureau et suivi du jour. Une valeur absente ou abîmée est ignorée,
+ * sans rendre la sauvegarde incomplète ni rien effacer sur ce PC.
+ */
+const COMFORT: [name: RegExp, ok: (raw: string) => boolean][] = [
+  [/^(dodex-lite|dodex_sidebar_collapsed|dodex_adaptive_ambiance|dodex_hud_autochain)$/, isFlag],
+  [/^dodex_ui_density$/, (raw) => raw === 'compact' || raw === 'comfort'],
+  [/^dodex_hud_size_preset$/, (raw) => raw === 'micro' || raw === 'compact' || raw === 'comfort'],
+  [/^dodex_treasure_hunt_v1$/, jsonOf(isObject)],
+  [/^dodex_portals_[^_]+$/, jsonOf((v) => Array.isArray(v) && v.every(isObject))],
+  [new RegExp(`^dodex_hunts_done_${DAY}$`), (raw) => /^\d{1,4}$/.test(raw)],
+];
+/** Même chose, mais par personnage : ce qui suit son identifiant dans le nom de la clé. */
+const PROFILE_COMFORT: [before: string, after: RegExp, ok: (raw: string) => boolean][] = [
+  ['dodex.desk.1.', /^$/, jsonOf(isDesk)],
+  ['dodex.desk.1.', /^\.tabs$/, jsonOf((v) => Array.isArray(v) && v.every(isString))],
+  ['dodex.desk.1.', /^\.current$/, jsonOf(isString)],
+  ['dodex_dailies_', new RegExp(`^_${DAY}$`), jsonOf((v) => Array.isArray(v) && v.every(isString))],
+  ['dodex_almanax_', new RegExp(`^_${DAY}$`), isFlag],
+];
+
+function isComfort(name: string, raw: unknown, profiles: { id: string }[]): raw is string {
+  if (typeof raw !== 'string') return false;
+  return COMFORT.some(([pattern, ok]) => pattern.test(name) && ok(raw))
+    || profiles.some((p) => PROFILE_COMFORT.some(([before, after, ok]) =>
+      name.startsWith(before + p.id) && after.test(name.slice(before.length + p.id.length)) && ok(raw)));
+}
+
 /** DODEX 2.11.0 range tout le stockage dans `data` (fichier) ou `extras` (Cloud), guides et builds compris. */
 function fromFlatStorage(data: Record<string, any>): Record<string, any> {
   const flat = isObject(data.data) ? data.data : data.extras;
@@ -92,6 +129,7 @@ function fromFlatStorage(data: Record<string, any>): Record<string, any> {
   return {
     ...data,
     extras: flat,
+    comfort: flat,
     customGuides: data.customGuides ?? readJson(flat[STATE_KEYS.customGuides]),
     builds: data.builds ?? listOf<Build>(readJson(flat[BUILDS]), (b) => isObject(b) && b.isMine === true),
   };
@@ -106,6 +144,15 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     if (hasShape(raw, shape)) extras[name] = raw;
     else if (raw !== null) partial = true;
   }
+  const comfort: Record<string, string> = {};
+  const today = new Date().toISOString().slice(0, 10);
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i) ?? '';
+    const raw = localStorage.getItem(name);
+    // Le suivi des jours passés ne sert plus à rien
+    const day = new RegExp(`_(${DAY})$`).exec(name)?.[1];
+    if ((!day || day === today) && isComfort(name, raw, profiles)) comfort[name] = raw;
+  }
   return {
     version: 3,
     profiles,
@@ -113,6 +160,7 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     customGuides,
     builds: readBuilds().filter((b) => b.isMine),
     extras,
+    comfort,
     // Une donnée locale illisible manque au fichier : elle ne doit pas passer pour absente
     ...(partial ? { partial } : {}),
   };
@@ -204,6 +252,9 @@ export function parseBackup(file: unknown): Backup | null {
       listOf<Build>(data.builds, (b) => isBuild(b) && isObject(b) && isString(b.name) && isNumber(b.classId))
     ).map((b) => ({ ...b, isMine: true })),
     extras,
+    comfort: Object.fromEntries(
+      Object.entries(isObject(data.comfort) ? data.comfort : {}).filter(([name, raw]) => isComfort(name, raw, profiles))
+    ),
     complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras) && !damaged,
     damagedFields,
     lostProfile,
@@ -217,7 +268,8 @@ export function mergeById<T extends { id: string }>(restored: T[], current: T[])
 }
 
 /**
- * Enregistre toute la sauvegarde, puis renvoie les personnages, réglages et guides à afficher.
+ * Enregistre toute la sauvegarde, puis renvoie les personnages, réglages et guides.
+ * Recharger la page juste après, sinon l'interface en cours réécrit ses anciennes valeurs.
  * Si le stockage refuse une seule écriture, remet toutes les anciennes valeurs et lève l'erreur.
  */
 export function restoreBackup(
@@ -240,7 +292,9 @@ export function restoreBackup(
   if (backup.complete) {
     for (const p of backup.profiles) for (const [name] of PROFILE_DATA) changes.set(name(p.id), null);
   }
-  for (const [name, value] of Object.entries(backup.extras)) changes.set(name, value);
+  // Le thème restauré serait aussitôt remplacé par l'ambiance automatique, sauf si le joueur l'avait gardée
+  if (backup.settings.themePreset || backup.settings.accentColor) changes.set(AMBIANCE, '0');
+  for (const [name, value] of Object.entries({ ...backup.comfort, ...backup.extras })) changes.set(name, value);
   if (backup.builds.length) {
     changes.set(BUILDS, JSON.stringify(mergeById(backup.builds, readBuilds())));
   }
