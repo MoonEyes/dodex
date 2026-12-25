@@ -153,6 +153,9 @@ const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
 const titled = (word: string) => new RegExp(`^(\\S{1,2} )?(?:${word})( \\S{1,3})?$`);
 const ACHIEVEMENTS_TITLE = titled('succes');
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
+/** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
+const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/;
+export const showsForeignItems = (lines: CaptureLine[]) => lines.some((l) => FOREIGN.test(normalize(l.text)));
 const INVENTORY_TITLE = titled('inventaire');
 
 export function createReader(catalog: CaptureCatalog) {
@@ -190,8 +193,7 @@ export function createReader(catalog: CaptureCatalog) {
       return settleQuests(next, active, finished && !running ? rest : [], rest);
     }
 
-    // Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi
-    if (has(INVENTORY_TITLE) && !has(/\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/)) {
+    if (has(INVENTORY_TITLE) && !showsForeignItems(lines)) {
       const items = new Map(findings.items.map((i) => [i.id, i]));
       for (const { text } of lines) {
         const item = itemById.get(matchItem(text) ?? -1);
@@ -221,19 +223,25 @@ export function settlePending(findings: CaptureFindings, finished: boolean): Cap
     : settleQuests(findings, findings.pendingQuests, [], []);
 }
 
-/** Un succès réussi prouve ses quêtes, une quête faite ou commencée prouve ses préalables. */
-export function provenQuests(findings: CaptureFindings, catalog: CaptureCatalog): number[] {
+/** Toutes les quêtes que le jeu impose avant celles-ci, de proche en proche. */
+export function questsBefore(ids: number[], catalog: Pick<CaptureCatalog, 'quests'>): number[] {
   const required = new Map(catalog.quests.map(([id, , quests]) => [id, quests]));
-  const composed = new Map(catalog.achievements.map(([id, , quests]) => [id, quests]));
-  const proven = new Set<number>();
-  const queue = [...findings.quests, ...findings.achievements.flatMap((id) => composed.get(id) ?? [])];
-  for (const id of findings.activeQuests) queue.push(...(required.get(id) ?? []));
+  const before = new Set<number>();
+  const queue = ids.flatMap((id) => required.get(id) ?? []);
   while (queue.length) {
     const id = queue.pop()!;
-    if (proven.has(id)) continue;
-    proven.add(id);
+    if (before.has(id)) continue;
+    before.add(id);
     queue.push(...(required.get(id) ?? []));
   }
+  return [...before];
+}
+
+/** Un succès réussi prouve ses quêtes, une quête faite ou commencée prouve ses préalables. */
+export function provenQuests(findings: CaptureFindings, catalog: CaptureCatalog): number[] {
+  const composed = new Map(catalog.achievements.map(([id, , quests]) => [id, quests]));
+  const done = [...findings.quests, ...findings.achievements.flatMap((id) => composed.get(id) ?? [])];
+  const proven = new Set([...done, ...questsBefore([...done, ...findings.activeQuests], catalog)]);
   // Une quête répétable peut être à la fois déjà terminée et en cours : le doute l'écarte
   for (const id of findings.activeQuests) proven.delete(id);
   return [...proven];
@@ -272,7 +280,9 @@ export function draftToPatch(
   profile: Pick<CharacterProfile, 'completedQuestIds' | 'completedAchievements' | 'ownedItems'>,
   draft: CaptureDraft
 ): Partial<CharacterProfile> {
-  const items = new Map([...(profile.ownedItems ?? []), ...draft.items].map((i) => [i.id, i]));
+  const items = new Map((profile.ownedItems ?? []).map((i) => [i.id, i]));
+  // L'écran ne donne pas la quantité : celle déjà saisie est conservée
+  for (const item of draft.items) items.set(item.id, { ...items.get(item.id), ...item });
   return {
     completedQuestIds: union(profile.completedQuestIds, draft.quests),
     completedAchievements: [...new Set([...(profile.completedAchievements ?? []), ...draft.achievements.map((id) => `live-ach-${id}`)])],

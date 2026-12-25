@@ -2,8 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
-  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createReader, draftToPatch, settlePending, toDraft,
+  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createReader, draftToPatch, showsForeignItems, settlePending, toDraft,
 } from '../services/captureImport';
+import {
+  type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
+} from '../services/iconMemory';
+import { IconStacks } from './IconStacks';
 
 interface CaptureImportProps {
   profile: CharacterProfile;
@@ -44,6 +48,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [status, setStatus] = useState<Status>('loading');
   const [chosenTitle, setChosenTitle] = useState('');
   const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
+  const [stacks, setStacks] = useState<IconStack[]>([]);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
 
   const titles = dofusWindows.map((w) => w.MainWindowTitle);
@@ -71,6 +76,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     }
     let active = true;
     const readLines = createReader(catalog);
+    const recognize = createRecognizer(loadIconMemory());
     (async () => {
       while (active) {
         const reading = await window.krosmoAPI?.readDofusWindow?.({ title }).catch(() => null);
@@ -78,6 +84,10 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
         if (reading?.status === 'read') {
           const lines = reading.lines ?? [];
           setFindings((previous) => readLines(lines, previous, profile.name));
+          // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
+          const hovering = readLines(lines, NO_FINDINGS, profile.name).items.length > 0;
+          const slots = reading.slots ?? [];
+          if (slots.length && !hovering && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
         }
         if (reading?.status === 'blank') setStatus('blank');
         else if (reading?.status === 'not-found') setStatus('searching');
@@ -98,6 +108,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     ...read,
     level: numberOf(typed.level, 200, read.level) || null,
     kamas: numberOf(typed.kamas, 1e12, read.kamas),
+    items: [...new Map([...read.items, ...stacksToItems(stacks, catalog!)].map((i) => [i.id, i])).values()],
   };
   const isEmpty = !draft || (draft.level === null && draft.kamas === null && !draft.quests.length && !draft.achievements.length && !draft.items.length);
 
@@ -108,7 +119,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const lists = [
     { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet des quêtes terminées, puis fais défiler' },
     { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, puis fais défiler chaque catégorie' },
-    { key: 'items' as const, label: 'Objets', entries: draft?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
+    { key: 'items' as const, label: 'Objets', entries: read?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
   ];
   const fields = [
     { key: 'level' as const, label: 'Niveau', value: draft?.level ?? null, help: 'Ouvre la fiche du personnage' },
@@ -188,6 +199,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           ))}
         </ul>
 
+        {catalog && stacks.length > 0 && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}
+
         {pendingNames.length > 0 && (
           <div style={{ padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <strong style={{ fontSize: 12.5, color: '#fff' }}>
@@ -234,6 +247,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
             style={isEmpty || pendingNames.length > 0 ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
             title={pendingNames.length > 0 ? 'Réponds d\'abord à la question sur les quêtes' : undefined}
             onClick={() => {
+              if (stacks.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), stacks));
               if (draft) onValidate(profile.id, draftToPatch(profile, draft));
               onClose();
             }}

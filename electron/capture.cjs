@@ -1,6 +1,7 @@
 // Lit la fenêtre Dofus par capture d'écran, à la demande de l'import. Aucune action dans le jeu :
 // ni clic, ni touche, ni lecture de la mémoire ou du réseau. L'image reste en mémoire et n'est jamais enregistrée.
 const path = require('node:path');
+const { findGrid, fingerprint, quantityStrips } = require('./slots.cjs');
 
 const MAX_SIDE = 2560;
 // Assez fin pour qu'une seule ligne de texte différente se voie
@@ -123,6 +124,67 @@ function toLines(blocks) {
   return lines;
 }
 
+// Toutes les quantités sont lues d'un coup, empilées dans une seule image ne contenant que leurs chiffres
+async function readQuantities(nativeImage, worker, strips) {
+  const { width, height } = strips[0];
+  const pad = Math.round(height * 0.4);
+  const row = height + 2 * pad;
+  const filled = strips.map((strip, cell) => ({ strip, cell })).filter(({ strip }) => strip.marks > 0);
+  // Une case sans aucun chiffre contient un seul objet
+  const result = strips.map((strip) => (strip.doubtful ? null : 1));
+  if (!filled.length) return result;
+  const sheet = { width: width + 4 * pad, height: row * filled.length };
+  const ink = Buffer.alloc(sheet.width * sheet.height * 4, 255);
+  filled.forEach(({ strip }, n) => {
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+      const q = ((n * row + pad + y) * sheet.width + 2 * pad + x) * 4;
+      ink[q] = ink[q + 1] = ink[q + 2] = 255 - strip.ink[y * width + x];
+    }
+  });
+  const factor = Math.max(1, 60 / height);
+  const big = nativeImage.createFromBitmap(ink, sheet)
+    .resize({ width: Math.round(sheet.width * factor), height: Math.round(sheet.height * factor), quality: 'best' });
+  await worker.setParameters({ tessedit_char_whitelist: '0123456789' });
+  let blocks;
+  try {
+    ({ data: { blocks } } = await worker.recognize(big.toPNG(), {}, { blocks: true, text: false }));
+  } finally {
+    await worker.setParameters({ tessedit_char_whitelist: '' });
+  }
+  const words = filled.map(() => []);
+  for (const block of blocks || []) for (const par of block.paragraphs) for (const line of par.lines) for (const word of line.words) {
+    words[Math.floor((word.bbox.y0 + word.bbox.y1) / 2 / factor / row)]?.push(word);
+  }
+  filled.forEach(({ strip, cell }, n) => {
+    const text = words[n].sort((a, b) => a.bbox.x0 - b.bbox.x0).map((w) => w.text).join('').replace(/\s/g, '');
+    // Autant de chiffres lus que de signes vus, sinon la quantité reste à vérifier par le joueur
+    const sure = /^[1-9]\d*$/.test(text) && text.length === strip.marks && words[n].every((w) => w.confidence >= 80);
+    result[cell] = sure ? Number(text) : null;
+  });
+  return result;
+}
+
+// Les barres de sorts et de raccourcis sont aussi des grilles, mais n'ont que deux ou trois rangées
+const MIN_ROWS = 4;
+
+async function readSlots(nativeImage, image) {
+  const { width, height } = image.getSize();
+  const pixels = image.toBitmap();
+  const grid = findGrid(pixels, width, height);
+  if (!grid || grid.rows < MIN_ROWS) return [];
+  const strips = quantityStrips(pixels, width, grid.cells, grid.side);
+  const cells = grid.cells
+    .map((cell, i) => ({ ...cell, strip: strips[i], print: fingerprint(pixels, width, cell, grid.side, strips[i].box) }))
+    .filter((c) => c.print);
+  if (!cells.length) return [];
+  const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip));
+  return cells.map((cell, i) => ({
+    print: cell.print,
+    qty: quantities[i],
+    icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
+  }));
+}
+
 async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
   const { size, scaleFactor } = screen.getPrimaryDisplay();
   const ratio = Math.min(1, MAX_SIDE / (size.width * scaleFactor));
@@ -138,8 +200,9 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, title) {
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
   const lines = await recognize(prepare(nativeImage, source.thumbnail));
+  const slots = await readSlots(nativeImage, source.thumbnail);
   lastProbe = probe;
-  return { status: 'read', lines };
+  return { status: 'read', lines, slots };
 }
 
-module.exports = { readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { readWindow, readSlots, stopCapture, toLines, isSame, isBlank, localContrast };

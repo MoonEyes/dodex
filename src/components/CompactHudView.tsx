@@ -59,6 +59,8 @@ import { DofusPicker, PickerOption } from './DofusPicker';
 import { DofusTooltip } from './DofusTooltip';
 import { DodexEggLogo } from './DodexEggLogo';
 import { TreasureHuntView } from './TreasureHuntView';
+import { OcreQuickEntry } from './OcreQuickEntry';
+import { useOcreCounts, useOcreMonsters } from '../hooks/useOcreCounts';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { EnergyField } from './LivingFx';
@@ -66,7 +68,15 @@ import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
-export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps';
+const HudOcre: React.FC<{ profileId: string }> = ({ profileId }) => {
+  const { counts, setCounts } = useOcreCounts(profileId);
+  const { monsters, loading } = useOcreMonsters();
+  if (loading) return <p style={{ fontSize: 11 }}>Chargement des monstres…</p>;
+  if (!monsters.length) return <p style={{ fontSize: 11 }}>Liste indisponible : vérifie ta connexion puis rouvre cet onglet.</p>;
+  return <OcreQuickEntry monsters={monsters} counts={counts} setCounts={setCounts} />;
+};
+
+export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps' | 'ocre';
 
 interface CompactHudViewProps {
   profile: CharacterProfile;
@@ -461,10 +471,11 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               { id: 'cart' as HudSubTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount, fx: 'nav-fx-coin' },
               { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield, fx: 'nav-fx-shield' },
               { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal, fx: 'nav-fx-egg' },
+              { id: 'ocre' as HudSubTab, label: 'Ocre', img: DOFUS_UI_ICONS.dofusOcre, fx: 'nav-fx-egg' },
             ] as { id: HudSubTab; label: string; img: string; badge?: number; fx: string }[];
   const isMicro = sizePreset === 'micro';
   const tool=isMicro?'guide':subTab;
-  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte'}[tool];
+  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte',ocre:'Dofus Ocre'}[tool];
   const expandTool=()=>tool==='guide'?onOpenInGuides(guideFocus):
     onExpand(tool,selectedLiveDungeon?'live:'+selectedLiveDungeon.id:bossId);
 
@@ -1286,6 +1297,8 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
         {/* TAB 4: PANIER HDV */}
         {!isMicro && subTab === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
+
+        {!isMicro && subTab === 'ocre' && <HudOcre profileId={profile.id} />}
 
         {/* TAB 5: BOSS & DÉLOCKS */}
         {!isMicro && subTab === 'boss' && (

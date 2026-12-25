@@ -87,6 +87,7 @@ export interface CharacterProfile {
   /** Relevés par l'import automatique depuis la fenêtre du jeu */
   kamas?: number;
   ownedItems?: OwnedItem[];
+  goals?: PersonalGoal[];
   pinnedQuestIds: number[];
   activeRoadmapId: string;
   notes: string;
@@ -300,15 +301,32 @@ export interface CaptureLine {
   y1: number;
 }
 
+/** Une case de banque ou d'inventaire : empreinte de l'icône, miniature et quantité (`null` si illisible). */
+export interface CaptureSlot {
+  print: number[];
+  icon: string;
+  qty: number | null;
+}
+
 export interface CaptureReading {
   status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'error';
   lines?: CaptureLine[];
+  slots?: CaptureSlot[];
 }
 
 export interface OwnedItem {
   id: number;
   name: string;
   iconUrl?: string;
+  /** Absente tant que le joueur ne l'a pas indiquée. */
+  qty?: number;
+}
+
+export interface PersonalGoal {
+  id: string;
+  title: string;
+  category: string;
+  steps: { id: string; text: string; done: boolean }[];
 }
 
 export interface KrosmoAPI {

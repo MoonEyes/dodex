@@ -3,11 +3,13 @@ import {Award,BookOpen,Check,ChevronRight,Crown,Egg,Lock,Medal,Shield,Star,Sword
 import type {CharacterProfile} from '../types/dofus';
 import { FilterGroup, SectionNav } from './EclipseNav';
 import {challenges,progress} from './progress';
+import {StockPanel} from './StockPanel';
+import {GoalsPanel} from './GoalsPanel';
 import './ProgressView.css';
 
 type Props={profile:CharacterProfile;update:(patch:Partial<CharacterProfile>)=>void;guide:(id:string)=>void;boss:(id:string)=>void;toggle:(id:string)=>void};
 const icons=[BookOpen,Swords,Shield,Egg];
-const sections=['Collection','Succès','Badges'] as const;
+const sections=['Collection','Succès','Badges','Objets','Objectifs'] as const;
 type Section=typeof sections[number];
 const tint=(color:string)=>({'--jewel':color} as React.CSSProperties);
 function Meter({value,total}:{value:number;total:number}){
@@ -37,7 +39,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
     <p>{p.title||'Aventurier du Monde des Douze'}</p>
     <div title="10 XP par quête · 25 XP par succès de boss · 100 XP par Dofus"><Meter value={p.xp%250} total={250}/><p>{p.xp.toLocaleString('fr-FR')} XP · {250-p.xp%250} XP avant le rang {p.rank+1}</p></div>
    </div>
-   <div className="pg-summary">{sections.map((s,i)=>{
+   <div className="pg-summary">{sections.slice(0,3).map((s,i)=>{
      const Icon=[Egg,Trophy,Medal][i];
      return <button key={s} onClick={()=>switchTo(s)} aria-pressed={section===s}><Icon size={18}/><strong>{[p.owned,p.wins.size,p.earned.length][i]}{i!==1&&<em> / {i? p.badges.length:p.eggs.length}</em>}</strong>{s}</button>
    })}</div>
@@ -49,7 +51,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
   </header>
   <div className="pg-tools">
    <SectionNav label="Progression">{sections.map(s=><button key={s} className={s===section?'active':''} aria-pressed={s===section} onClick={()=>switchTo(s)}>{s}</button>)}</SectionNav>
-   <FilterGroup label="État de progression" className="pg-switch">{['Tout','À obtenir','Obtenus'].map((l,i)=><button key={l} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{l}</button>)}</FilterGroup>
+   {section!=='Objets'&&section!=='Objectifs'&&<FilterGroup label="État de progression" className="pg-switch">{['Tout','À obtenir','Obtenus'].map((l,i)=><button key={l} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{l}</button>)}</FilterGroup>}
   </div>
   {section==='Collection'&&<div className="pg-shelf">
    <div>
@@ -99,6 +101,8 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
      </article>
     })}</div>{!badges.length&&<p className="pg-empty">{filter===2?'Valide une quête ou un succès pour débloquer ton premier badge.':'Tous les badges sont débloqués.'}</p>}
   </>}
+  {section==='Objets'&&<StockPanel profile={profile} update={update}/>}
+  {section==='Objectifs'&&<GoalsPanel profile={profile} update={update}/>}
   <footer>Rang DODEX · 10 XP par quête, 25 XP par succès de boss et 100 XP par Dofus. Les points suivent tes validations.</footer>
  </div>
 }

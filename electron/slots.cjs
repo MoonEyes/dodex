@@ -1,0 +1,318 @@
+// Repère une grille de cases carrées (banque, inventaire) dans une image et résume chaque icône en empreinte.
+// Calcul pur sur des pixels BGRA : rien n'est téléchargé et aucune icône du jeu n'est fournie avec DODEX.
+
+const MIN_SIDE = 26;
+const MAX_SIDE = 150;
+const MIN_CELLS = 8;
+const BLOCKS = 10;
+
+function toGrey(pixels, count) {
+  const grey = new Int16Array(count);
+  for (let i = 0; i < count; i += 1) grey[i] = (pixels[i * 4] * 29 + pixels[i * 4 + 1] * 150 + pixels[i * 4 + 2] * 77) >> 8;
+  return grey;
+}
+
+/** Bords droits de la taille d'une case. `across` et `along` sont les pas mémoire perpendiculaire et parallèle au bord. */
+function findEdges(grey, lanes, length, across, along) {
+  const edges = [];
+  for (let lane = 1; lane < lanes - 1; lane += 1) {
+    let start = 0;
+    let sign = 0;
+    let gap = 0;
+    for (let i = 0; i <= length; i += 1) {
+      let s = 0;
+      if (i < length) {
+        const p = lane * across + i * along;
+        const d = grey[p + across] - grey[p - across];
+        s = d > 5 ? 1 : d < -5 ? -1 : 0;
+      }
+      if (sign && s === sign) { gap = 0; continue; }
+      // Un reflet peut interrompre le bord sur un ou deux points
+      if (sign && i < length && gap < 2) { gap += 1; continue; }
+      const to = i - gap;
+      if (sign && to - start >= MIN_SIDE * 0.7 && to - start <= MAX_SIDE) edges.push({ lane, from: start, to });
+      sign = s;
+      start = i;
+      gap = 0;
+    }
+  }
+  return edges;
+}
+
+/** Deux bords parallèles face à face, écartés d'environ leur longueur, forment une case. */
+function pairEdges(edges) {
+  const squares = [];
+  for (let i = 0; i < edges.length; i += 1) {
+    const a = edges[i];
+    const long = a.to - a.from;
+    for (let j = i + 1; j < edges.length && edges[j].lane - a.lane <= long * 1.45; j += 1) {
+      const b = edges[j];
+      const side = b.lane - a.lane;
+      if (side < MIN_SIDE || side < long * 0.85) continue;
+      if (Math.abs(b.from - a.from) > 3 || Math.abs(b.to - a.to) > 3) continue;
+      squares.push({ lane: a.lane, mid: (a.from + a.to) / 2, side });
+    }
+  }
+  return squares;
+}
+
+const median = (values) => [...values].sort((a, b) => a - b)[values.length >> 1];
+
+/** Regroupe les positions proches ; renvoie la moyenne de chaque groupe et son effectif. */
+function cluster(values, tolerance) {
+  const groups = [];
+  for (const v of [...values].sort((a, b) => a - b)) {
+    const g = groups[groups.length - 1];
+    if (g && v - g.last <= tolerance) { g.sum += v; g.n += 1; g.last = v; } else groups.push({ sum: v, n: 1, last: v });
+  }
+  return groups.map((g) => ({ at: g.sum / g.n, n: g.n }));
+}
+
+/** Plus longue suite de positions régulièrement espacées d'un peu plus d'un côté. */
+function regular(positions, side) {
+  let best = null;
+  for (let i = 0; i < positions.length; i += 1) for (let j = i + 1; j < positions.length; j += 1) {
+    const pitch = positions[j] - positions[i];
+    if (pitch < side * 0.97 || pitch > side * 1.4) continue;
+    const at = (k) => positions.find((p) => Math.abs(p - (positions[i] + k * pitch)) <= side * 0.06);
+    let last = 1;
+    let end = positions[j];
+    // Une colonne entière d'icônes débordantes peut manquer
+    for (let k = 2; k <= last + 2; k += 1) {
+      const p = at(k);
+      if (p !== undefined) { last = k; end = p; }
+    }
+    if (!best || last > best.last) best = { last, start: positions[i], pitch: (end - positions[i]) / last };
+  }
+  return best && { start: best.start, pitch: best.pitch, count: best.last + 1 };
+}
+
+/** @returns {{x:number,y:number,side:number,columns:number,rows:number,cells:{x:number,y:number}[]}|null} */
+function findGrid(pixels, width, height) {
+  const grey = toGrey(pixels, width * height);
+  const upright = findEdges(grey, width, height, 1, width);
+  const level = findEdges(grey, height, width, width, 1);
+  const squares = [
+    ...pairEdges(upright).map((s) => ({ cx: s.lane + s.side / 2, cy: s.mid, side: s.side })),
+    ...pairEdges(level).map((s) => ({ cx: s.mid, cy: s.lane + s.side / 2, side: s.side })),
+  ];
+  let best = null;
+  for (let size = MIN_SIDE; size <= MAX_SIDE; size += Math.max(1, Math.round(size * 0.04))) {
+    const same = squares.filter((s) => Math.abs(s.side - size) <= Math.max(1.5, size * 0.05));
+    // Le même carré est vu par plusieurs bords voisins : n'en garder qu'un
+    const found = new Map();
+    for (const s of same) {
+      const step = size / 4;
+      const key = `${Math.round(s.cx / step)}:${Math.round(s.cy / step)}`;
+      const g = found.get(key) ?? { cx: 0, cy: 0, side: 0, n: 0 };
+      found.set(key, { cx: g.cx + s.cx, cy: g.cy + s.cy, side: g.side + s.side, n: g.n + 1 });
+    }
+    const spots = [...found.values()].map((g) => ({ cx: g.cx / g.n, cy: g.cy / g.n, side: g.side / g.n }));
+    if (spots.length < MIN_CELLS) continue;
+    const side = median(spots.map((s) => s.side));
+    const columns = regular(cluster(spots.map((s) => s.cx), side * 0.1).filter((c) => c.n > 1).map((c) => c.at), side);
+    const rows = regular(cluster(spots.map((s) => s.cy), side * 0.1).filter((c) => c.n > 1).map((c) => c.at), side);
+    if (!columns || !rows || columns.count < 3 || rows.count < 2) continue;
+    if (Math.abs(columns.pitch - rows.pitch) > side * 0.12) continue;
+    const seen = new Set();
+    for (const s of spots) {
+      const c = Math.round((s.cx - columns.start) / columns.pitch);
+      const r = Math.round((s.cy - rows.start) / rows.pitch);
+      if (c < 0 || r < 0 || c >= columns.count || r >= rows.count) continue;
+      if (Math.hypot(s.cx - columns.start - c * columns.pitch, s.cy - rows.start - r * rows.pitch) < side * 0.12) seen.add(`${c}:${r}`);
+    }
+    const total = columns.count * rows.count;
+    if (seen.size < MIN_CELLS || seen.size < total * 0.4) continue;
+    if (!best || seen.size > best.seen) best = { seen: seen.size, side, columns, rows };
+  }
+  if (!best) return null;
+  const { side, columns, rows } = best;
+  // Rangée ou colonne du bord dont les cadres sont en partie cachés par les quantités : compter ses côtés visibles
+  const shows = (edges, lane, from) => edges.some((e) => Math.abs(e.lane - lane) <= 2.5
+    && Math.min(e.to, from + side) - Math.max(e.from, from) >= side * 0.4);
+  const visibleSides = (cx, cy) => {
+    const x = cx - side / 2;
+    const y = cy - side / 2;
+    return shows(upright, x, y) + shows(upright, x + side, y) + shows(level, y, x) + shows(level, y + side, x);
+  };
+  const extend = (axis, other, cellAt) => {
+    const full = (k) => {
+      let n = 0;
+      for (let i = 0; i < other.count; i += 1) n += cellAt(axis.start + k * axis.pitch, other.start + i * other.pitch);
+      return n >= other.count * 4 * 0.41;
+    };
+    while (full(-1)) { axis.start -= axis.pitch; axis.count += 1; }
+    while (full(axis.count)) axis.count += 1;
+  };
+  extend(columns, rows, (x, y) => visibleSides(x, y));
+  extend(rows, columns, (y, x) => visibleSides(x, y));
+  const cells = [];
+  for (let r = 0; r < rows.count; r += 1) for (let c = 0; c < columns.count; c += 1) {
+    const x = Math.round(columns.start + c * columns.pitch - side / 2);
+    const y = Math.round(rows.start + r * rows.pitch - side / 2);
+    if (x >= 0 && y >= 0 && x + side <= width && y + side <= height) cells.push({ x, y });
+  }
+  return { side: Math.floor(side), columns: columns.count, rows: rows.count, cells };
+}
+
+/**
+ * Empreinte d'une case : par bloc, la part d'icône et sa couleur. Le fond, estimé sur le pourtour, compte pour zéro,
+ * donc une case colorée selon la rareté ou surlignée donne la même empreinte. Le cadre `digits` de la quantité est
+ * ignoré. `null` si la case est vide.
+ */
+function fingerprint(pixels, width, cell, side, digits = null) {
+  const inset = Math.max(2, Math.round(side * 0.07));
+  const from = inset;
+  const span = side - 2 * inset;
+  const ring = [[], [], []];
+  for (let k = from; k < side - inset; k += 1) {
+    for (const [x, y] of [[k, from], [k, side - inset - 1], [from, k], [side - inset - 1, k]]) {
+      const p = ((cell.y + y) * width + cell.x + x) * 4;
+      for (let c = 0; c < 3; c += 1) ring[c].push(pixels[p + c]);
+    }
+  }
+  const back = ring.map(median);
+  const shares = new Float32Array(span * span);
+  let ink = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let y = 0; y < span; y += 1) for (let x = 0; x < span; x += 1) {
+    if (digits && x + from >= digits.x0 && x + from <= digits.x1 && y + from >= digits.y0 && y + from <= digits.y1) continue;
+    const p = ((cell.y + from + y) * width + cell.x + from + x) * 4;
+    const far = Math.abs(pixels[p] - back[0]) + Math.abs(pixels[p + 1] - back[1]) + Math.abs(pixels[p + 2] - back[2]);
+    const share = Math.min(1, Math.max(0, (far - 36) / 60));
+    shares[y * span + x] = share;
+    ink += share;
+    sumX += share * (x + 0.5);
+    sumY += share * (y + 0.5);
+  }
+  if (ink < span * span * 0.05) return null;
+
+  // Blocs centrés sur l'icône et fondus entre voisins : une case mal cadrée d'un point garde la même empreinte
+  const weights = (center) => Array.from({ length: span }, (_, i) => {
+    const at = ((i + 0.5 - center) * BLOCKS) / span + BLOCKS / 2 - 0.5;
+    const low = Math.floor(at);
+    return [[low, 1 - (at - low)], [low + 1, at - low]].filter(([b, w]) => b >= 0 && b < BLOCKS && w > 0);
+  });
+  const columns = weights(sumX / ink);
+  const rows = weights(sumY / ink);
+  const sums = new Float64Array(BLOCKS * BLOCKS * 4);
+  const full = (span / BLOCKS) ** 2;
+  for (let y = 0; y < span; y += 1) for (let x = 0; x < span; x += 1) {
+    const share = shares[y * span + x];
+    if (!share) continue;
+    const p = ((cell.y + from + y) * width + cell.x + from + x) * 4;
+    for (const [by, wy] of rows[y]) for (const [bx, wx] of columns[x]) {
+      const b = (by * BLOCKS + bx) * 4;
+      const w = wy * wx * share;
+      sums[b] += w * 255;
+      for (let c = 0; c < 3; c += 1) sums[b + 1 + c] += w * pixels[p + c];
+    }
+  }
+  return Array.from(sums, (v) => Math.min(255, Math.round(v / full)));
+}
+
+/** Groupes de points qui se touchent, avec leur cadre. */
+function blobs(ink, width, height, floor) {
+  const seen = new Uint8Array(width * height);
+  const list = [];
+  for (let start = 0; start < ink.length; start += 1) {
+    if (ink[start] < floor || seen[start]) continue;
+    const blob = { x0: width, x1: 0, y0: height, y1: 0 };
+    const queue = [start];
+    seen[start] = 1;
+    while (queue.length) {
+      const p = queue.pop();
+      const x = p % width;
+      const y = (p - x) / width;
+      blob.x0 = Math.min(blob.x0, x); blob.x1 = Math.max(blob.x1, x);
+      blob.y0 = Math.min(blob.y0, y); blob.y1 = Math.max(blob.y1, y);
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const q = ny * width + nx;
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height && ink[q] >= floor && !seen[q]) { seen[q] = 1; queue.push(q); }
+      }
+    }
+    list.push(blob);
+  }
+  return list;
+}
+
+/**
+ * Isole les chiffres blancs en haut ou en bas des cases : d'une case à l'autre, ils ont la même hauteur au même
+ * endroit, contrairement aux reflets blancs des icônes. `marks` = nombre de signes, 0 si la case n'en montre aucun.
+ */
+function quantityStrips(pixels, width, cells, side) {
+  const height = Math.round(side * 0.36);
+  const read = (top, floor) => {
+    const strips = cells.map((cell) => {
+      const ink = new Uint8Array(side * height);
+      for (let y = 0; y < height; y += 1) for (let x = 0; x < side; x += 1) {
+        const p = ((cell.y + y + (top ? 0 : side - height)) * width + cell.x + x) * 4;
+        ink[y * side + x] = Math.min(pixels[p], pixels[p + 1], pixels[p + 2]);
+      }
+      const list = blobs(ink, side, height, floor);
+      const signs = list.filter((b) => {
+        const h = b.y1 - b.y0 + 1;
+        return h >= side * 0.12 && h <= side * 0.3 && b.x1 - b.x0 + 1 <= h * 0.9 && b.y0 > 0 && b.y1 < height - 1;
+      });
+      return { ink, list, signs };
+    });
+    // Le premier ou le dernier chiffre touche presque le coin. Une voix par case pour chaque hauteur de ligne possible
+    const cornered = (b) => b.x0 < side * 0.16 || b.x1 > side * 0.84;
+    const votes = new Map();
+    for (const { signs } of strips) {
+      for (const key of new Set(signs.filter(cornered).map((b) => `${b.y0}:${b.y1}`))) votes.set(key, (votes.get(key) ?? 0) + 1);
+    }
+    let best = null;
+    const slack = Math.max(1, Math.round(side * 0.025));
+    for (const key of votes.keys()) {
+      const [y0, y1] = key.split(':').map(Number);
+      const near = (b) => Math.abs(b.y0 - y0) <= slack && Math.abs(b.y1 - y1) <= slack;
+      const count = strips.filter(({ signs }) => signs.some((b) => cornered(b) && near(b))).length;
+      if (!best || count > best.count) best = { count, near, y0, y1 };
+    }
+    return {
+      count: best?.count ?? 0,
+      list: strips.map(({ ink, list, signs }) => {
+        const kept = best ? signs.filter(best.near).sort((a, b) => a.x0 - b.x0) : [];
+        const digits = kept.some(cornered) ? kept : [];
+        const from = digits[0];
+        const to = digits[digits.length - 1];
+        // Un reflet collé aux chiffres peut en avaler un : la quantité lue serait fausse
+        const doubtful = list.some((b) => !digits.includes(b) && b.y1 - b.y0 + 1 >= side * (digits.length ? 0.05 : 0.1) && (digits.length
+          ? b.y0 < from.y1 - 1 && b.y1 > from.y0 + 1 && b.x1 >= from.x0 - side * 0.1 && b.x0 <= to.x1 + side * 0.1
+          : cornered(b) && b.y0 < side * 0.2));
+        const clean = new Uint8Array(side * height);
+        for (const b of digits) for (let y = Math.max(0, b.y0 - 1); y <= Math.min(height - 1, b.y1 + 1); y += 1) {
+          for (let x = Math.max(0, b.x0 - 1); x <= Math.min(side - 1, b.x1 + 1); x += 1) {
+            clean[y * side + x] = Math.min(255, Math.max(0, (ink[y * side + x] - 70) * 1.6));
+          }
+        }
+        const shift = top ? 0 : side - height;
+        const box = digits.length ? {
+          x0: from.x0 - 2, x1: Math.max(...digits.map((b) => b.x1)) + 2, y0: from.y0 + shift - 2, y1: from.y1 + shift + 2,
+        } : doubtful && best?.count >= 3 ? {
+          // Chiffres probables mais illisibles : ignorer quand même l'endroit où ils se trouvent
+          x0: 0, x1: side * 0.62, y0: best.y0 + shift - 2, y1: best.y1 + shift + 2,
+        } : null;
+        return { width: side, height, marks: digits.length, doubtful, ink: clean, box };
+      }),
+    };
+  };
+  // Seuil bas pour les chiffres fins, seuil haut quand un reflet touche les chiffres
+  const passes = [115, 170].map((floor) => {
+    const top = read(true, floor);
+    const bottom = read(false, floor);
+    return bottom.count > top.count ? bottom : top;
+  });
+  return cells.map((_, i) => {
+    const views = passes.map((p) => p.list[i]);
+    const sure = views.filter((v) => v.marks > 0 && !v.doubtful).sort((a, b) => b.marks - a.marks);
+    if (sure.length) return sure[0];
+    return { ...views[0], marks: 0, doubtful: views.some((v) => v.marks > 0 || v.doubtful) };
+  });
+}
+
+module.exports = { findGrid, fingerprint, quantityStrips };

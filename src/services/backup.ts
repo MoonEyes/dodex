@@ -1,7 +1,7 @@
-import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem } from '../types/dofus';
+import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem, PersonalGoal } from '../types/dofus';
 import { withoutApiKey } from './settingsBackup';
 
-type Shape = 'object' | 'strings' | 'objects';
+type Shape = 'object' | 'strings' | 'objects' | 'lists';
 
 /** Données par personnage enregistrées hors du profil. Toute nouvelle donnée à conserver s'ajoute ici. */
 const PROFILE_DATA: [key: (id: string) => string, shape: Shape][] = [
@@ -24,6 +24,7 @@ export const STATE_KEYS = {
   customGuides: 'krosmoguide_custom_guides_v1',
 };
 const PRICES = 'dodex_hdv_prices_v1';
+const ICONS = 'dodex_icon_prints_v1';
 const BUILDS = 'dodex_community_builds_v1';
 
 type Build = { id: string; isMine?: boolean };
@@ -41,6 +42,9 @@ export interface Backup {
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isString = (v: unknown) => typeof v === 'string';
 const isOwnedItem = (v: unknown) => isObject(v) && typeof v.id === 'number' && isString(v.name);
+const isGoal = (v: unknown) =>
+  isObject(v) && isString(v.id) && isString(v.title) && isString(v.category) && Array.isArray(v.steps)
+  && v.steps.every((s: unknown) => isObject(s) && isString(s.id) && isString(s.text) && typeof s.done === 'boolean');
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const isBuild = (v: unknown) => isObject(v) && isString(v.id) && isObject(v.items) && Array.isArray(v.dofus);
 const isStep = (v: unknown) => isObject(v) && isString(v.id) && isString(v.title);
@@ -51,7 +55,7 @@ const listOf = <T,>(v: unknown, ok: (x: unknown) => boolean): T[] => (Array.isAr
 const uniqueById = <T extends { id: string }>(list: T[]): T[] => [...new Map(list.map((x) => [x.id, x])).values()];
 
 function dataShapes(profiles: { id: string }[]): Map<string, Shape> {
-  const shapes = new Map<string, Shape>([[PRICES, 'object']]);
+  const shapes = new Map<string, Shape>([[PRICES, 'object'], [ICONS, 'lists']]);
   for (const p of profiles) for (const [name, shape] of PROFILE_DATA) shapes.set(name(p.id), shape);
   return shapes;
 }
@@ -61,7 +65,7 @@ function hasShape(raw: unknown, shape: Shape): raw is string {
   try {
     const v = JSON.parse(raw);
     if (shape === 'object') return isObject(v);
-    return Array.isArray(v) && v.every(shape === 'strings' ? isString : isObject);
+    return Array.isArray(v) && v.every(shape === 'strings' ? isString : shape === 'lists' ? Array.isArray : isObject);
   } catch {
     return false;
   }
@@ -93,11 +97,12 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
 }
 
 function readProfile(p: Record<string, any>): CharacterProfile {
-  const { kamas, ownedItems, ...rest } = p;
+  const { kamas, ownedItems, goals, ...rest } = p;
   return {
     ...rest,
     ...(isNumber(kamas) ? { kamas } : {}),
     ...(ownedItems === undefined ? {} : { ownedItems: listOf<OwnedItem>(ownedItems, isOwnedItem) }),
+    ...(goals === undefined ? {} : { goals: listOf<PersonalGoal>(goals, isGoal) }),
     id: p.id,
     name: p.name,
     classId: isNumber(p.classId) ? p.classId : 8,

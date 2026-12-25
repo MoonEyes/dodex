@@ -54,6 +54,8 @@ import { DofusTooltip } from './components/DofusTooltip';
 import { CommandPalette } from './components/CommandPalette';
 import { DodexEggLogo } from './components/DodexEggLogo';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
+import { QuestsBeforePrompt } from './components/QuestsBeforePrompt';
+import { type CaptureCatalog, questsBefore } from './services/captureImport';
 import { OnboardingResult, OnboardingWizard, suggestRoadmapForLevel } from './components/OnboardingWizard';
 import { UpdateModal } from './components/UpdateModal';
 import { WantedJobsView } from './components/WantedJobsView';
@@ -319,6 +321,39 @@ export function App() {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3000);
   }, []);
+
+  const [questsBeforePrompt, setQuestsBeforePrompt] = useState<{ profileId: string; questId: number; questName: string; missing: { id: number; name: string }[] } | null>(null);
+  const toggleQuest = (questId: number) => {
+    const completing = !activeProfile.completedQuestIds.includes(questId);
+    toggleQuestCompleted(questId);
+    setQuestsBeforePrompt(null);
+    if (!completing) return;
+    const { id: profileId, completedQuestIds } = activeProfile;
+    import('./data/captureCatalog.json')
+      .then((m) => {
+        const catalog = m.default as unknown as CaptureCatalog;
+        const names = new Map(catalog.quests.map(([id, name]) => [id, name]));
+        const done = new Set(completedQuestIds);
+        const missing = questsBefore([questId], catalog)
+          .filter((id) => id !== questId && !done.has(id))
+          .map((id) => ({ id, name: names.get(id) ?? `Quête ${id}` }));
+        if (missing.length) setQuestsBeforePrompt({ profileId, questId, questName: names.get(questId) ?? 'cette quête', missing });
+      })
+      .catch(() => {});
+  };
+  // La question disparaît si le personnage change ou si la quête est décochée entre-temps
+  const questsBeforeNode = questsBeforePrompt && questsBeforePrompt.profileId === activeProfile.id
+    && activeProfile.completedQuestIds.includes(questsBeforePrompt.questId) && (
+    <QuestsBeforePrompt
+      questName={questsBeforePrompt.questName}
+      missing={questsBeforePrompt.missing}
+      onAccept={() => {
+        setQuestsCompleted(questsBeforePrompt.missing.map((q) => q.id), true);
+        setQuestsBeforePrompt(null);
+      }}
+      onDismiss={() => setQuestsBeforePrompt(null)}
+    />
+  );
 
   const previousProgress=useRef<{id:string;data:ReturnType<typeof progress>}>();
   useEffect(()=>{
@@ -706,7 +741,7 @@ export function App() {
               updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
             }
           }}
-          onToggleQuest={toggleQuestCompleted}
+          onToggleQuest={toggleQuest}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}
           onToggleAchievement={toggleAchievement}
@@ -720,6 +755,7 @@ export function App() {
             if(tool==='boss'){if(boss)setSelectedBossId(boss);setActiveTab('dungeons')}
             if(tool==='stuff'){setStudioTab('meta');setActiveTab('stuffs')}
             if(tool==='zaaps')setActiveTab('atlas');
+            if(tool==='ocre')setActiveTab('ocre');
             if(tool==='search'){setGuidesSection('all-quests');setActiveTab('dofus')}
             handleModeChange('expanded');
           }}
@@ -727,6 +763,7 @@ export function App() {
           onClose={() => window.krosmoAPI?.close()}
         />
 
+        {questsBeforeNode}
         {toast && (
           <div
             className="dofus-toast"
@@ -1624,7 +1661,7 @@ export function App() {
               }}
               onAddCustomGuide={addCustomGuide}
               onDeleteCustomGuide={(id) => setPendingDelete({ kind: 'guide', id })}
-              onToggleQuest={toggleQuestCompleted}
+              onToggleQuest={toggleQuest}
               onSetQuestsCompleted={setQuestsCompleted}
               onToggleStep={toggleStepCompleted}
               onSetStepsCompleted={setStepsCompleted}
@@ -1791,7 +1828,7 @@ export function App() {
                 updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
               }
             }}
-            onToggleQuest={toggleQuestCompleted}
+            onToggleQuest={toggleQuest}
             onToggleStep={toggleStepCompleted}
             onSetStepsCompleted={setStepsCompleted}
             onFollowInHud={handleFollowInHud}
@@ -1878,7 +1915,7 @@ export function App() {
           profile={activeProfile}
           isCompleted={activeProfile.completedQuestIds.includes(liveQuestModal.id)}
           completedStepIds={activeProfile.completedStepIds}
-          onToggleQuest={toggleQuestCompleted}
+          onToggleQuest={toggleQuest}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}
           onTravel={handleTravel}
@@ -1986,6 +2023,7 @@ export function App() {
       )}
 
       {/* Floating Toast */}
+      {questsBeforeNode}
       {toast && (
         <div
           className="dofus-toast"

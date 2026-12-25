@@ -1,5 +1,5 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -17,7 +17,10 @@ import {
 import { CharacterProfile } from '../types/dofus';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { findNearestZaap } from '../data/zaaps';
-import { fetchOcreMonsters, fetchSubareaCoord, OcreMonsterEntry } from '../services/dofusdb';
+import { fetchSubareaCoord, OcreMonsterEntry } from '../services/dofusdb';
+import { useOcreCounts, useOcreMonsters } from '../hooks/useOcreCounts';
+import { setCount } from '../services/ocre';
+import { OcreTools } from './OcreTools';
 import { CoordChip } from './CoordChip';
 
 interface OcreTrackerViewProps {
@@ -37,18 +40,8 @@ function normalizeFr(s: string): string {
 }
 
 export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTravel }) => {
-  const storageKey = `dodex_ocre_counts_${profile.id}`;
-
-  const [monsters, setMonsters] = useState<OcreMonsterEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [counts, setCounts] = useState<Record<number, number>>(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
+  const { counts, setCounts } = useOcreCounts(profile.id);
+  const { monsters, loading } = useOcreMonsters();
 
   const [kindFilter, setKindFilter] = useState<KindFilter>('archimonstre');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -58,60 +51,11 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
   const [resolvedCoords, setResolvedCoords] = useState<Record<number, { x: number; y: number }>>({});
   const [copiedMode, setCopiedMode] = useState<'missing' | 'duplicates' | null>(null);
 
-  // Reload per-character counts if user switches active character profile
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      setCounts(raw ? JSON.parse(raw) : {});
-    } catch {
-      setCounts({});
-    }
-  }, [storageKey]);
+  const updateCount = (monsterId: number, delta: number) =>
+    setCounts((prev) => setCount(prev, monsterId, (prev[monsterId] || 0) + delta));
 
-  // Persist counts on change
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(counts));
-    } catch {
-      // ignore quota
-    }
-  }, [storageKey, counts]);
-
-  // Load official 286 Archimonstres + 51 Gardiens from Quest 439
-  useEffect(() => {
-    let mounted = true;
-    setLoading(true);
-    fetchOcreMonsters()
-      .then((list) => {
-        if (mounted) setMonsters(list);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const updateCount = (monsterId: number, delta: number) => {
-    setCounts((prev) => {
-      const nextVal = Math.max(0, Math.min(99, (prev[monsterId] || 0) + delta));
-      const next = { ...prev };
-      if (nextVal === 0) delete next[monsterId];
-      else next[monsterId] = nextVal;
-      return next;
-    });
-  };
-
-  const toggleOwnedQuick = (monsterId: number) => {
-    setCounts((prev) => {
-      const curr = prev[monsterId] || 0;
-      const next = { ...prev };
-      if (curr === 0) next[monsterId] = 1;
-      else delete next[monsterId];
-      return next;
-    });
-  };
+  const toggleOwnedQuick = (monsterId: number) =>
+    setCounts((prev) => setCount(prev, monsterId, prev[monsterId] ? 0 : 1));
 
   const handleZoneTravel = async (m: OcreMonsterEntry) => {
     if (!m.subareaId) return;
@@ -298,6 +242,8 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
           </div>
         </div>
       </div>
+
+      {monsters.length > 0 && <OcreTools key={profile.id} monsters={monsters} shown={filtered} counts={counts} setCounts={setCounts} />}
 
       {/* CLEAN BORDERLESS FILTER STRIP */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
