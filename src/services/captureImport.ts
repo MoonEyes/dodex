@@ -241,8 +241,11 @@ const ACHIEVEMENTS_TITLE = titled('succes');
 /** Textes propres à l'onglet des succès. */
 const ACHIEVEMENTS_TAB = /\b(progression ?generale|succes deverrouilles)\b/;
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
-/** Rubriques et filtre du Dofusdex, qui liste les quêtes à faire comme les quêtes faites. */
-const DOFUSDEX = /^(\S{1,2} )?(dofusdex|prerequis|etapes|tous les types)( \S{1,2})?$/;
+/**
+ * Rubriques, filtre et cases à cocher du Dofusdex, qui liste les quêtes à faire comme les quêtes faites. Le bas de la
+ * fenêtre reste affiché pendant le défilement. Son titre, « Objectifs », existe aussi dans le livre de quêtes.
+ */
+const DOFUSDEX = /^(\S{1,2} )?(dofusdex|prerequis|etapes|tous les types|masquer les (dofus obtenus|objectifs atteints))( \S{1,2})?$/;
 /** Le chat et les objectifs de quête écrivent les objets entre crochets. */
 const CITED = /[[\]{}]/;
 /** Objets dont le nom exact est affiché, quel que soit le panneau : signe d'une infobulle ouverte. */

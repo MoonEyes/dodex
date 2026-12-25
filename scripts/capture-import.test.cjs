@@ -367,6 +367,9 @@ test('Dofusdex : seules les lignes à pastille verte sont faites, les autres ne 
   const page = [at('Prérequis', 0, 600), done(at('Offrande à Fako', 1, 600)), done(at('Goules', 2, 600)), at('Étapes', 3, 600), at('Le conquérant', 4, 600), at('Il y a un os de Wabbit', 5, 600), at('La première leçon', 6, 600)];
   const found = readAll([page]);
   assert.deepEqual([found.quests, found.pendingQuests, found.activeQuests, found.achievements, found.unprovenAchievements], [[4], [], [], [11], []]);
+  // Liste défilée : il ne reste que le bas de la fenêtre pour la reconnaître
+  const scrolled = readAll([[...page.slice(1, 3), ...page.slice(4), at('[] Masquer les objectifs atteints', 9, 600)]]);
+  assert.deepEqual([scrolled.quests, scrolled.pendingQuests], [[4], []]);
   // Hors du Dofusdex, une pastille verte ne prouve rien
   assert.deepEqual(readAll([[at('Quêtes', 0), done(at('Offrande à Fako', 1))]]).quests, []);
 });
