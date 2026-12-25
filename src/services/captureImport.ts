@@ -153,6 +153,12 @@ const union = (a: number[], b: Iterable<number>) => [...new Set([...a, ...b])];
 const titled = (word: string) => new RegExp(`^(\\S{1,2} )?(?:${word})( \\S{1,3})?$`);
 const ACHIEVEMENTS_TITLE = titled('succes');
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
+/** Objets dont le nom exact est affiché, quel que soit le panneau : signe d'une infobulle ouverte. */
+export function createNameSpotter(catalog: Pick<CaptureCatalog, 'items'>) {
+  const match = createMatcher(catalog.items.filter(([, name]) => name.length > 4 && !/^(inventaire|sac|banque|coffre)$/i.test(name)), false);
+  return (lines: CaptureLine[]) => lines.some((l) => match(l.text) !== null);
+}
+
 /** Prix, échanges et recettes affichent des objets et des montants qui ne sont pas à toi. */
 const FOREIGN = /\b(hotel de vente|hotel des ventes|echange|boutique|recettes?|mode marchand)\b/;
 export const showsForeignItems = (lines: CaptureLine[]) => lines.some((l) => FOREIGN.test(normalize(l.text)));

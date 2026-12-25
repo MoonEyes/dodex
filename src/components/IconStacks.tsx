@@ -14,7 +14,8 @@ interface IconStacksProps {
 const DOUBT = '#fbbf24';
 
 /** Cases lues dans la banque ou l'inventaire. Orange : à nommer ou à vérifier. */
-export const IconStacks: React.FC<IconStacksProps> = ({ stacks, catalog, readItems, onChange }) => {
+export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, readItems, onChange }) => {
+  const stacks = useMemo(() => all.filter((s) => !s.removed), [all]);
   const [openKey, setOpenKey] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const { names, twins } = useMemo(() => {
@@ -37,7 +38,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks, catalog, readIte
     return found.sort((a, b) => Math.min(a.at, 1) - Math.min(b.at, 1) || a.name.length - b.name.length).slice(0, 6);
   }, [query, catalog, readItems, stacks]);
 
-  const change = (key: number, patch: Partial<IconStack>) => onChange(stacks.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  const change = (key: number, patch: Partial<IconStack>) => onChange(all.map((s) => (s.key === key ? { ...s, ...patch } : s)));
   const toCheck = stacks.filter((s) => s.itemId === null || s.qty === null).length;
 
   return (
@@ -91,11 +92,11 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks, catalog, readIte
               value={open.qty ?? ''}
               onChange={(e) => {
                 const typed = e.target.value.replace(/\D/g, '');
-                change(open.key, { qty: typed ? Math.min(1_000_000, Number(typed)) : null });
+                change(open.key, { edited: true, qty: typed ? Math.min(1_000_000, Number(typed)) : null });
               }}
               style={{ width: 80, textAlign: 'right' }}
             />
-            <button type="button" className="dofus-btn-icon" aria-label="Retirer cette icône" onClick={() => onChange(stacks.filter((s) => s.key !== open.key))}>
+            <button type="button" className="dofus-btn-icon" aria-label="Retirer cette icône" onClick={() => change(open.key, { removed: true })}>
               <X size={13} />
             </button>
           </div>

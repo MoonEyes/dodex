@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
-  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createReader, draftToPatch, showsForeignItems, settlePending, toDraft,
+  type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settlePending, toDraft,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -49,6 +49,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [chosenTitle, setChosenTitle] = useState('');
   const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
   const [stacks, setStacks] = useState<IconStack[]>([]);
+  const [hovering, setHovering] = useState(false);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
 
   const titles = dofusWindows.map((w) => w.MainWindowTitle);
@@ -76,6 +77,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     }
     let active = true;
     const readLines = createReader(catalog);
+    const showsItemName = createNameSpotter(catalog);
     const recognize = createRecognizer(loadIconMemory());
     (async () => {
       while (active) {
@@ -85,9 +87,10 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           const lines = reading.lines ?? [];
           setFindings((previous) => readLines(lines, previous, profile.name));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
-          const hovering = readLines(lines, NO_FINDINGS, profile.name).items.length > 0;
           const slots = reading.slots ?? [];
-          if (slots.length && !hovering && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
+          const covered = slots.length > 0 && showsItemName(lines);
+          setHovering(covered);
+          if (slots.length && !covered && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
         }
         if (reading?.status === 'blank') setStatus('blank');
         else if (reading?.status === 'not-found') setStatus('searching');
@@ -199,7 +202,11 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           ))}
         </ul>
 
-        {catalog && stacks.length > 0 && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}
+        {hovering && (
+          <p style={{ fontSize: 11.5, color: '#fbbf24' }}>Un nom d'objet est affiché : écarte la souris des cases pour que DODEX lise les icônes.</p>
+        )}
+
+        {catalog && stacks.some((s) => !s.removed) && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}
 
         {pendingNames.length > 0 && (
           <div style={{ padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -13,7 +13,7 @@ function toGrey(pixels, count) {
 }
 
 /** Bords droits de la taille d'une case. `across` et `along` sont les pas mémoire perpendiculaire et parallèle au bord. */
-function findEdges(grey, lanes, length, across, along) {
+function findEdges(grey, lanes, length, across, along, contrast) {
   const edges = [];
   for (let lane = 1; lane < lanes - 1; lane += 1) {
     let start = 0;
@@ -24,7 +24,7 @@ function findEdges(grey, lanes, length, across, along) {
       if (i < length) {
         const p = lane * across + i * along;
         const d = grey[p + across] - grey[p - across];
-        s = d > 5 ? 1 : d < -5 ? -1 : 0;
+        s = d > contrast ? 1 : d < -contrast ? -1 : 0;
       }
       if (sign && s === sign) { gap = 0; continue; }
       // Un reflet peut interrompre le bord sur un ou deux points
@@ -90,8 +90,14 @@ function regular(positions, side) {
 /** @returns {{x:number,y:number,side:number,columns:number,rows:number,cells:{x:number,y:number}[]}|null} */
 function findGrid(pixels, width, height) {
   const grey = toGrey(pixels, width * height);
-  const upright = findEdges(grey, width, height, 1, width);
-  const level = findEdges(grey, height, width, width, 1);
+  // Cadres nets, puis cadres adoucis par une mise à l'échelle : garder la grille la plus complète
+  return [5, 3].map((contrast) => gridAt(grey, width, height, contrast))
+    .reduce((a, b) => (b && (!a || b.cells.length > a.cells.length) ? b : a));
+}
+
+function gridAt(grey, width, height, contrast) {
+  const upright = findEdges(grey, width, height, 1, width, contrast);
+  const level = findEdges(grey, height, width, width, 1, contrast);
   const squares = [
     ...pairEdges(upright).map((s) => ({ cx: s.lane + s.side / 2, cy: s.mid, side: s.side })),
     ...pairEdges(level).map((s) => ({ cx: s.mid, cy: s.lane + s.side / 2, side: s.side })),

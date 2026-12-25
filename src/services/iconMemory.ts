@@ -11,6 +11,10 @@ export interface IconStack {
   /** `null` : quantité illisible, à vérifier. */
   qty: number | null;
   itemId: number | null;
+  /** Quantité saisie par le joueur : les lectures suivantes ne la changent plus. */
+  edited?: boolean;
+  /** Retirée par le joueur : gardée pour ne pas réapparaître à la lecture suivante. */
+  removed?: boolean;
 }
 
 export const ICON_MEMORY_KEY = 'dodex_icon_prints_v1';
@@ -64,7 +68,7 @@ export function saveIconMemory(memory: IconMemory) {
 
 /** La dernière réponse du joueur remplace celle déjà donnée pour la même icône. */
 export function learnIcons(memory: IconMemory, stacks: IconStack[]): IconMemory {
-  const named = stacks.filter((s) => s.itemId !== null);
+  const named = stacks.filter((s) => s.itemId !== null && !s.removed);
   const kept = memory.filter(([, print]) => {
     const old = decode(print);
     return !named.some((s) => distance(s.print, old) <= SAME);
@@ -96,7 +100,7 @@ export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (
   for (const s of seen) {
     const i = next.findIndex((o) => distance(o.print, s.print) <= SAME);
     if (i < 0) next.push({ ...s, key: next.reduce((max, o) => Math.max(max, o.key), 0) + 1, itemId: recognize(s.print) });
-    else if (s.qty !== null && s.qty > (next[i].qty ?? 0)) next[i] = { ...next[i], qty: s.qty };
+    else if (!next[i].edited && s.qty !== null && s.qty > (next[i].qty ?? 0)) next[i] = { ...next[i], qty: s.qty };
   }
   return next;
 }
@@ -105,8 +109,8 @@ export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (
 export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog, 'items'>): OwnedItem[] {
   const byId = new Map(catalog.items.map((i) => [i[0], i]));
   const items = new Map<number, OwnedItem>();
-  for (const { itemId, qty } of stacks) {
-    const item = itemId === null ? undefined : byId.get(itemId);
+  for (const { itemId, qty, removed } of stacks) {
+    const item = itemId === null || removed ? undefined : byId.get(itemId);
     if (!item) continue;
     const old = items.get(item[0]);
     const total = qty === null && old?.qty === undefined ? undefined : (old?.qty ?? 0) + (qty ?? 0);

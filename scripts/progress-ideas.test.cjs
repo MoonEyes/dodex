@@ -8,7 +8,7 @@ require.extensions['.ts'] = (module, file) => module._compile(
   ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file
 );
 const service = (name) => require(path.join(__dirname, '..', 'src', 'services', `${name}.ts`));
-const { questsBefore, normalize, draftToPatch } = service('captureImport');
+const { createNameSpotter, questsBefore, normalize, draftToPatch } = service('captureImport');
 const { parsePastedList, matchPasted } = service('pasteList');
 const { missingBeforeStep, setCount, soulStonesFor, suggestMonsters } = service('ocre');
 const { findCrafts } = service('crafts');
@@ -161,6 +161,22 @@ test('piles additionnées, défilement non compté deux fois, quantité illisibl
   stacks = icons.addSlots(stacks, [slot(10, 5), slot(200, 1)], none);
   assert.deepEqual(stacks.map((s) => s.qty), [12, null, 1]);
   assert.equal(new Set(stacks.map((s) => s.key)).size, 3);
+});
+
+test('une correction ou un retrait du joueur résiste aux lectures suivantes', () => {
+  const none = () => null;
+  const [first, second] = icons.addSlots([], [slot(10, 50), slot(100, 3)], none);
+  const stacks = icons.addSlots([{ ...first, qty: 5, edited: true, itemId: 1 }, { ...second, itemId: 2, removed: true }], [slot(10, 50), slot(100, 3)], none);
+  assert.equal(stacks.length, 2);
+  const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
+  assert.deepEqual(icons.stacksToItems(stacks, small).map((i) => [i.name, i.qty]), [['Bois', 5]]);
+  assert.equal(icons.learnIcons([], stacks).length, 1);
+});
+
+test('une infobulle d’objet est repérée même sans titre d’inventaire', () => {
+  const shows = createNameSpotter({ items: [[1, 'Gelano', 5], [2, 'Banque', 6]] });
+  assert.equal(shows([{ text: 'Banque' }, { text: 'Gelano' }]), true);
+  assert.equal(shows([{ text: 'Banque' }, { text: '12 345' }]), false);
 });
 
 test('une icône nommée est reconnue ensuite, deux icônes trop proches ne le sont pas', () => {
