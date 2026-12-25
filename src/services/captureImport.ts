@@ -241,6 +241,8 @@ const ACHIEVEMENTS_TITLE = titled('succes');
 /** Textes propres à l'onglet des succès. */
 const ACHIEVEMENTS_TAB = /\b(progression ?generale|succes deverrouilles)\b/;
 const QUESTS_TITLE = titled('(?:(?:livre|journal|carnet) de )?quetes');
+/** Rubriques et filtre du Dofusdex, qui liste les quêtes à faire comme les quêtes faites. */
+const DOFUSDEX = /^(\S{1,2} )?(dofusdex|prerequis|etapes|tous les types)( \S{1,2})?$/;
 /** Le chat et les objectifs de quête écrivent les objets entre crochets. */
 const CITED = /[[\]{}]/;
 /** Objets dont le nom exact est affiché, quel que soit le panneau : signe d'une infobulle ouverte. */
@@ -327,6 +329,16 @@ export function createReader(catalog: CaptureCatalog) {
     const outside = lines.filter((l) => !followed.lines.has(l));
     const labels = outside.map((l) => normalize(l.text));
     const has = (pattern: RegExp) => labels.some((t) => pattern.test(t));
+    if (has(DOFUSDEX) && !has(QUESTS_TITLE) && !has(ACHIEVEMENTS_TITLE)) {
+      // Seule la pastille verte prouve quelque chose : une ligne sans elle peut être à faire comme en cours
+      const ticked = outside.filter((l) => l.ticked);
+      const quests = [...readRows(ticked, matchQuest).keys()];
+      const achievements = ticked.filter((l) => matchQuest(l.text) === null).map((l) => matchAchievement(l.text)).filter((id): id is number => id !== null);
+      next.achievements = union(next.achievements, achievements);
+      next.unprovenAchievements = next.unprovenAchievements.filter((id) => !next.achievements.includes(id));
+      return settleQuests(next, [], quests, []);
+    }
+
     // Dans Dofus 3, succès, quêtes et almanax sont trois onglets d'une même fenêtre : leurs noms y sont tous affichés
     const tabbed = has(ACHIEVEMENTS_TITLE) && has(QUESTS_TITLE);
 

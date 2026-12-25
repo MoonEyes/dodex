@@ -301,6 +301,8 @@ export interface CaptureLine {
   y0: number;
   x1: number;
   y1: number;
+  /** Une pastille verte cochée précède le texte : dans le Dofusdex, la quête ou le succès est fait. */
+  ticked?: boolean;
 }
 
 /** Une case de banque ou d'inventaire : empreinte de l'icône, miniature et quantité (`null` si illisible). */

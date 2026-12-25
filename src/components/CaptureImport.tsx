@@ -149,7 +149,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     return entries.filter(([id]) => wanted.has(id)).map(([id, name]) => ({ id, name }));
   };
   const lists = [
-    { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet « Terminées », puis fais défiler' },
+    { key: 'quests' as const, label: 'Quêtes terminées', entries: nameOf(catalog?.quests, draft?.quests ?? []), help: 'Ouvre ton journal de quêtes, onglet « Terminées », puis fais défiler. Le Dofusdex marche aussi : ouvre chaque Dofus, les coches vertes sont lues' },
     { key: 'achievements' as const, label: 'Succès', entries: nameOf(catalog?.achievements, draft?.achievements ?? []), help: 'Ouvre les succès, choisis « Personnage », décoche « Masquer les succès déverrouillés », puis fais défiler chaque catégorie' },
     { key: 'items' as const, label: 'Objets', entries: read?.items ?? [], help: "Dans l'inventaire, passe la souris sur tes objets pour afficher leur nom" },
   ];

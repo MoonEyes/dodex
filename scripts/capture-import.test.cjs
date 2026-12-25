@@ -361,3 +361,27 @@ test('banque ouverte : ses kamas ne sont pas pris pour ceux du sac', () => {
   // Coffre lui aussi titré « Inventaire » : impossible de savoir lequel est le sac
   assert.equal(kamas(at('Inventaire', 0, 100), titles[1], at('1 597 752 k', 20, 220)), null);
 });
+
+test('Dofusdex : seules les lignes à pastille verte sont faites, les autres ne sont pas demandées', () => {
+  const done = (line) => ({ ...line, ticked: true });
+  const page = [at('Prérequis', 0, 600), done(at('Offrande à Fako', 1, 600)), done(at('Goules', 2, 600)), at('Étapes', 3, 600), at('Le conquérant', 4, 600), at('Il y a un os de Wabbit', 5, 600), at('La première leçon', 6, 600)];
+  const found = readAll([page]);
+  assert.deepEqual([found.quests, found.pendingQuests, found.activeQuests, found.achievements, found.unprovenAchievements], [[4], [], [], [11], []]);
+  // Hors du Dofusdex, une pastille verte ne prouve rien
+  assert.deepEqual(readAll([[at('Quêtes', 0), done(at('Offrande à Fako', 1))]]).quests, []);
+});
+
+test('la pastille verte est vue devant le texte, pas une icône grise ni un trait fin', () => {
+  const size = { width: 200, height: 40 };
+  const line = { text: 'Offrande à Fako', x0: 40, y0: 10, x1: 160, y1: 24 };
+  const paint = (rgb, w, x = 14) => {
+    const px = Buffer.alloc(size.width * size.height * 4, 30);
+    for (let y = 9; y < 25; y += 1) for (let i = x; i < x + w; i += 1) px.set([rgb[2], rgb[1], rgb[0], 255], (y * size.width + i) * 4);
+    return capture.isTicked(line, px, size, 1);
+  };
+  assert.equal(paint([130, 220, 90], 16), true);
+  assert.equal(paint([130, 220, 90], 16, 41), true);
+  assert.equal(paint([200, 200, 200], 16), false);
+  assert.equal(paint([130, 220, 90], 3), false);
+  assert.equal(paint([250, 200, 60], 16), false);
+});

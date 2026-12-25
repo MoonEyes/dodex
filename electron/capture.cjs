@@ -233,6 +233,21 @@ function readQuestTab(lines, pixels, { width, height }, factor) {
   return { name: rated[0].name, right: Math.max(...tabs.map((t) => t.line.x1)) };
 }
 
+/** Pastille verte pleine juste avant le texte, ou au début si la lecture l'a prise pour une lettre. */
+function isTicked(line, pixels, { width, height }, factor) {
+  const [x0, y0, y1] = [line.x0, line.y0, line.y1].map((v) => v / factor);
+  const tall = y1 - y0;
+  let green = 0;
+  for (let y = Math.max(0, Math.round(y0 - tall * 0.2)); y < Math.min(height, y1 + tall * 0.2); y += 1) {
+    for (let x = Math.max(0, Math.round(x0 - tall * 2.4)); x < Math.min(width, x0 + tall); x += 1) {
+      const i = (y * width + x) * 4;
+      const [b, g, r] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      if (g > 150 && g - r > 40 && g - b > 50) green += 1;
+    }
+  }
+  return green >= tall * tall * 0.4;
+}
+
 /** Fenêtre du processus demandé. Deux fenêtres au même titre, ou un processus remplacé : rien n'est lu. */
 function pickWindow(windows, { title, id }) {
   const same = windows.filter((w) => w.MainWindowTitle === title);
@@ -272,8 +287,10 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   const factor = zoomOf(source.thumbnail.getSize().height);
   const grids = found.map(({ area, ...grid }) => ({ ...grid, area: Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor])) }));
   lastProbe = probe;
-  const questTab = readQuestTab(lines, source.thumbnail.toBitmap(), source.thumbnail.getSize(), factor);
+  const [bitmap, shape] = [source.thumbnail.toBitmap(), source.thumbnail.getSize()];
+  const questTab = readQuestTab(lines, bitmap, shape, factor);
+  for (const line of lines) if (line.text.length > 3 && isTicked(line, bitmap, shape, factor)) line.ticked = true;
   return { status: 'read', lines, grids, tooSmall, questTab };
 }
 
-module.exports = { pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { isTicked, pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
