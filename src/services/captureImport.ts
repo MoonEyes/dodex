@@ -131,9 +131,15 @@ function readLevel(lines: CaptureLine[], characterName: string): number | null {
   return levels.size === 1 ? [...levels][0] : null;
 }
 
+function isPastDate(day: number, month: number, year: number): boolean {
+  const date = new Date(year, month - 1, day);
+  return year >= 2004 && date.getMonth() === month - 1 && date.getDate() === day && date.getTime() <= Date.now();
+}
+
 /** « 5/5 » ou une date prouvent la réussite, « 2/5 » ou le badge « EN COURS » la contredisent. */
 function proofOf(text: string): boolean | null {
-  if (/\b\d{2}[/.]\d{2}[/.]\d{4}\b/.test(text)) return true;
+  const date = /\b(\d{2})[/.](\d{2})[/.](\d{4})\b/.exec(text);
+  if (date) return isPastDate(Number(date[1]), Number(date[2]), Number(date[3])) ? true : null;
   if (BADGE.test(` ${normalize(text)}`)) return false;
   const ratio = /(?:^|\s)(\d{1,4})\s*\/\s*(\d{1,4})(?:\s|$)/.exec(text);
   // « 6/5 » n'existe pas dans le jeu : mal lu, il ne prouve rien
@@ -236,25 +242,33 @@ export function showsForeignItems(lines: CaptureLine[]): boolean {
 }
 const INVENTORY_TITLE = titled('inventaire');
 const STORAGE_TITLE = titled('inventaire|banque|coffre');
-/** La grille de cases est sous un titre « Inventaire », « Banque » ou « Coffre » : sinon elle peut être n'importe quoi. */
+/** Titres des autres fenêtres du jeu : ce qu'elles montrent ne prouve ni un succès ni un objet possédé. */
+const OTHER_TITLE = titled('(?:mes )?sorts|personnage|metiers|amis|guilde|alliances?|montures?|elevage|hotel (?:de|des) ventes?|boutique|concasseur|bestiaire|echange|artisanat|atelier');
+/** Le titre de fenêtre le plus proche au-dessus de la grille est « Inventaire », « Banque » ou « Coffre ». */
 export function isStorageGrid(lines: CaptureLine[], grid: CaptureReading['grid']): boolean {
   if (!grid) return false;
   const width = grid.x1 - grid.x0;
-  return lines.some((l) => {
+  let nearest = { away: Infinity, storage: false };
+  for (const l of lines) {
+    const text = normalize(l.text);
+    const storage = STORAGE_TITLE.test(text);
     const middle = (l.x0 + l.x1) / 2;
-    return STORAGE_TITLE.test(normalize(l.text)) && l.y1 <= grid.y0 + (l.y1 - l.y0) && middle > grid.x0 - width * 1.5 && middle < grid.x1 + width * 0.2;
-  });
+    const up = grid.y0 - l.y1;
+    if ((!storage && !OTHER_TITLE.test(text)) || up < l.y0 - l.y1 || up > width * 0.6) continue;
+    const away = Math.hypot(Math.max(0, grid.x0 - middle, middle - grid.x1), up);
+    if (away < width && (away < nearest.away || (away === nearest.away && !storage))) nearest = { away, storage };
+  }
+  return nearest.storage;
 }
 
-/** Fenêtre à lire : celle choisie par le joueur, sinon celle liée au personnage. Jamais devinée. */
+/** Fenêtre à lire : celle choisie par le joueur, sinon celle qui porte le nom du personnage. Jamais devinée. */
 export function pickDofusWindow(
-  windows: DofusWindowInfo[], profile: Pick<CharacterProfile, 'name' | 'dofusWindowTitle'>, chosen: string
+  windows: DofusWindowInfo[], profile: Pick<CharacterProfile, 'name'>, chosen: string
 ): DofusWindowInfo | null {
   const name = normalize(profile.name);
   const found = windows.filter((w) => windowKey(w) === chosen);
   const linked = windows.filter((w) => normalize(w.MainWindowTitle.split(' - ')[0]) === name);
-  const saved = windows.filter((w) => w.MainWindowTitle === profile.dofusWindowTitle);
-  return [found, linked, saved].find((list) => list.length === 1)?.[0] ?? null;
+  return [found, linked].find((list) => list.length === 1)?.[0] ?? null;
 }
 export const windowKey = (w: DofusWindowInfo) => `${w.Id}|${w.MainWindowTitle}`;
 
@@ -283,7 +297,9 @@ export function createReader(catalog: CaptureCatalog) {
     const questRows = readRows(outside, matchQuest);
     const proven = [...rows.values()].filter((proof) => proof !== null).length;
     if (tabbed ? has(ACHIEVEMENTS_TAB) || rows.size > questRows.size : has(ACHIEVEMENTS_TITLE) || proven >= 2) {
-      const pick = (value: boolean | null) => [...rows].filter(([, proof]) => proof === value).map(([id]) => id);
+      // Une autre fenêtre ouverte a ses propres « 5/5 » et ses dates : la réussite est alors demandée au joueur
+      const trusted = (has(ACHIEVEMENTS_TITLE) || has(ACHIEVEMENTS_TAB)) && !has(OTHER_TITLE) && !has(STORAGE_TITLE);
+      const pick = (value: boolean | null) => [...rows].filter(([, proof]) => (proof && !trusted ? null : proof) === value).map(([id]) => id);
       const refuted = pick(false);
       next.achievements = union(next.achievements, pick(true)).filter((id) => !refuted.includes(id));
       next.unprovenAchievements = union(findings.unprovenAchievements, pick(null))

@@ -136,7 +136,7 @@ test('le panneau est reconnu par son bandeau de jeu ou par son contenu', () => {
   assert.deepEqual(readAll([screen('# Quêtes Q', 'Le conquérant')]).pendingQuests, [1]);
   assert.deepEqual(readAll([[at('Le conquérant', 0, 300), at('La première leçon', 1, 300), at('Offrande à Fako', 2, 300)]]).pendingQuests, [1, 3, 4]);
   assert.deepEqual(readAll([screen('Le conquérant')]).pendingQuests, []);
-  assert.deepEqual(readAll([[at('Goules', 1), at('5/5', 1, 400), at('Araknes', 2), at('0/3', 2, 400)]]).achievements, [11]);
+  assert.deepEqual(readAll([[at('Goules', 1), at('5/5', 1, 400), at('Araknes', 2), at('0/3', 2, 400)]]).unprovenAchievements, [11]);
   assert.deepEqual(readAll([screen('+ Inventaire (I)', 'Gelano')]).items.map((i) => i.id), [100]);
 });
 
@@ -212,7 +212,7 @@ test('la capture n’agit jamais dans le jeu et n’écrit aucun fichier', () =>
 
 test('seule la fenêtre du personnage est choisie sans demander', () => {
   const win = (Id, name) => ({ Id, ProcessName: 'Dofus', MainWindowTitle: `${name} - Feca - 3.7 - Release` });
-  const lyra = { name: 'Lyra', dofusWindowTitle: '' };
+  const lyra = { name: 'Lyra' };
   const [a, b] = [win(1, 'Lyra'), win(2, 'Borak')];
   assert.equal(pickDofusWindow([b], lyra, ''), null);
   assert.equal(pickDofusWindow([a, b], lyra, ''), a);
@@ -220,7 +220,8 @@ test('seule la fenêtre du personnage est choisie sans demander', () => {
   assert.equal(pickDofusWindow([a, win(3, 'Lyra')], lyra, ''), null);
   // Le même processus passe à un autre personnage : le choix précédent ne vaut plus
   assert.equal(pickDofusWindow([win(2, 'Autre')], lyra, windowKey(b)), null);
-  assert.equal(pickDofusWindow([b], { ...lyra, dofusWindowTitle: b.MainWindowTitle }, ''), b);
+  // Un lien enregistré vers un autre pseudo ne vaut pas confirmation
+  assert.equal(pickDofusWindow([b], { ...lyra, dofusWindowTitle: b.MainWindowTitle }, ''), null);
 });
 
 test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', async () => {
@@ -233,7 +234,9 @@ test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', as
   const [game, other] = [{ id: 'window:50:0', name: title }, { id: 'window:60:0', name: title }];
   assert.equal(capture.pickSource([other, game], { title, handle: 50 }).source, game);
   assert.equal(capture.pickSource([other], { title, handle: 50 }).status, 'not-found');
-  assert.equal(capture.pickSource([other, game], { title }).status, 'ambiguous');
+  assert.equal(capture.pickSource([other, game], { title }).status, 'not-found');
+  // Une autre application au même titre, fenêtre Dofus sans identifiant connu : refus
+  assert.equal(capture.pickSource([other], { title }).status, 'not-found');
   const deps = {
     desktopCapturer: { getSources: async () => [other] },
     screen: { getPrimaryDisplay: () => ({ size: { width: 1920, height: 1080 }, scaleFactor: 1 }) },
@@ -253,13 +256,32 @@ test('une preuve d’une autre colonne, trop loin ou impossible laisse le succè
   assert.deepEqual(columns.unprovenAchievements, [11]);
 });
 
+test('une date impossible, une autre fenêtre ouverte ou un titre absent ne prouvent pas un succès', () => {
+  const read = (...lines) => readAll([lines]);
+  const title = at('Succès', 0);
+  assert.deepEqual(read(title, at('Goules', 2), at('12/03/2021', 2, 300)).achievements, [11]);
+  for (const date of ['99/99/9999', '31/02/2021', '12/03/1990', '12/03/2999']) {
+    assert.deepEqual(read(title, at('Goules', 2), at(date, 2, 300)).achievements, [], date);
+  }
+  for (const proof of ['5/5', '12/03/2021']) {
+    const beside = read(title, at('Métiers', 0, 300), at('Goules', 2), at(proof, 2, 300));
+    assert.deepEqual([beside.achievements, beside.unprovenAchievements], [[], [11]], proof);
+  }
+  const untitled = read(at('Goules', 2), at('5/5', 2, 300), at('Araknes', 4), at('5/5', 4, 300));
+  assert.deepEqual([untitled.achievements, untitled.unprovenAchievements], [[], [11, 12]]);
+});
+
 test('une grille sans titre d’inventaire ou de banque au-dessus d’elle est ignorée', () => {
   const grid = { x0: 500, y0: 300, x1: 800, y1: 700 };
-  for (const title of ['Inventaire', '# Banque B', 'Coffre']) assert.equal(isStorageGrid([at(title, 3, 550)], grid), true, title);
-  assert.equal(isStorageGrid([at('Inventaire', 3, 1500)], grid), false);
+  for (const title of ['Inventaire', '# Banque B', 'Coffre']) assert.equal(isStorageGrid([at(title, 4, 550)], grid), true, title);
+  assert.equal(isStorageGrid([at('Inventaire', 4, 1500)], grid), false);
   assert.equal(isStorageGrid([at('Inventaire', 15, 550)], grid), false);
-  assert.equal(isStorageGrid([at('Sorts', 3, 550)], grid), false);
-  assert.equal(isStorageGrid([at('Inventaire', 3, 550)], undefined), false);
+  assert.equal(isStorageGrid([at('Sorts', 4, 550)], grid), false);
+  // Inventaire ouvert à côté : la grille reste celle de la fenêtre au titre le plus proche
+  assert.equal(isStorageGrid([at('Inventaire', 5, 250), at('Sorts', 5, 550)], grid), false);
+  assert.equal(isStorageGrid([at('Personnage', 5, 250), at('Inventaire', 5, 550)], grid), true);
+  assert.equal(isStorageGrid([at('Inventaire', 0, 550)], grid), false);
+  assert.equal(isStorageGrid([at('Inventaire', 4, 550)], undefined), false);
 });
 
 test('une quantité partielle ne remplace pas une quantité connue plus grande', () => {

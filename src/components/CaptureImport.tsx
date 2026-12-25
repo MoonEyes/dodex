@@ -54,6 +54,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [hovering, setHovering] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
+  const [confirmed, setConfirmed] = useState(false);
   const sourceRef = useRef('');
 
   // Lire un autre personnage mélangerait leurs progressions : sans certitude, c'est au joueur de choisir
@@ -62,6 +63,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const title = source?.MainWindowTitle ?? '';
   const id = source?.Id ?? 0;
   const owner = title.split(' - ')[0].trim();
+  const stranger = Boolean(source) && normalize(owner) !== normalize(profile.name);
 
   useEffect(() => {
     let active = true;
@@ -86,6 +88,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setStacks([]);
       setRejected(new Set());
       setTyped({});
+      setConfirmed(false);
       setHovering(false);
       setTooSmall(false);
     }
@@ -147,6 +150,20 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     { key: 'kamas' as const, label: 'Kamas', value: draft?.kamas ?? null, help: "Ouvre l'inventaire" },
   ];
   const unprovenNames = nameOf(catalog?.achievements, findings.unprovenAchievements.filter((id) => !rejected.has(`achievements:${id}`)));
+  // Fenêtre fermée ou remplacée : le brouillon n'est plus rattaché à rien, il ne revient que si la même fenêtre revient
+  const isGone = !source || status === 'searching' || status === 'ambiguous';
+  const blocked = isGone ? 'La fenêtre lue n\'est plus ouverte' : stranger && !confirmed ? 'Confirme d\'abord le personnage' : '';
+  const validate = async () => {
+    const open = await window.krosmoAPI?.listDofusWindows().catch(() => []) ?? [];
+    const same = open.filter((w) => w.MainWindowTitle === title);
+    if (same.length !== 1 || same[0].Id !== id) {
+      setStatus(same.length > 1 ? 'ambiguous' : 'searching');
+      return;
+    }
+    if (stacks.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), stacks));
+    if (draft) onValidate(profile.id, draftToPatch(profile, draft));
+    onClose();
+  };
   const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
 
   return (
@@ -171,10 +188,11 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           {!source && dofusWindows.length > 0 ? `Aucune fenêtre ouverte n'est reconnue comme celle de ${profile.name}. Clique celle à lire.` : STATUS_TEXT[status]}
         </p>
 
-        {source && normalize(owner) !== normalize(profile.name) && (
-          <p role="alert" style={{ fontSize: 12, color: '#fbbf24' }}>
-            Tu lis la fenêtre « {owner} » : ce qu'elle affiche sera enregistré pour {profile.name}.
-          </p>
+        {stranger && (
+          <label role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#fbbf24' }}>
+            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            Tu lis la fenêtre « {owner} ». Je confirme : enregistrer ce qu'elle affiche pour {profile.name}.
+          </label>
         )}
 
         {(dofusWindows.length > 1 || (!source && dofusWindows.length > 0)) && (
@@ -290,14 +308,10 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           <button
             type="button"
             className="dofus-btn dofus-btn-primary"
-            disabled={isEmpty || pendingNames.length > 0}
-            style={isEmpty || pendingNames.length > 0 ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
-            title={pendingNames.length > 0 ? 'Réponds d\'abord à la question sur les quêtes' : undefined}
-            onClick={() => {
-              if (stacks.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), stacks));
-              if (draft) onValidate(profile.id, draftToPatch(profile, draft));
-              onClose();
-            }}
+            disabled={isEmpty || pendingNames.length > 0 || blocked !== ''}
+            style={isEmpty || pendingNames.length > 0 || blocked ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+            title={blocked || (pendingNames.length > 0 ? 'Réponds d\'abord à la question sur les quêtes' : undefined)}
+            onClick={validate}
           >
             <Check size={13} /> Valider
           </button>

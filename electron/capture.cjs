@@ -201,10 +201,10 @@ function pickWindow(windows, { title, id }) {
   return { title, id, handle: same[0].Handle };
 }
 
-/** Image à lire : celle dont l'identifiant système est connu, sinon la seule à porter ce titre. */
+/** Image à lire : celle de la fenêtre du processus Dofus. Un titre seul ne prouve rien, une autre application peut porter le même. */
 function pickSource(sources, { title, handle }) {
   const named = sources.filter((s) => s.name === title);
-  const own = handle ? named.filter((s) => s.id.split(':')[1] === String(handle)) : named;
+  const own = handle ? named.filter((s) => s.id.split(':')[1] === String(handle)) : [];
   if (own.length > 1) return { status: 'ambiguous' };
   return own.length ? { source: own[0] } : { status: 'not-found' };
 }
