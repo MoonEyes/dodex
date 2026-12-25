@@ -1,16 +1,7 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Circle,
-  Coins,
-  Flame,
-  Loader2,
-  MapPin,
-  Search,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
+import { CheckCircle2, Circle, Loader2, MapPin, Search, TrendingUp } from 'lucide-react';
+import { Coins, Flame, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { RUNE_WEIGHT_MAP, WANTED_MONSTERS } from '../data/wantedAndJobs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';

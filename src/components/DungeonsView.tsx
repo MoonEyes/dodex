@@ -1,19 +1,8 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import './DungeonsView.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  Award,
-  CheckCircle2,
-  Circle,
-  Hammer,
-  Loader2,
-  Package,
-  Search,
-  ShieldAlert,
-  Sparkles,
-  Swords,
-} from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, Circle, Hammer, Loader2, Package, Search, ShieldAlert } from 'lucide-react';
+import { Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile, LiveQuestSummary } from '../types/dofus';
 import { DUNGEON_BOSSES, DungeonBoss } from '../data/dungeons';
 import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';

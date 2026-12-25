@@ -1,24 +1,8 @@
 import { FilterGroup, SectionNav } from './EclipseNav';
 import './Companion.css';
 import React, { useState } from 'react';
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Cloud,
-  CloudDownload,
-  CloudUpload,
-  Download,
-  Loader2,
-  Monitor,
-  Navigation,
-  Palette,
-  RefreshCw,
-  Rocket,
-  Sliders,
-  Sparkles,
-  Upload,
-} from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, Cloud, CloudDownload, CloudUpload, Download, Loader2, Monitor, Palette, RefreshCw, Rocket, Sliders, Upload } from 'lucide-react';
+import { Navigation, Sparkles } from './DofusGlyphs';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { downloadBackup, restoreData, validProfiles } from '../utils/backup';

@@ -1,6 +1,7 @@
 import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, Sparkles, Trash2, Users } from 'lucide-react';
+import { Check, CheckCircle2, Circle, ClipboardList, Edit3, Monitor, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
+import { Sparkles } from './DofusGlyphs';
 import { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';

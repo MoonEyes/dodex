@@ -1,4 +1,4 @@
-import { Compass } from 'lucide-react';
+import { Compass } from '../DofusGlyphs';
 import type { ToastState } from '../../app/types';
 
 function toneColor(tone: ToastState['tone']) {

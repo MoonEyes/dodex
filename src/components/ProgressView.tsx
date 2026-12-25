@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {Award,BookOpen,Check,ChevronRight,Crown,Egg,Lock,Medal,Shield,Star,Swords,Trophy} from 'lucide-react';
+import { Award, BookOpen, Check, ChevronRight, Crown, Egg, Lock, Medal, Shield, Star, Trophy } from 'lucide-react';
+import { Swords } from './DofusGlyphs';
 import type {CharacterProfile} from '../types/dofus';
 import { FilterGroup, SectionNav } from './EclipseNav';
 import {challenges,progress} from './progress';
