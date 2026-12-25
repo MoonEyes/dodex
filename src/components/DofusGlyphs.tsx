@@ -1,10 +1,5 @@
 import { useState } from 'react';
 import {
-  AlertTriangle as LucideAlertTriangle,
-  Check as LucideCheck,
-  CheckCircle2 as LucideCheckCircle2,
-  Loader2 as LucideLoader2,
-  PanelRight as LucidePanelRight,
   Compass as LucideCompass,
   Coins as LucideCoins,
   Flame as LucideFlame,
@@ -57,17 +52,5 @@ export const ShoppingBag = glyph(DOFUS_UI_ICONS.hdvBourse, LucideShoppingBag, 'S
 export const Compass = glyph(DOFUS_UI_ICONS.treasureCompass, LucideCompass, 'Compass');
 export const Navigation = glyph(DOFUS_UI_ICONS.zaapPortal, LucideNavigation, 'Navigation');
 
-/**
- * Icônes de statut et de navigation peintes dans le style Dofus (public/glyphs, générées avec Higgsfield).
- * Fichiers locaux : elles s'affichent aussi hors ligne.
- */
-const G = (name: string) => `./glyphs/${name}.png`;
-
-export const CheckCircle2 = glyph(G('done'), LucideCheckCircle2, 'CheckCircle2');
-export const Check = glyph(G('done'), LucideCheck, 'Check');
-export const Loader2 = glyph(G('loading'), LucideLoader2, 'Loader2');
-export const PanelRight = glyph(G('hud'), LucidePanelRight, 'PanelRight');
-export const AlertTriangle = glyph(G('warn'), LucideAlertTriangle, 'AlertTriangle');
-
-// Icônes répétées et minuscules : on garde lucide (plus lisible à 14 px que des cristaux).
-export { Circle, ChevronRight, ChevronLeft, ChevronDown, Trash2 } from 'lucide-react';
+// Icônes de statut et de navigation : lucide (les cristaux ne rendaient pas bien).
+export { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Trash2 } from 'lucide-react';

@@ -9,6 +9,7 @@ import { useUiPrefs } from './hooks/useUiPrefs';
 import { useAppUpdates } from './hooks/useAppUpdates';
 import { useOverlayWindow } from './hooks/useOverlayWindow';
 import { useCursorSpotlight } from './hooks/useCursorSpotlight';
+import { useIdlePause } from './hooks/useIdlePause';
 import { useRewardToasts } from './hooks/useRewardToasts';
 import { useShellShortcuts } from './hooks/useShellShortcuts';
 import { getClassById } from './data/classes';
@@ -78,6 +79,7 @@ export function App() {
     setAdaptiveAmbiance,
   } = useUiPrefs();
   useCursorSpotlight();
+  useIdlePause();
   useRewardToasts(activeProfile, showToast);
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
