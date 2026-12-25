@@ -174,7 +174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p>
             Personnages restaurés : <strong>{pendingRestore.backup.profiles.map((p) => p.name).join(', ')}</strong>
           </p>
-          <p>Leur journal, leur suivi (Ocre, avis, panier…) et tes réglages seront aussi remplacés. Tes autres guides perso et builds sont conservés.</p>
+          <p>Leur journal, leur suivi (Ocre, avis, panier…) et tes réglages seront aussi remplacés. Tes autres guides perso et builds sont conservés, comme le choix de l'Oracle et ses clés sur ce PC.</p>
         </ConfirmDialog>
       )}
       <header className="dd-preferences">

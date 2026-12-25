@@ -1,5 +1,5 @@
 import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem, PersonalGoal } from '../types/dofus';
-import { withoutApiKey } from './settingsBackup';
+import { withoutApiKey, withoutOracleTarget } from './settingsBackup';
 
 type Shape = 'object' | 'strings' | 'objects' | 'lists';
 
@@ -35,7 +35,7 @@ export interface Backup {
   customGuides: CustomGuide[];
   builds: Build[];
   extras: Record<string, string>;
-  /** Vrai à partir de la version 3 : une donnée absente l'était aussi sur le PC sauvegardé. */
+  /** Vrai à partir de la version 3 si rien n'est illisible : une donnée absente l'était aussi sur le PC sauvegardé. */
   complete: boolean;
 }
 
@@ -82,9 +82,11 @@ function readBuilds(): Build[] {
 /** Contenu commun au fichier JSON et au Cloud. Les clés API IA et la configuration Cloud n'y figurent jamais. */
 export function createBackup(profiles: CharacterProfile[], settings: AppSettings, customGuides: CustomGuide[]) {
   const extras: Record<string, string> = {};
+  let partial = false;
   for (const [name, shape] of dataShapes(profiles)) {
     const raw = localStorage.getItem(name);
     if (hasShape(raw, shape)) extras[name] = raw;
+    else if (raw !== null) partial = true;
   }
   return {
     version: 3,
@@ -93,6 +95,8 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     customGuides,
     builds: readBuilds().filter((b) => b.isMine),
     extras,
+    // Une donnée locale illisible manque au fichier : elle ne doit pas passer pour absente
+    ...(partial ? { partial } : {}),
   };
 }
 
@@ -130,10 +134,12 @@ export function parseBackup(data: unknown): Backup | null {
   if (!profiles.length) return null;
 
   const extras: Record<string, string> = {};
+  let damaged = data.partial !== undefined;
   if (isObject(data.extras)) {
     for (const [name, shape] of dataShapes(profiles)) {
       const raw = data.extras[name];
       if (hasShape(raw, shape)) extras[name] = raw;
+      else if (raw !== undefined) damaged = true;
     }
   }
   return {
@@ -144,7 +150,7 @@ export function parseBackup(data: unknown): Backup | null {
       listOf<Build>(data.builds, (b) => isBuild(b) && isObject(b) && isString(b.name) && isNumber(b.classId))
     ).map((b) => ({ ...b, isMine: true })),
     extras,
-    complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras),
+    complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras) && !damaged,
   };
 }
 
@@ -164,7 +170,8 @@ export function restoreBackup(
   defaultBuilds: Build[]
 ): { settings: AppSettings; customGuides: CustomGuide[] } {
   // Les clés API locales restent en place : la sauvegarde n'en contient jamais.
-  const settings = { ...current.settings, ...backup.settings };
+  // Le fournisseur, le modèle et l'adresse de l'Oracle aussi : une sauvegarde ne doit pas y envoyer ces clés.
+  const settings = { ...current.settings, ...withoutOracleTarget(backup.settings) };
   const customGuides = mergeById(backup.customGuides, current.customGuides);
 
   const changes = new Map<string, string | null>();
