@@ -3,13 +3,8 @@ import {
   AlertTriangle as LucideAlertTriangle,
   Check as LucideCheck,
   CheckCircle2 as LucideCheckCircle2,
-  ChevronDown as LucideChevronDown,
-  ChevronLeft as LucideChevronLeft,
-  ChevronRight as LucideChevronRight,
-  Circle as LucideCircle,
   Loader2 as LucideLoader2,
   PanelRight as LucidePanelRight,
-  Trash2 as LucideTrash2,
   Compass as LucideCompass,
   Coins as LucideCoins,
   Flame as LucideFlame,
@@ -70,11 +65,9 @@ const G = (name: string) => `./glyphs/${name}.png`;
 
 export const CheckCircle2 = glyph(G('done'), LucideCheckCircle2, 'CheckCircle2');
 export const Check = glyph(G('done'), LucideCheck, 'Check');
-export const Circle = glyph(G('todo'), LucideCircle, 'Circle');
 export const Loader2 = glyph(G('loading'), LucideLoader2, 'Loader2');
 export const PanelRight = glyph(G('hud'), LucidePanelRight, 'PanelRight');
-export const ChevronRight = glyph(G('next'), LucideChevronRight, 'ChevronRight');
-export const ChevronLeft = glyph(G('next'), LucideChevronLeft, 'ChevronLeft', true);
-export const ChevronDown = glyph(G('down'), LucideChevronDown, 'ChevronDown');
 export const AlertTriangle = glyph(G('warn'), LucideAlertTriangle, 'AlertTriangle');
-export const Trash2 = glyph(G('trash'), LucideTrash2, 'Trash2');
+
+// Icônes répétées et minuscules : on garde lucide (plus lisible à 14 px que des cristaux).
+export { Circle, ChevronRight, ChevronLeft, ChevronDown, Trash2 } from 'lucide-react';
