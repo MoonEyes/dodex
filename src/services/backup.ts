@@ -37,6 +37,10 @@ export interface Backup {
   extras: Record<string, string>;
   /** Vrai à partir de la version 3 si rien n'est illisible : une donnée absente l'était aussi sur le PC sauvegardé. */
   complete: boolean;
+  /** Champs absents ou mal formés de chaque personnage : à la restauration, ceux de ce PC sont gardés. */
+  damagedFields: Record<string, string[]>;
+  /** Un personnage du fichier est illisible : ceux de ce PC absents de la sauvegarde sont gardés. */
+  lostProfile: boolean;
 }
 
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -125,16 +129,35 @@ function readProfile(p: Record<string, any>): CharacterProfile {
   };
 }
 
+/** Champs que la lecture a dû corriger ou inventer. */
+function damagedFieldsOf(raw: Record<string, any>, read: CharacterProfile): string[] {
+  const clean = read as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(raw), ...Object.keys(clean)])].filter((k) => JSON.stringify(raw[k]) !== JSON.stringify(clean[k]));
+}
+
+function readLocalProfiles(): CharacterProfile[] {
+  try {
+    return listOf<CharacterProfile>(JSON.parse(localStorage.getItem(STATE_KEYS.profiles) || '[]'), (p) => isObject(p) && !!text(p.id));
+  } catch {
+    return [];
+  }
+}
+
 /** Lit une sauvegarde, anciennes versions comprises, sans rien enregistrer. `null` si aucun personnage n'est lisible. */
 export function parseBackup(data: unknown): Backup | null {
   if (!isObject(data)) return null;
-  const profiles = uniqueById(
-    listOf<Record<string, any>>(data.profiles, (p) => isObject(p) && !!text(p.id) && isString(p.name)).map(readProfile)
-  );
+  const readable = listOf<Record<string, any>>(data.profiles, (p) => isObject(p) && !!text(p.id) && isString(p.name));
+  const profiles = uniqueById(readable.map(readProfile));
   if (!profiles.length) return null;
+  const lostProfile = profiles.length !== data.profiles.length;
+  const damagedFields: Record<string, string[]> = {};
+  for (const raw of readable) {
+    const fields = damagedFieldsOf(raw, readProfile(raw));
+    if (fields.length) damagedFields[raw.id] = [...(damagedFields[raw.id] ?? []), ...fields];
+  }
 
   const extras: Record<string, string> = {};
-  let damaged = data.partial !== undefined;
+  let damaged = data.partial !== undefined || lostProfile || Object.keys(damagedFields).length > 0;
   if (isObject(data.extras)) {
     for (const [name, shape] of dataShapes(profiles)) {
       const raw = data.extras[name];
@@ -151,6 +174,8 @@ export function parseBackup(data: unknown): Backup | null {
     ).map((b) => ({ ...b, isMine: true })),
     extras,
     complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras) && !damaged,
+    damagedFields,
+    lostProfile,
   };
 }
 
@@ -161,18 +186,25 @@ export function mergeById<T extends { id: string }>(restored: T[], current: T[])
 }
 
 /**
- * Enregistre toute la sauvegarde, puis renvoie les réglages et guides à afficher.
+ * Enregistre toute la sauvegarde, puis renvoie les personnages, réglages et guides à afficher.
  * Si le stockage refuse une seule écriture, remet toutes les anciennes valeurs et lève l'erreur.
  */
 export function restoreBackup(
   backup: Backup,
   current: { settings: AppSettings; customGuides: CustomGuide[] },
   defaultBuilds: Build[]
-): { settings: AppSettings; customGuides: CustomGuide[] } {
+): { profiles: CharacterProfile[]; settings: AppSettings; customGuides: CustomGuide[] } {
   // Les clés API locales restent en place : la sauvegarde n'en contient jamais.
   // Le fournisseur, le modèle et l'adresse de l'Oracle aussi : une sauvegarde ne doit pas y envoyer ces clés.
   const settings = { ...current.settings, ...withoutOracleTarget(backup.settings) };
   const customGuides = mergeById(backup.customGuides, current.customGuides);
+  const local = readLocalProfiles();
+  const restored = backup.profiles.map((p) => {
+    const old = local.find((l) => l.id === p.id) as unknown as Record<string, unknown> | undefined;
+    const kept = old ? (backup.damagedFields[p.id] ?? []).filter((k) => old[k] !== undefined) : [];
+    return { ...p, ...Object.fromEntries(kept.map((k) => [k, old![k]])) };
+  });
+  const profiles = backup.lostProfile ? mergeById(restored, local) : restored;
 
   const changes = new Map<string, string | null>();
   if (backup.complete) {
@@ -183,7 +215,7 @@ export function restoreBackup(
     const builds = readBuilds();
     changes.set(BUILDS, JSON.stringify(mergeById(backup.builds, builds.length ? builds : defaultBuilds)));
   }
-  changes.set(STATE_KEYS.profiles, JSON.stringify(backup.profiles));
+  changes.set(STATE_KEYS.profiles, JSON.stringify(profiles));
   changes.set(STATE_KEYS.activeProfile, backup.profiles[0].id);
   changes.set(STATE_KEYS.settings, JSON.stringify(settings));
   changes.set(STATE_KEYS.customGuides, JSON.stringify(customGuides));
@@ -197,5 +229,5 @@ export function restoreBackup(
     for (const [name, value] of previous) if (value !== null) localStorage.setItem(name, value);
     throw err;
   }
-  return { settings, customGuides };
+  return { profiles, settings, customGuides };
 }

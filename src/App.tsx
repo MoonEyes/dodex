@@ -1780,8 +1780,8 @@ export function App() {
               onRefreshWindows={refreshDofusWindows}
               onRestoreBackup={(backup) => {
                 const restored = restoreBackup(backup, { settings, customGuides }, SEED_COMMUNITY_BUILDS);
-                const [active] = backup.profiles;
-                setProfiles(backup.profiles);
+                const [active] = restored.profiles;
+                setProfiles(restored.profiles);
                 setActiveProfileId(active.id);
                 setCustomGuides(restored.customGuides);
                 updateSettings(restored.settings);
@@ -1791,7 +1791,7 @@ export function App() {
                 if (backup.settings.themePreset || backup.settings.accentColor) setAdaptiveAmbiance(false);
                 setRestoreCount((n) => n + 1);
                 notifyShoppingListChanged();
-                showToast('Sauvegarde restaurée', `${backup.profiles.length} personnage(s)`, 'success');
+                showToast('Sauvegarde restaurée', `${restored.profiles.length} personnage(s)`, 'success');
               }}
               appVersion={window.krosmoAPI?.appVersion || '2.10.0'}
               updateInfo={updateInfo}

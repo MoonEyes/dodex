@@ -174,6 +174,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p>
             Personnages restaurés : <strong>{pendingRestore.backup.profiles.map((p) => p.name).join(', ')}</strong>
           </p>
+          {(pendingRestore.backup.lostProfile || Object.keys(pendingRestore.backup.damagedFields).length > 0) && (
+            <p>Cette sauvegarde est incomplète ou abîmée : ce qui y est illisible restera comme sur ce PC.</p>
+          )}
           <p>Leur journal, leur suivi (Ocre, avis, panier…) et tes réglages seront aussi remplacés. Tes autres guides perso et builds sont conservés, comme le choix de l'Oracle et ses clés sur ce PC.</p>
         </ConfirmDialog>
       )}
