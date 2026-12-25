@@ -349,3 +349,13 @@ test('un montant de kamas coupé ou collé à son symbole ne donne jamais un fau
   assert.equal(kamas('638 009 4284', '3 638 009 128'), null);
   assert.equal(kamas('67 998'), 67998);
 });
+
+test('banque ouverte : ses kamas ne sont pas pris pour ceux du sac', () => {
+  const kamas = (...lines) => readAll([lines]).kamas;
+  const titles = [at('Banque', 0, 100), at('Inventaire', 0, 900)];
+  assert.equal(kamas(...titles, at('1 597 752 k', 20, 220), at('10 316 553 k', 20, 1020)), 10316553);
+  // Kamas du sac illisibles : ne pas se rabattre sur ceux de la banque
+  assert.equal(kamas(...titles, at('1 597 752 k', 20, 220)), null);
+  // Coffre lui aussi titré « Inventaire » : impossible de savoir lequel est le sac
+  assert.equal(kamas(at('Inventaire', 0, 100), titles[1], at('1 597 752 k', 20, 220)), null);
+});

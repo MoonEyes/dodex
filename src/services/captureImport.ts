@@ -126,6 +126,20 @@ function readKamas(lines: CaptureLine[]): number | null {
   return sameRow.every(({ value }) => String(whole).includes(String(value))) ? whole : null;
 }
 
+/**
+ * La banque affiche ses propres kamas à côté de ceux du sac : une ligne appartient à la fenêtre au titre le plus
+ * proche en largeur. `null` si deux fenêtres portent le titre « Inventaire » : rien ne dit laquelle est le sac.
+ */
+function bagLines(lines: CaptureLine[]): CaptureLine[] | null {
+  const middle = (l: CaptureLine) => (l.x0 + l.x1) / 2;
+  const titles = lines.filter((l) => STORAGE_TITLE.test(normalize(l.text)));
+  const bags = titles.filter((l) => INVENTORY_TITLE.test(normalize(l.text)));
+  if (bags.some((b) => Math.abs(middle(b) - middle(bags[0])) > (b.x1 - b.x0))) return null;
+  const others = titles.filter((l) => !bags.includes(l));
+  const gap = (l: CaptureLine, t: CaptureLine) => Math.abs(middle(l) - middle(t));
+  return lines.filter((l) => others.every((o) => bags.some((b) => gap(l, b) < gap(l, o))));
+}
+
 /** Le niveau n'est retenu que juste à côté du nom du personnage : monstres et objets affichent aussi le leur. */
 function readLevel(lines: CaptureLine[], characterName: string): number | null {
   const name = normalize(characterName);
@@ -358,7 +372,7 @@ export function createReader(catalog: CaptureCatalog) {
         // « Or » ou « Eau » sortent aussi du bruit lu sur les icônes : trop courts pour être crus
         if (item && item[1].length > 3) items.set(item[0], { id: item[0], name: item[1] });
       }
-      return { ...next, kamas: readKamas(outside) ?? findings.kamas, items: [...items.values()] };
+      return { ...next, kamas: readKamas(bagLines(outside) ?? []) ?? findings.kamas, items: [...items.values()] };
     }
     return next;
   };
