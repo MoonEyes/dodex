@@ -87,7 +87,7 @@ async function run() {
     check('le niveau se remplit seul dans la fenêtre de relecture', shown === '187', shown);
 
     // Le joueur ouvre ses panneaux dans le jeu, l'un après l'autre
-    const dialog = () => js(`document.querySelector('[role=dialog]')?.innerText ?? ''`);
+    const dialog = () => js(`document.querySelector('dialog[open]')?.innerText ?? ''`);
     show('quetes');
     const asked = await until(dialog, (t) => t.includes(`Ces ${QUESTS.length} quêtes sont-elles terminées`), 30000);
     check(`${QUESTS.length} quêtes lues et soumises au joueur`, asked.includes(`Ces ${QUESTS.length} quêtes`), asked);
@@ -104,8 +104,8 @@ async function run() {
     show('agrandir');
     const back = await until(dialog, (t) => t.includes('Lecture en cours'), 15000);
     check('jeu rouvert : la lecture reprend', back.includes('Lecture en cours'), back);
-    const button = `[...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Valider')`;
-    const ready = await until(() => js(`(() => { const b = ${button}; return b && { off: b.disabled, why: b.title, pending: document.querySelector('[role=dialog]').innerText.match(/.*sont-elles terminées.*/)?.[0] }; })()`), (b) => b?.off === false, 15000);
+    const button = `[...document.querySelectorAll('dialog[open] button')].find((b) => b.innerText.trim() === 'Valider')`;
+    const ready = await until(() => js(`(() => { const b = ${button}; return b && { off: b.disabled, why: b.title, pending: document.querySelector('dialog[open]').innerText.match(/.*sont-elles terminées.*/)?.[0] }; })()`), (b) => b?.off === false, 15000);
     check('Valider est actif', ready?.off === false, ready);
     await click(button);
     await until(dialog, (t) => t === '', 8000);
