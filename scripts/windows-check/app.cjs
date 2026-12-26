@@ -96,8 +96,8 @@ async function run() {
     const kamas = await until(() => js(`document.querySelector('#capture-kamas')?.value ?? null`), (v) => v === '12345678', 30000);
     check('les kamas se remplissent seuls', kamas === '12345678', kamas);
     await keep('jeu-inventaire');
-    const icons = await until(dialog, (t) => t.includes(`${QUANTITIES.length} icônes lues`), 30000);
-    check(`${QUANTITIES.length} icônes lues dans l’inventaire`, icons.includes(`${QUANTITIES.length} icônes lues`), icons);
+    const icons = await until(dialog, (t) => t.includes(`${QUANTITIES.length} cases relevées`), 30000);
+    check(`${QUANTITIES.length} cases relevées dans l’inventaire`, icons.includes(`${QUANTITIES.length} cases relevées`), icons);
     show('reduire');
     const reduced = await until(dialog, (t) => t.includes('est réduite'), 15000);
     check('jeu réduit : le message le dit', reduced.includes('est réduite'), reduced);
