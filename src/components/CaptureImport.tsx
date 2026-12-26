@@ -174,10 +174,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   };
   const isEmpty = !draft || (draft.level === null && draft.kamas === null && !draft.quests.length && !draft.achievements.length && !draft.items.length);
 
-  // Une quantité écrite à la main est déjà un choix
-  const typedIds = new Set(shown.filter((s) => s.edited && !s.removed && s.itemId !== null).map((s) => s.itemId!));
-  const allLower = loweredItems(profile.ownedItems, draft?.items ?? []);
-  const lower = allLower.filter((i) => !typedIds.has(i.id));
+  // Une quantité écrite à la main répond pour une case, pas pour le total : une baisse se confirme comme les autres
+  const lower = loweredItems(profile.ownedItems, draft?.items ?? []);
 
   const nameOf = (entries: readonly (readonly [number, string, ...unknown[]])[] = [], ids: number[]) => {
     const wanted = new Set(ids);
@@ -219,7 +217,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       return;
     }
     if (shown.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), shown));
-    if (draft) onValidate(profile.id, draftToPatch(profile, draft, new Set([...lowered, ...allLower.filter((i) => typedIds.has(i.id)).map(lowerKey)])));
+    if (draft) onValidate(profile.id, draftToPatch(profile, draft, lowered));
     onClose();
   };
   const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
