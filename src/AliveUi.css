@@ -133,3 +133,18 @@ html:not(.ec-lite) .fx-fire { display: block; }
 .xs-step--wide .xs-actions .fx-fire-host { width: auto; }
 .xs-step--wide .xs-actions button.xs-confirm { width: auto; font-size: clamp(12.5px, 4.2cqw, 17px); }
 .xs-step--wide .xs-more { margin-top: clamp(4px, 2cqw, 10px); }
+
+/* Aperçu de thème (Paramètres) : variables locales, ne touche pas au thème réel */
+.theme-preview { position: relative; display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--p-base); border: 1px solid var(--p-glow); box-shadow: 0 0 22px var(--p-glow); transition: background .25s, border-color .25s, box-shadow .25s; }
+.theme-preview .tp-hero { position: relative; padding: 9px 12px 12px; border-radius: 11px; background: radial-gradient(ellipse 80% 90% at 8% 0%, color-mix(in srgb, var(--p-accent) 20%, transparent), transparent 70%), linear-gradient(180deg, var(--p-elev), var(--p-panel)); border: 1px solid var(--p-glow); overflow: hidden; display: grid; gap: 2px; }
+.theme-preview .tp-kicker { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--p-accent); }
+.theme-preview .tp-hero strong { font-size: 14px; color: #fff; }
+.theme-preview .tp-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.06); }
+.theme-preview .tp-track b { display: block; width: 62%; height: 100%; background: linear-gradient(90deg, var(--p-second), var(--p-accent), var(--p-high)); box-shadow: 0 0 8px var(--p-accent); transition: background .25s; }
+.theme-preview .tp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.theme-preview .tp-chip { padding: 3px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 700; color: var(--p-high); background: color-mix(in srgb, var(--p-accent) 14%, var(--p-panel)); border: 1px solid color-mix(in srgb, var(--p-accent) 40%, transparent); }
+.theme-preview .tp-chip-dim { color: var(--p-second); border-color: color-mix(in srgb, var(--p-second) 40%, transparent); background: color-mix(in srgb, var(--p-second) 12%, var(--p-panel)); }
+.theme-preview .tp-btn { margin-left: auto; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--p-on); background: linear-gradient(135deg, var(--p-accent), var(--p-second)); box-shadow: 0 0 14px color-mix(in srgb, var(--p-accent) 45%, transparent); }
+.theme-preview .tp-name { font-size: 11.5px; font-weight: 800; color: #fff; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; white-space: nowrap; }
+.theme-preview .tp-name small { white-space: normal; }
+.theme-preview .tp-name small { font-weight: 500; color: rgba(255,255,255,.55); font-size: 10.5px; }

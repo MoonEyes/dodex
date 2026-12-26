@@ -30,7 +30,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  appVersion = '2.11.0',
+  appVersion = '2.12.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -39,6 +39,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartUpdateDownload,
   onInstallUpdate,
 }) => {
+  const [previewThemeId, setPreviewThemeId] = useState<string | null>(null);
   const [section, setSection] = useState('Interface');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
@@ -186,6 +187,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={preset.id}
                 type="button"
                 title={`${preset.name} — ${preset.subtitle}`}
+                onMouseEnter={() => setPreviewThemeId(preset.id)}
+                onMouseLeave={() => setPreviewThemeId(null)}
+                onFocus={() => setPreviewThemeId(preset.id)}
+                onBlur={() => setPreviewThemeId(null)}
                 aria-pressed={active} className="theme-pill-card"
                 onClick={() =>
                   onUpdateSettings({
@@ -236,6 +241,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             );
           })}
         </FilterGroup>
+
+        {/* Aperçu en direct : survole un thème pour voir le HUD dans ses couleurs, sans rien changer */}
+        {(() => {
+          const shown = THEME_PRESETS.find((p) => p.id === previewThemeId) ?? getThemePreset(settings.themePreset);
+          const cur = shown.id === settings.themePreset ? settings.accentColor : shown.accent;
+          return (
+            <div
+              className="theme-preview"
+              aria-label={`Aperçu du thème ${shown.name}`}
+              style={{
+                ['--p-accent' as string]: cur,
+                ['--p-second' as string]: shown.secondary,
+                ['--p-high' as string]: shown.highlight,
+                ['--p-on' as string]: shown.onAccent,
+                ['--p-base' as string]: shown.bgBase,
+                ['--p-panel' as string]: shown.bgPanel,
+                ['--p-elev' as string]: shown.bgElevated,
+                ['--p-glow' as string]: shown.borderGlow,
+              }}
+            >
+              <div className="tp-hero">
+                <span className="tp-kicker">Route ultime</span>
+                <strong>Le tour du monde</strong>
+                <i className="tp-track"><b /></i>
+              </div>
+              <div className="tp-row">
+                <span className="tp-chip">[-83,-15]</span>
+                <span className="tp-chip tp-chip-dim">Zaap</span>
+                <span className="tp-btn">Valider l’étape</span>
+              </div>
+              <span className="tp-name">{shown.name}<small>{shown.subtitle}</small></span>
+            </div>
+          );
+        })()}
 
         {/* Compact 2-Column Sliders Bar: Zoom UI + Opacité Overlay */}
         <div
