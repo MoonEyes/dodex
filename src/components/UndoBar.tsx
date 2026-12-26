@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X } from 'lucide-react';
-import { type UndoEntry, type UndoKind, dropUndo, parseUndo, subscribeUndo, takeFresh, undoKey } from '../services/undo';
+import { type UndoEntry, type UndoKind, dismissLost, dropUndo, subscribeUndo, takeFresh, undoView } from '../services/undo';
 import './UndoBar.css';
 
 interface UndoBarProps {
@@ -23,8 +23,8 @@ function stack(): HTMLElement {
 
 /** La même barre pour tous les gestes annulables. Elle reste tant qu'on n'a pas annulé ou fermé. */
 export const UndoBar: React.FC<UndoBarProps> = ({ profileId, kind, onUndo }) => {
-  const raw = useSyncExternalStore(subscribeUndo, () => localStorage.getItem(undoKey(profileId)));
-  const entry = parseUndo(raw).filter((e) => e.kind === kind).pop();
+  const view = useSyncExternalStore(subscribeUndo, () => undoView(profileId, kind));
+  const { entry, lost } = JSON.parse(view) as { entry: UndoEntry | null; lost: boolean };
   const button = useRef<HTMLButtonElement>(null);
 
   // Le bouton du geste disparaît souvent : le clavier retrouve « Annuler »
@@ -32,25 +32,38 @@ export const UndoBar: React.FC<UndoBarProps> = ({ profileId, kind, onUndo }) => 
     if (entry && takeFresh(entry.id)) button.current?.focus();
   }, [entry?.id]);
 
-  if (!entry) return null;
+  if (!entry && !lost) return null;
   return createPortal(
-    <div className="dodex-undo dofus-panel-accent" role="status">
-      <span>{entry.label}</span>
-      <button
-        ref={button}
-        type="button"
-        className="dofus-btn dofus-btn-primary"
-        onClick={() => {
-          onUndo(entry);
-          dropUndo(profileId, entry.id);
-        }}
-      >
-        <RotateCcw size={13} aria-hidden="true" /> Annuler
-      </button>
-      <button type="button" className="dofus-btn-icon" aria-label="Fermer sans annuler" title="Fermer sans annuler" onClick={() => dropUndo(profileId, entry.id)}>
-        <X size={13} />
-      </button>
-    </div>,
+    <>
+      {lost && (
+        <div className="dodex-undo dofus-panel-accent" role="status">
+          <span>« Annuler » n'est plus proposé pour ce geste : DODEX n'a pas pu l'enregistrer.</span>
+          <button type="button" className="dofus-btn-icon" aria-label="Fermer le message" title="Fermer le message" onClick={() => dismissLost(profileId, kind)}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
+      {entry && (
+        <div className="dodex-undo dofus-panel-accent" role="status">
+          <span>{entry.label}</span>
+          <button
+            ref={button}
+            type="button"
+            className="dofus-btn dofus-btn-primary"
+            onClick={() => {
+              // La trace d'abord : la restauration ne doit pas la prendre pour une retouche
+              dropUndo(profileId, entry.id);
+              onUndo(entry);
+            }}
+          >
+            <RotateCcw size={13} aria-hidden="true" /> Annuler
+          </button>
+          <button type="button" className="dofus-btn-icon" aria-label="Fermer sans annuler" title="Fermer sans annuler" onClick={() => dropUndo(profileId, entry.id)}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
+    </>,
     stack()
   );
 };
