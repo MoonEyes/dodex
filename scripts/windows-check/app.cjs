@@ -35,7 +35,8 @@ const setScale = (step) => execFileSync('powershell.exe', ['-NoProfile', '-Comma
 let listed;
 /** Garde l'image du jeu telle que Windows la donne, pour rejouer une lecture ailleurs. */
 const keep = async (name) => {
-  const [width, height] = (await listed()).find((w) => w.MainWindowTitle === LYRA)?.Size ?? [];
+  const { Width: width, Height: height } = (await listed()).find((w) => w.MainWindowTitle === LYRA) ?? {};
+  if (!width) return check('taille de la fenêtre connue', false, await listed());
   console.log(`INFO  taille de la fenêtre : ${width} x ${height}`);
   const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height } });
   const game = sources.find((s) => s.name === LYRA);

@@ -569,7 +569,7 @@ while ($true) {
     if ($req.cmd -eq "LIST") {
       $procs = @(Get-Process | Where-Object {
         $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
-      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } }, @{ n = "Size"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle) } })
+      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } }, @{ n = "Width"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle)[0] } }, @{ n = "Height"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle)[1] } })
       $out = @{ id = $req.id; ok = $true; windows = $procs } | ConvertTo-Json -Compress -Depth 4
       [Console]::Out.WriteLine($out)
       [Console]::Out.Flush()

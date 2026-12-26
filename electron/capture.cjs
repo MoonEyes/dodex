@@ -253,7 +253,7 @@ function pickWindow(windows, { title, id }) {
   const same = windows.filter((w) => w.MainWindowTitle === title);
   if (same.length > 1) return { status: 'ambiguous' };
   if (!same.length || same[0].Id !== id) return { status: 'not-found' };
-  return { title, id, handle: same[0].Handle, size: same[0].Size };
+  return { title, id, handle: same[0].Handle, size: [same[0].Width, same[0].Height] };
 }
 
 /** Image à lire : celle de la fenêtre du processus Dofus. Un titre seul ne prouve rien, une autre application peut porter le même. */
@@ -270,7 +270,7 @@ function pickSource(sources, { title, handle }) {
  */
 function imageSize(screen, own) {
   const { size, scaleFactor } = screen.getPrimaryDisplay();
-  const known = Array.isArray(own) && own[0] >= 320 && own[1] >= 200;
+  const known = own?.[0] >= 320 && own[1] >= 200;
   const [width, height] = known ? own : [size.width * scaleFactor, size.height * scaleFactor];
   const ratio = Math.min(1, MAX_SIDE / width);
   return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
