@@ -37,6 +37,7 @@ const data = {
   dodex_beginner_milestones_p1: '["m1"]',
   'dodex.models.p1': '{"1":2}',
   'dodex.atlas.v1.p1.pins': '[{"x":1,"y":2,"name":"Zaap","type":"Repères"}]',
+  dodex_companion_p1: '{"minutes":30,"mood":"xp","answers":[{"id":2085,"at":1,"answer":"go","level":60,"minutes":30,"mood":"xp","near":true,"unsure":false}]}',
   dodex_hdv_prices_v1: '{"1":100}',
 };
 
@@ -313,6 +314,7 @@ test('each saved data must have the exact shape its screen reads, or this comput
     dodex_char_todos_p1: [[{ id: '1', text: 'A', done: false }], [{ id: 1, done: false }], [{ id: 1, text: 'A' }]],
     'dodex.models.p1': [{ 1: '2' }, { a: 1 }],
     'dodex.atlas.v1.p1.pins': [{ x: '1' }, { name: undefined }, { type: 3 }, { detail: 1 }, { quest: '7' }].map(x => [{ x: 1, y: 2, name: 'Zaap', type: 'Lieu', ...x }]),
+    dodex_companion_p1: [{}, { minutes: 7, mood: 'xp', answers: [] }, { minutes: 30, mood: 'xp', answers: [{ id: 1 }] }],
     dodex_hdv_prices_v1: [{ 1: -5 }, { 1: '100' }, { 1: null }],
   };
   for (const [name, values] of Object.entries(bad)) for (const value of values) {

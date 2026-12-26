@@ -1,3 +1,4 @@
+import { companionKey, isCompanionMemory } from './companion';
 import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem, PersonalGoal } from '../types/dofus';
 import { ICON_MEMORY_KEY, isLearned } from './iconMemory';
 import { withoutApiKey, withoutOracleTarget } from './settingsBackup';
@@ -42,6 +43,7 @@ const PROFILE_DATA: [key: (id: string) => string, ok: Check][] = [
   [(id) => `dodex_beginner_milestones_${id}`, arrayOf(isString)],
   [(id) => `dodex.models.${id}`, recordOf(isNumber, BY_ID)],
   [(id) => `dodex.atlas.v1.${id}.pins`, arrayOf(isSpot)],
+  [companionKey, isCompanionMemory],
 ];
 
 const isColor: Check = (v) => isString(v) && /^#[0-9a-f]{6}$/i.test(v as string);

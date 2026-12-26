@@ -152,6 +152,7 @@ export function PageView({
         }}
         onFollowInHud={handleFollowInHud}
         onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
+        onToggleQuest={onToggleQuest}
         onTravel={handleTravel}
         onEnterHud={() => handleModeChange('hud')}
         onOpenExternal={handleOpenExternal}

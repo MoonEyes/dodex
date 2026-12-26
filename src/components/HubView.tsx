@@ -20,6 +20,7 @@ import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
 import { PortalsWidget } from './PortalsWidget';
 import { addItemsToShoppingList } from '../services/shoppingList';
+import { NowCard } from './NowCard';
 
 interface HubViewProps {
   lite: boolean;
@@ -33,6 +34,7 @@ interface HubViewProps {
   onResumeActiveGuide: () => void;
   onFollowInHud: (focus: ActiveGuideFocus) => void;
   onOpenLiveQuest: (questId: number) => void;
+  onToggleQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onEnterHud: () => void;
   onOpenExternal?: (url: string) => void;
@@ -48,6 +50,7 @@ export const HubView: React.FC<HubViewProps> = ({
   onResumeActiveGuide,
   onFollowInHud,
   onOpenLiveQuest,
+  onToggleQuest,
   onTravel,
   onEnterHud,
   onOpenExternal,
@@ -206,6 +209,8 @@ export const HubView: React.FC<HubViewProps> = ({
           ))}
         </div>
       </div>
+
+      <NowCard profile={profile} activeRoadmap={activeRoadmap} onOpenQuest={onOpenLiveQuest} onToggleQuest={onToggleQuest} onTravel={onTravel} />
 
       {/* RESUME ACTIVE GUIDE + RECOMMENDED META STUFF */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 12 }}>
