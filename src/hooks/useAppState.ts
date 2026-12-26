@@ -3,7 +3,7 @@ import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
 import { readApiKeys } from '../services/apiKeys';
 import { STATE_KEYS } from '../services/backup';
-import { forgetQuest } from '../services/undo';
+import { forgetQuests } from '../services/undo';
 
 const STORAGE_PROFILES = STATE_KEYS.profiles;
 const STORAGE_ACTIVE_PROFILE = STATE_KEYS.activeProfile;
@@ -195,7 +195,7 @@ export function useAppState() {
   };
 
   const toggleQuestCompleted = (questId: number) => {
-    forgetQuest(activeProfile.id, questId);
+    forgetQuests(activeProfile.id, [questId]);
     setProfiles((prev) =>
       prev.map((p) => {
         if (p.id !== activeProfile.id) return p;
@@ -210,6 +210,7 @@ export function useAppState() {
 
   const setQuestsCompleted = (questIds: number[], completed: boolean) => {
     const idSet = new Set(questIds);
+    forgetQuests(activeProfile.id, questIds);
     setProfiles((prev) =>
       prev.map((p) => {
         if (p.id !== activeProfile.id) return p;
