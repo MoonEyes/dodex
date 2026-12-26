@@ -89,7 +89,10 @@ async function checkInstalled(exe) {
 
 main().catch((err) => { console.error(err); return 1; }).then((code) => {
   for (const child of children) child.kill();
-  const shot = path.join(out, 'dodex.png');
-  if (process.env.DODEX_CHECK_SHOT && fs.existsSync(shot)) fs.copyFileSync(shot, process.env.DODEX_CHECK_SHOT);
+  const shots = process.env.DODEX_CHECK_SHOTS;
+  if (shots) {
+    fs.mkdirSync(shots, { recursive: true });
+    for (const file of fs.readdirSync(out)) if (file.endsWith('.png')) fs.copyFileSync(path.join(out, file), path.join(shots, file));
+  }
   process.exit(code);
 });

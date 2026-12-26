@@ -1,5 +1,5 @@
 // Lance le vrai DODEX et lui fait lire les fausses fenêtres ouvertes par run.cjs.
-const { app, BrowserWindow, screen } = require('electron');
+const { app, BrowserWindow, desktopCapturer, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -31,6 +31,14 @@ const show = (page) => fs.writeFileSync(path.join(out, 'page.txt'), page);
 /** Change la taille d'affichage de Windows tout de suite, comme dans ses paramètres. */
 const setScale = (step) => execFileSync('powershell.exe', ['-NoProfile', '-Command',
   `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'; [W.U]::SystemParametersInfo(0x9F, ${step}, [IntPtr]::Zero, 1)`]);
+
+/** Garde l'image du jeu telle que Windows la donne, pour rejouer une lecture ailleurs. */
+const keep = async (name) => {
+  const { size, scaleFactor } = screen.getPrimaryDisplay();
+  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: size.width * scaleFactor, height: size.height * scaleFactor } });
+  const game = sources.find((s) => s.name === LYRA);
+  if (game) fs.writeFileSync(path.join(out, `${name}.png`), game.thumbnail.toPNG());
+};
 
 async function run() {
   await app.whenReady();
@@ -81,6 +89,7 @@ async function run() {
     show('inventaire');
     const kamas = await until(() => js(`document.querySelector('#capture-kamas')?.value ?? null`), (v) => v === '12345678', 30000);
     check('les kamas se remplissent seuls', kamas === '12345678', kamas);
+    await keep('jeu-inventaire');
     const icons = await until(dialog, (t) => t.includes(`${QUANTITIES.length} icônes lues`), 30000);
     check(`${QUANTITIES.length} icônes lues dans l’inventaire`, icons.includes(`${QUANTITIES.length} icônes lues`), icons);
     show('reduire');
@@ -89,8 +98,11 @@ async function run() {
     show('agrandir');
     const back = await until(dialog, (t) => t.includes('Lecture en cours'), 15000);
     check('jeu rouvert : la lecture reprend', back.includes('Lecture en cours'), back);
-    await click(`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Valider')`);
-    await sleep(800);
+    const button = `[...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Valider')`;
+    const ready = await until(() => js(`(() => { const b = ${button}; return b && { off: b.disabled, why: b.title, pending: document.querySelector('[role=dialog]').innerText.match(/.*sont-elles terminées.*/)?.[0] }; })()`), (b) => b?.off === false, 15000);
+    check('Valider est actif', ready?.off === false, ready);
+    await click(button);
+    await until(dialog, (t) => t === '', 8000);
     const saved = await js(`Object.values(localStorage).map((v) => { try { return JSON.parse(v); } catch { return null; } }).find((v) => Array.isArray(v) && v[0]?.completedQuestIds)?.find((p) => p.name === 'Lyra')`);
     check('Valider enregistre niveau et quêtes', saved?.level === 187 && QUESTS.every(([id]) => saved.completedQuestIds.includes(id)), saved && { level: saved.level, quests: saved.completedQuestIds.length });
   }

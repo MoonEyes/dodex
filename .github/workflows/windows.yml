@@ -27,10 +27,10 @@ jobs:
       - name: Lecture de fausses fenêtres Dofus
         run: node scripts/windows-check/run.cjs
         env:
-          DODEX_CHECK_SHOT: dodex.png
+          DODEX_CHECK_SHOTS: captures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: capture
-          path: dodex.png
+          name: captures
+          path: captures
           if-no-files-found: ignore
