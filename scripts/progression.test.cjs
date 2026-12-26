@@ -166,3 +166,120 @@ test('un niveau 1 ne reçoit aucune quête bien trop haute', () => {
     for (const { quest } of picks) assert.ok(quest[3] <= 21, `${quest[1]}, niv. ${quest[3]}`);
   }
 });
+
+// --- Restes du verdict de la PR #4 --------------------------------------------------------------
+
+/** Charge un module qui utilise React, avec des hooks factices : assez pour l'appeler une fois. */
+function withFakeReact(load) {
+  const Module = require('node:module');
+  const original = Module._load;
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
+    useRef: () => ({ current: null }),
+    useEffect: () => {},
+    useLayoutEffect: () => {},
+    useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
+  };
+  react.default = react;
+  const fakes = { react, 'react-dom': { createPortal: (child, target) => ({ child, target }) }, 'lucide-react': {} };
+  Module._load = function (request, ...rest) {
+    if (request.endsWith('.css')) return {};
+    return fakes[request] ?? original.call(this, request, ...rest);
+  };
+  try {
+    return load();
+  } finally {
+    Module._load = original;
+  }
+}
+
+test('liste collée : une virgule ou un point-virgule en trop ne fait rien perdre', () => {
+  const { parsePastedList } = src('services', 'pasteList.ts');
+  const read = (text) => parsePastedList(text).map((e) => `${e.name}=${e.qty}`);
+  const both = ['Blé=2', 'Orge=3'];
+  for (const text of ['Blé,2,Orge,3,', 'Blé;2;Orge;3;', 'Blé,2,Orge,3, ', 'Blé,2,,Orge,3', 'Blé;2;;Orge;3', 'Blé,2,\nOrge,3,', '2 Blé, 3 Orge,']) {
+    assert.deepEqual(read(text), both, text);
+  }
+  assert.deepEqual(read('Blé,2,'), ['Blé=2']);
+  assert.deepEqual(read('Blé,,Orge'), ['Blé=1', 'Orge=1']);
+});
+
+test('deux barres « Annuler » vont dans la même pile, qui les range l’une sous l’autre', () => {
+  store.clear();
+  undo().pushUndo('perso-a', { kind: 'quests', label: 'x', questIds: [2] });
+  undo().pushUndo('perso-a', { kind: 'ocre', label: 'y', changes: [[2, 0, 1]] });
+  const added = [];
+  const element = () => ({ className: '' });
+  global.document = {
+    body: { appendChild: (el) => added.push(el) },
+    createElement: element,
+    querySelector: (selector) => added.find((el) => `.${el.className}` === selector) ?? null,
+  };
+  require.extensions['.tsx'] = (module, file) => module._compile(
+    ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022', jsx: 'react' } }).outputText, file
+  );
+  try {
+    const bars = withFakeReact(() => {
+      const { UndoBar } = src('components', 'UndoBar.tsx');
+      return ['quests', 'ocre'].map((kind) => UndoBar({ profileId: 'perso-a', kind, onUndo: () => {} }));
+    });
+    assert.equal(added.length, 1, 'une seule pile créée');
+    assert.ok(bars.every((bar) => bar.target === added[0]));
+  } finally {
+    delete global.document;
+  }
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'UndoBar.css'), 'utf8');
+  assert.match(css, /\.dodex-undo-stack \{[^}]*flex-direction: column/);
+  assert.doesNotMatch(css.slice(css.indexOf('.dodex-undo.dodex-undo {')), /position: fixed/);
+});
+
+test('une quête décochée puis recochée après « Tout valider » est gardée par « Annuler »', () => {
+  store.clear();
+  const { STATE_KEYS } = src('services', 'backup.ts');
+  store.set(STATE_KEYS.profiles, JSON.stringify([{ id: 'perso-a', name: 'Fictif', completedQuestIds: [2, 3] }]));
+  store.set(STATE_KEYS.activeProfile, 'perso-a');
+  undo().pushUndo('perso-a', { kind: 'quests', label: '2 quêtes d’avant validées', questIds: [2, 3] });
+  undo().pushUndo('perso-a', { kind: 'ocre', label: 'y', changes: [[2, 0, 1]] });
+  const toggle = withFakeReact(() => src('hooks', 'useAppState.ts').useAppState().toggleQuestCompleted);
+  const left = () => undo().readUndo('perso-a', 'quests').map((e) => e.questIds);
+  toggle(9);
+  assert.deepEqual(left(), [[2, 3]], 'une autre quête ne change rien');
+  toggle(2);
+  toggle(2);
+  assert.deepEqual(left(), [[3]]);
+  toggle(3);
+  assert.deepEqual(left(), [], 'plus rien à annuler : la barre part');
+  assert.equal(undo().readUndo('perso-a', 'ocre').length, 1);
+});
+
+test('« Reproposer » après « J’y vais » ou « Pas maintenant » puis « Trop dur » repropose vraiment', () => {
+  const quest = data.quests.find((q) => q[3] >= 50 && q[3] <= 60);
+  const alone = [...quest.slice(0, 4), '', ...quest.slice(5)];
+  const id = alone[0];
+  for (const before of ['go', 'later']) {
+    const rest = companion.forgetHard([said(7, 'later'), said(id, before, { at: NOW - 3_600_000 }), said(id, 'hard', { at: NOW - 60_000 })], id);
+    assert.equal(companion.currentActivity(rest, []), null, `${before} : pas « En cours »`);
+    const picks = companion.suggest({
+      data: { ...data, quests: [alone] }, goalQuestIds: [], answers: rest, now: NOW,
+      situation: { minutes: 0, mood: 'xp' }, player: { level: 60, classId: 8, completedQuestIds: [] },
+    });
+    assert.equal(picks.length, 1, `${before} : de nouveau proposée`);
+    assert.deepEqual(rest, [said(7, 'later')]);
+  }
+  const done = said(id, 'done');
+  assert.deepEqual(companion.forgetHard([done, said(id, 'go'), said(id, 'hard')], id), [done]);
+});
+
+test('recettes : une quantité inconnue ne compte pas pour 1 et ne va pas au panier', () => {
+  const { findCrafts } = src('services', 'crafts.ts');
+  const rows = [[9, 1, [1, 2], [5, 2]]];
+  const [idea] = findCrafts(rows, new Map([[1, undefined], [2, 10]]));
+  assert.deepEqual([idea.missing, idea.check, idea.times], [[], [{ id: 1, qty: 5 }], 0]);
+  assert.deepEqual(findCrafts(rows, new Map([[1, undefined], [2, 10]]), 0), [], 'pas « réalisable maintenant »');
+  const [short] = findCrafts(rows, new Map([[1, undefined], [2, 1]]));
+  assert.deepEqual(short.missing, [{ id: 2, qty: 1 }], 'le panier ne reçoit que ce qui est sûr');
+  assert.equal(findCrafts(rows, new Map([[1, undefined]])).length, 1, 'l’objet vu compte comme possédé');
+  const [one] = findCrafts([[9, 1, [1], [1]]], new Map([[1, undefined]]));
+  assert.deepEqual([one.times, one.check], [0, [{ id: 1, qty: 1 }]]);
+});
