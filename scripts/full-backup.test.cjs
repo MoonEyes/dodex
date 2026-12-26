@@ -369,3 +369,36 @@ test('only known and valid settings are restored', t => {
   const local = { ...settings, ...good };
   assert.deepEqual(restoreBackup(parseBackup({ profiles: [profile], settings: bad }), { settings: local, customGuides: [] }).settings, local);
 });
+
+test('a character skipped by the emergency backup is never erased on another computer', t => {
+  const other = { ...profile, id: 'p2', name: 'Autre' };
+  for (const broken of [null, { name: 'Sans identifiant' }, 'texte']) {
+    storage(t, { ...data, [STATE_KEYS.profiles]: JSON.stringify([profile, broken]) });
+    const file = JSON.parse(JSON.stringify(createStoredBackup()));
+    storage(t, { [STATE_KEYS.profiles]: JSON.stringify([profile, other]) });
+    const backup = parseBackup(file);
+    assert.deepEqual([backup.complete, backup.lostProfile], [false, true]);
+    assert.deepEqual(restore(backup).profiles.map(p => p.id), ['p1', 'p2']);
+  }
+  storage(t, { ...data, [STATE_KEYS.profiles]: JSON.stringify([profile]) });
+  const healthy = parseBackup(JSON.parse(JSON.stringify(createStoredBackup())));
+  assert.deepEqual([healthy.complete, healthy.lostProfile], [true, false]);
+});
+
+test('unreadable icon prints never replace those learned on this computer', t => {
+  const name = 'dodex_icon_prints_v1';
+  const learned = n => JSON.stringify([[77, btoa(String.fromCharCode(n).repeat(400))]]);
+  storage(t, { ...data, [name]: learned(1) });
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  assert.equal(file.extras[name], learned(1));
+  for (const raw of ['[[]]', '[["77","x"]]', '[[77,"x"]]', '[[77,"%"]]', '[[7.5,""]]']) {
+    const store = storage(t, { [name]: learned(2) });
+    const backup = parseBackup({ ...file, extras: { ...file.extras, [name]: raw } });
+    assert.equal(backup.complete, false, raw);
+    restore(backup);
+    assert.equal(store.get(name), learned(2), raw);
+  }
+  const store = storage(t, { [name]: learned(2) });
+  restore(parseBackup(file));
+  assert.equal(store.get(name), learned(1));
+});

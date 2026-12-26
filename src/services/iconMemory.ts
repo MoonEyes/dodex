@@ -44,7 +44,7 @@ export function distance(a: readonly number[], b: readonly number[]): number {
 const encode = (print: number[]) => btoa(String.fromCharCode(...print));
 const decode = (text: string) => Array.from(atob(text), (c) => c.charCodeAt(0));
 
-function isLearned(e: unknown): e is IconMemory[number] {
+export function isLearned(e: unknown): e is IconMemory[number] {
   if (!Array.isArray(e) || !Number.isInteger(e[0]) || typeof e[1] !== 'string') return false;
   try {
     return decode(e[1]).length === PRINT_SIZE;

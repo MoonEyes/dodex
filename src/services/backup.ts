@@ -1,4 +1,5 @@
 import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem, PersonalGoal } from '../types/dofus';
+import { ICON_MEMORY_KEY, isLearned } from './iconMemory';
 import { withoutApiKey, withoutOracleTarget } from './settingsBackup';
 
 type Check = (v: unknown) => boolean;
@@ -71,7 +72,6 @@ export const STATE_KEYS = {
   customGuides: 'krosmoguide_custom_guides_v1',
 };
 const PRICES = 'dodex_hdv_prices_v1';
-const ICONS = 'dodex_icon_prints_v1';
 const BUILDS = 'dodex_community_builds_v1';
 
 const AMBIANCE = 'dodex_adaptive_ambiance';
@@ -113,8 +113,7 @@ const listOf = <T,>(v: unknown, ok: (x: unknown) => boolean): T[] => (Array.isAr
 const uniqueById = <T extends { id: string }>(list: T[]): T[] => [...new Map(list.map((x) => [x.id, x])).values()];
 
 function dataChecks(profiles: { id: string }[]): Map<string, Check> {
-  // Une icône illisible est ignorée par le lecteur : elle ne doit pas faire perdre les autres
-  const checks = new Map<string, Check>([[PRICES, recordOf(isPositive)], [ICONS, arrayOf(Array.isArray)]]);
+  const checks = new Map<string, Check>([[PRICES, recordOf(isPositive)], [ICON_MEMORY_KEY, arrayOf(isLearned)]]);
   for (const p of profiles) for (const [name, ok] of PROFILE_DATA) checks.set(name(p.id), ok);
   return checks;
 }
@@ -184,7 +183,7 @@ function fromFlatStorage(data: Record<string, any>): Record<string, any> {
 }
 
 /** Contenu commun au fichier JSON et au Cloud. Les clés API IA et la configuration Cloud n'y figurent jamais. */
-export function createBackup(profiles: CharacterProfile[], settings: AppSettings, customGuides: CustomGuide[]) {
+export function createBackup(profiles: CharacterProfile[], settings: AppSettings, customGuides: CustomGuide[], lostProfile = false) {
   const extras: Record<string, string> = {};
   let partial = false;
   for (const [name, ok] of dataChecks(profiles)) {
@@ -211,6 +210,8 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     comfort,
     // Une donnée locale illisible manque au fichier : elle ne doit pas passer pour absente
     ...(partial ? { partial } : {}),
+    // Un personnage illisible manque au fichier : la restauration ne doit pas l'effacer ailleurs
+    ...(lostProfile ? { lostProfile } : {}),
   };
 }
 
@@ -219,10 +220,14 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
  * Elle passe par `createBackup`, donc sans clé API ni configuration Cloud.
  */
 export function createStoredBackup() {
+  const raw = localStorage.getItem(STATE_KEYS.profiles);
+  const stored = readJson(raw);
+  const profiles = readLocalProfiles();
   return createBackup(
-    readLocalProfiles(),
+    profiles,
     readJson(localStorage.getItem(STATE_KEYS.settings)) as AppSettings,
-    listOf<CustomGuide>(readJson(localStorage.getItem(STATE_KEYS.customGuides)), isGuide)
+    listOf<CustomGuide>(readJson(localStorage.getItem(STATE_KEYS.customGuides)), isGuide),
+    raw !== null && !(Array.isArray(stored) && stored.length === profiles.length)
   );
 }
 
@@ -276,7 +281,7 @@ export function parseBackup(file: unknown): Backup | null {
   const readable = listOf<Record<string, any>>(data.profiles, (p) => isObject(p) && !!text(p.id) && isString(p.name));
   const profiles = uniqueById(readable.map(readProfile));
   if (!profiles.length) return null;
-  const lostProfile = profiles.length !== data.profiles.length;
+  const lostProfile = data.lostProfile !== undefined || profiles.length !== data.profiles.length;
   const damagedFields: Record<string, string[]> = {};
   for (const raw of readable) {
     const fields = damagedFieldsOf(raw, readProfile(raw));
