@@ -502,11 +502,20 @@ export function mergeItems(named: OwnedItem[], fromIcons: OwnedItem[], rejected:
   return [...new Map([...named, ...fromIcons].map((i) => [i.id, i])).values()].filter((i) => !rejected.has(`items:${i.id}`));
 }
 
+export interface LoweredItem {
+  id: number;
+  name: string;
+  before: number;
+  now: number;
+}
+/** L'accord porte sur les deux nombres affichés : si l'un change ensuite, il ne vaut plus. */
+export const lowerKey = ({ id, before, now }: Pick<LoweredItem, 'id' | 'before' | 'now'>) => `${id}:${before}:${now}`;
+
 /**
  * Objets dont la lecture montre moins que le total enregistré. Le coffre était peut-être fermé :
  * le joueur choisit, et sans réponse son total reste.
  */
-export function loweredItems(owned: OwnedItem[] | undefined, read: OwnedItem[]): { id: number; name: string; before: number; now: number }[] {
+export function loweredItems(owned: OwnedItem[] | undefined, read: OwnedItem[]): LoweredItem[] {
   const known = new Map((owned ?? []).map((i) => [i.id, i.qty]));
   return read.flatMap(({ id, name, qty, atLeast }) => {
     const before = known.get(id);
@@ -514,18 +523,18 @@ export function loweredItems(owned: OwnedItem[] | undefined, read: OwnedItem[]):
   });
 }
 
-/** Ajoute le brouillon validé au personnage. Un total ne baisse que pour les objets de `lowered`, acceptés par le joueur. */
+/** Ajoute le brouillon validé au personnage. Un total ne baisse que si `lowered` contient l'accord du joueur (`lowerKey`). */
 export function draftToPatch(
   profile: Pick<CharacterProfile, 'completedQuestIds' | 'completedAchievements' | 'ownedItems'>,
   draft: CaptureDraft,
-  lowered: ReadonlySet<number> = new Set()
+  lowered: ReadonlySet<string> = new Set()
 ): Partial<CharacterProfile> {
   const items = new Map((profile.ownedItems ?? []).map((i) => [i.id, i]));
   // L'écran ne donne pas la quantité : celle déjà saisie est conservée
   for (const item of draft.items) {
     const old = items.get(item.id);
     // Une quantité connue reste, sauf si la lecture prouve qu'il y en a davantage ou si le joueur accepte la baisse
-    if (old?.qty !== undefined && (item.qty === undefined || (item.atLeast ? item.qty <= old.qty : item.qty < old.qty && !lowered.has(item.id)))) continue;
+    if (old?.qty !== undefined && (item.qty === undefined || (item.atLeast ? item.qty <= old.qty : item.qty < old.qty && !lowered.has(lowerKey({ id: item.id, before: old.qty, now: item.qty }))))) continue;
     items.set(item.id, item);
   }
   return {

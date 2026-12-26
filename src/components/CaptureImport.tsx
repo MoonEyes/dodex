@@ -3,7 +3,7 @@ import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
   type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
-  isStorageGrid, checkDofusWindow, loweredItems, mergeItems, normalize, pickDofusWindow, windowKey,
+  isStorageGrid, checkDofusWindow, loweredItems, lowerKey, mergeItems, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -57,7 +57,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [dim, setDim] = useState(0);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
   const [confirmed, setConfirmed] = useState(false);
-  const [lowered, setLowered] = useState<ReadonlySet<number>>(new Set());
+  const [lowered, setLowered] = useState<ReadonlySet<string>>(new Set());
   const dialog = useRef<HTMLDialogElement>(null);
   const lastKey = useRef('');
   // Change à chaque passage d'une fenêtre à l'autre, même si la première revient ensuite
@@ -176,7 +176,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
 
   // Une quantité écrite à la main est déjà un choix
   const typedIds = new Set(shown.filter((s) => s.edited && !s.removed && s.itemId !== null).map((s) => s.itemId!));
-  const lower = loweredItems(profile.ownedItems, draft?.items ?? []).filter((i) => !typedIds.has(i.id));
+  const allLower = loweredItems(profile.ownedItems, draft?.items ?? []);
+  const lower = allLower.filter((i) => !typedIds.has(i.id));
 
   const nameOf = (entries: readonly (readonly [number, string, ...unknown[]])[] = [], ids: number[]) => {
     const wanted = new Set(ids);
@@ -218,7 +219,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       return;
     }
     if (shown.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), shown));
-    if (draft) onValidate(profile.id, draftToPatch(profile, draft, new Set([...lowered, ...typedIds])));
+    if (draft) onValidate(profile.id, draftToPatch(profile, draft, new Set([...lowered, ...allLower.filter((i) => typedIds.has(i.id)).map(lowerKey)])));
     onClose();
   };
   const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
@@ -326,14 +327,14 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
             </strong>
             <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Le coffre était peut-être fermé : sans réponse, l'ancien total est gardé. Coche ceux qui ont vraiment baissé.</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 130, overflowY: 'auto' }}>
-              {lower.map(({ id: itemId, name, before, now }) => (
-                <label key={itemId} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              {lower.map((item) => (
+                <label key={lowerKey(item)} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
                   <input
                     type="checkbox"
-                    checked={lowered.has(itemId)}
-                    onChange={(e) => setLowered((set) => new Set(e.target.checked ? [...set, itemId] : [...set].filter((o) => o !== itemId)))}
+                    checked={lowered.has(lowerKey(item))}
+                    onChange={(e) => setLowered((set) => new Set(e.target.checked ? [...set, lowerKey(item)] : [...set].filter((key) => key !== lowerKey(item))))}
                   />
-                  {name} : {before} enregistrés, {now} lus. Garder {now}.
+                  {item.name} : {item.before} enregistrés, {item.now} lus. Garder {item.now}.
                 </label>
               ))}
             </div>

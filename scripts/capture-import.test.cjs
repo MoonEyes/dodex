@@ -338,7 +338,7 @@ test('une quantité partielle ne remplace pas une quantité connue plus grande',
 });
 
 test('un total plus grand que la lecture reste, sauf si le joueur accepte la baisse', () => {
-  const { loweredItems } = mod.exports;
+  const { loweredItems, lowerKey } = mod.exports;
   const owned = [{ id: 1, name: 'Bois', qty: 500 }, { id: 2, name: 'Fer', qty: 5 }, { id: 3, name: 'Or' }];
   const items = [{ id: 1, name: 'Bois', qty: 10 }, { id: 2, name: 'Fer', qty: 6 }, { id: 3, name: 'Or', qty: 1 }, { id: 4, name: 'Blé', qty: 2 }];
   assert.deepEqual(loweredItems(owned, items), [{ id: 1, name: 'Bois', before: 500, now: 10 }]);
@@ -346,7 +346,9 @@ test('un total plus grand que la lecture reste, sauf si le joueur accepte la bai
   assert.deepEqual(loweredItems(owned, [{ id: 1, name: 'Bois', qty: 10, atLeast: true }, { id: 2, name: 'Fer' }]), []);
   const save = (...accepted) => draftToPatch({ completedQuestIds: [], ownedItems: owned }, { ...toDraft(NO_FINDINGS, small), items }, new Set(accepted)).ownedItems.map((i) => i.qty);
   assert.deepEqual(save(), [500, 6, 1, 2]);
-  assert.deepEqual(save(1), [10, 6, 1, 2]);
+  assert.deepEqual(save(lowerKey({ id: 1, before: 500, now: 10 })), [10, 6, 1, 2]);
+  // Accord donné pour d'autres nombres : une nouvelle lecture ou un total modifié entre-temps l'annule
+  for (const seen of [{ before: 500, now: 3 }, { before: 400, now: 10 }, { before: 500, now: 100 }]) assert.deepEqual(save(lowerKey({ id: 1, ...seen })), [500, 6, 1, 2]);
 });
 
 test('un objet retiré de la liste n’est pas enregistré, même reconnu aussi par son icône', () => {
