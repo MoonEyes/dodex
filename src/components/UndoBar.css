@@ -1,4 +1,4 @@
-.dodex-undo.dodex-undo {
+.dodex-undo-stack {
   position: fixed;
   left: 50%;
   bottom: 18px;
@@ -6,6 +6,15 @@
   z-index: 8400;
   width: max-content;
   max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.dodex-undo.dodex-undo {
+  pointer-events: auto;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 9px;

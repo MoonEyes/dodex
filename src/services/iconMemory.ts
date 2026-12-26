@@ -1,5 +1,8 @@
 import type { CaptureSlot, OwnedItem } from '../types/dofus';
 import type { CaptureCatalog } from './captureImport';
+// Numéros d'icônes que leur empreinte ne départage pas (images identiques, ou runes qui ne diffèrent que par
+// un signe sous la quantité). Calculés hors de l'application sur les icônes publiques de DofusDB ; aucune image ici.
+import * as lookalikeIcons from '../data/lookalikeIcons.json';
 
 /** Empreintes des icônes déjà nommées par le joueur, apprises sur son ordinateur. */
 export type IconMemory = [itemId: number, print: string][];
@@ -18,8 +21,12 @@ export interface IconStack {
   guesses?: number[];
   /** Lectures où la case a été vue. Deux piles vues ensemble sont bien deux piles. */
   shots: number[];
-  /** Place de la case la dernière fois qu'elle a été vue, pour suivre le défilement. */
-  at?: number;
+  /** Rang de la case dans chacune de ces lectures. */
+  at?: Record<number, number>;
+  /** Dernier nombre lu, que le joueur ait corrigé la quantité ou non. */
+  read?: number | null;
+  /** Avec `sameAs` : la quantité qu'avait l'autre pile, rendue si les deux se revoient ensemble. */
+  kept?: { qty: number | null; atLeast?: boolean };
   /** Piles que le joueur dit différentes de celle-ci. */
   apart?: number[];
   /** Le joueur dit que c'est une pile déjà comptée : sa clé. */
@@ -37,20 +44,20 @@ export interface Recognition {
 }
 
 export const ICON_MEMORY_KEY = 'dodex_icon_prints_v1';
-// Une empreinte lue a deux parties (voir `fingerprint`, electron/slots.cjs) : l'ancienne, puis la fine. La mémoire
-// garde la fine ; une réponse d'avant, qui n'a que l'ancienne, reste lue avec l'ancienne comparaison.
+// Une empreinte a deux parties (voir `fingerprint`, electron/slots.cjs) : l'ancienne, puis la fine. La mémoire garde
+// les deux ; une réponse d'avant n'a que l'ancienne et reste lue avec l'ancienne comparaison.
 const OLD_SIZE = 400;
 const FINE_SIZE = 256;
 const MAX_ICONS = 1500;
 const PRINTS_PER_ITEM = 4;
-// Des icônes différentes peuvent être très proches (mesuré sur les icônes publiques de DofusDB). Les seuils
-// restent sous l'écart entre deux icônes différentes, hors celles de la liste `LOOKALIKES`, qui sont toujours demandées.
+// Des icônes différentes peuvent être très proches (mesuré sur les icônes publiques de DofusDB). Les seuils restent
+// sous l'écart entre deux icônes différentes, hors celles de la liste `NEAR_ICONS`, qui sont toujours demandées.
 /** Seuils de chaque comparaison : objet nommé sans demander, objet proposé, avance exigée sur le deuxième. */
-const FINE = { sure: 5.5, like: 30, clear: 4 };
+const FINE = { sure: 5.5, like: 45, clear: 4 };
 const OLD = { sure: 1.5, like: 45, clear: 8 };
-/** Case relue : deux images plus éloignées (sur l'ancienne ou la nouvelle partie) restent deux piles, sauf si les cases voisines ont bougé avec elle. */
+/** Case relue : deux images plus éloignées restent deux piles, sauf si les cases voisines ont défilé avec elle. */
 const SAME = 1.5;
-const SAME_MOVED = 8;
+const SAME_MOVED = 6;
 /** Cases consécutives qui doivent se retrouver au même décalage pour suivre un défilement. */
 const RUN = 3;
 const MAX_GUESSES = 3;
@@ -60,7 +67,7 @@ const MAX_GUESSES = 3;
  * points, à plusieurs positions et sur des fonds colorés) : numéros d'images triés, chacun écrit en base 36 comme l'écart au précédent.
  * Une image ajoutée au jeu après cette mesure n'y est pas.
  */
-const LOOKALIKES = [
+const NEAR_ICONS = [
   'td n 1 2n n6 3 2 h 9 2 3 7 c 1 1 o 1 5 2 p4 1 2 2 5 q 1 1 1 1 1 1 2 3 2 2 2 5 3 x 1 p3 2 1 1 1 2 1 2 6 l 1 1 1 2',
   '6 1 1 1 1 1 1 2 4 2 1 1 1 3 3 4 1 3 5 3 8 2 4 4 8 4 1 b a 1 3 1 1g1 11 1 1 1 ii 1 i 1 3 1 9 6 6n c 12 k im 8n p',
   'pv a 1 1 c 5s 52 gf 1 z 1 9 4s i 2g j5 1 r 1 9a h1 d 15 7 1 1 1 2 1z 1 e 4 11 1 fb 72 1 3 si p 5 1 4 1 5 1 x 1 1',
@@ -83,10 +90,18 @@ const LOOKALIKES = [
   '5 290j 3 1 2 1 1 1 7 2',
 ].join(' ');
 
-export const lookalikeIcons: ReadonlySet<number> = (() => {
+export const nearIcons: ReadonlySet<number> = (() => {
   let at = 0;
-  return new Set(LOOKALIKES.split(' ').map((step) => (at += parseInt(step, 36))));
+  return new Set(NEAR_ICONS.split(' ').map((step) => (at += parseInt(step, 36))));
 })();
+
+/**
+ * Objets que l'image lue ne suffit pas à désigner : ceux de `lookalikes`, et ceux dont l'image ressemble de très près
+ * à une autre sans lui être identique. La reconnaissance ne les nomme jamais sans demander.
+ */
+export function askedItems(catalog: Pick<CaptureCatalog, 'items'>): Set<number> {
+  return new Set([...lookalikes(catalog).keys(), ...catalog.items.filter((i) => nearIcons.has(i[2])).map((i) => i[0])]);
+}
 
 const fineOf = (p: readonly number[]): readonly number[] | null => (p.length === FINE_SIZE ? p : p.length === OLD_SIZE + FINE_SIZE ? p.slice(OLD_SIZE) : null);
 
@@ -114,14 +129,14 @@ export const distance = (a: readonly number[], b: readonly number[]): number => 
 const almostSame = (a: readonly number[], b: readonly number[]) =>
   distance(a, b) <= SAME && distance(a.slice(0, OLD_SIZE), b.slice(0, OLD_SIZE)) <= SAME;
 
-const encode = (print: readonly number[]) => btoa(String.fromCharCode(...print));
+const encode = (print: number[]) => btoa(String.fromCharCode(...print));
 const decode = (text: string) => Array.from(atob(text), (c) => c.charCodeAt(0));
 
 export function isLearned(e: unknown): e is IconMemory[number] {
   if (!Array.isArray(e) || !Number.isInteger(e[0]) || typeof e[1] !== 'string') return false;
   try {
     const size = decode(e[1]).length;
-    return size === OLD_SIZE || size === FINE_SIZE;
+    return size === OLD_SIZE || size === OLD_SIZE + FINE_SIZE;
   } catch {
     return false;
   }
@@ -145,15 +160,15 @@ export function saveIconMemory(memory: IconMemory) {
 }
 
 /**
- * Ajoute les icônes nommées. Seule la même image (renommée) ou une image presque identique du même objet
- * est remplacée : nommer un objet n'efface jamais un objet qui lui ressemble.
+ * Ajoute les icônes nommées. Seule une image presque identique du même objet est remplacée : deux objets à la même
+ * image sont gardés tous les deux, et le joueur sera interrogé.
  */
 export function learnIcons(memory: IconMemory, stacks: IconStack[]): IconMemory {
   const named = stacks.filter((s) => s.itemId !== null && !s.removed)
-    .map((s) => ({ id: s.itemId!, print: s.print, encoded: encode(fineOf(s.print) ?? s.print), before: encode(s.print.slice(0, OLD_SIZE)) }));
+    .map((s) => ({ id: s.itemId!, print: s.print, encoded: encode(s.print) }));
   const kept = memory.filter(([id, print]) => {
     const old = decode(print);
-    return !named.some((s) => s.encoded === print || s.before === print || (s.id === id && distance(s.print, old) <= SAME));
+    return !named.some((s) => s.id === id && (s.encoded === print || distance(s.print, old) <= SAME));
   });
   const all = [...kept, ...named.map((s): IconMemory[number] => [s.id, s.encoded])];
   // Quelques images par objet, les plus récentes
@@ -173,16 +188,22 @@ export function learnIcons(memory: IconMemory, stacks: IconStack[]): IconMemory 
   return trimmed.slice(-MAX_ICONS);
 }
 
-/** Objets que l'image seule ne désigne pas : même image, ou presque la même, qu'un autre objet. */
-export function twinItems(catalog: Pick<CaptureCatalog, 'items'>): Set<number> {
-  const count = new Map<number, number>();
-  for (const [, , iconId] of catalog.items) count.set(iconId, (count.get(iconId) ?? 0) + 1);
-  return new Set(catalog.items.filter((i) => count.get(i[2])! > 1 || lookalikeIcons.has(i[2])).map((i) => i[0]));
+/** Pour chaque objet que son image ne suffit pas à désigner : tous les objets qui ont la même, lui compris. */
+export function lookalikes(catalog: Pick<CaptureCatalog, 'items'>): Map<number, number[]> {
+  const group = new Map<number, number>();
+  for (const icons of lookalikeIcons.groups) for (const icon of icons) group.set(icon, icons[0]);
+  const items = new Map<number, number[]>();
+  for (const [id, , icon] of catalog.items) {
+    const at = group.get(icon) ?? icon;
+    items.set(at, [...(items.get(at) ?? []), id]);
+  }
+  return new Map([...items.values()].filter((ids) => ids.length > 1).flatMap((ids) => ids.map((id): [number, number[]] => [id, ids])));
 }
 
-/** Certain seulement pour une image très proche, sans rival proche ni objet à l'image presque identique. */
-export function createRecognizer(memory: IconMemory, twins: ReadonlySet<number> = new Set()): (print: number[]) => Recognition {
-  const known = memory.map(([id, print]) => ({ id, print: decode(print) }));
+/** Certain seulement pour une image presque identique, sans rival proche ni objet à la même icône. */
+export function createRecognizer(memory: IconMemory, twins: Pick<ReadonlySet<number>, 'has'> = new Set()): (print: number[]) => Recognition {
+  // Les réponses les plus récentes d'abord
+  const known = memory.map(([id, print]) => ({ id, print: decode(print) })).reverse();
   return (print) => {
     const near = known.map(({ id, print: p }) => {
       const { d, fine } = compare(print, p);
@@ -206,75 +227,85 @@ function bestOf(old: Count, now: Count): Count {
   return { qty: Math.max(old.qty, now.qty), atLeast: old.atLeast || now.atLeast || old.qty !== now.qty };
 }
 
-/** Même quantité lue, ou quantité qu'on ne peut pas comparer. */
-const sameCount = (stack: IconStack, slot: CaptureSlot) => stack.edited || stack.qty === null || slot.qty === null || stack.qty === slot.qty;
-
 /**
- * Cases de la capture retrouvées parmi les piles. Le sac qui défile déplace des rangées entières : une suite de cases
- * voisines, retrouvées au même décalage avec les mêmes quantités, est tenue pour déjà vue. Une case isolée ne l'est
- * que si son image est presque identique.
+ * Quelles cases de cette capture sont des piles déjà vues. L'image doit être reconnue pareil et le nombre lu le même
+ * (ou illisible). Presque identique, elle suffit ; seulement proche, comme après un défilement d'une fraction de point,
+ * il faut que les cases voisines se retrouvent au même décalage. Une case seule de son avis sur sa place, quand les
+ * autres ont défilé ensemble, est une autre pile à la même image.
  */
-function findSeen(stacks: IconStack[], slots: CaptureSlot[]) {
-  const offsets = new Map<number, Map<number, { j: number; d: number }>>();
-  slots.forEach((slot, i) => stacks.forEach((stack, j) => {
-    if (stack.at === undefined || !sameCount(stack, slot)) return;
-    const d = distance(stack.print, slot.print);
-    if (d > SAME_MOVED) return;
-    const run = offsets.get(stack.at - i) ?? new Map<number, { j: number; d: number }>();
-    if (!run.has(i) || d < run.get(i)!.d) run.set(i, { j, d });
-    offsets.set(stack.at - i, run);
-  }));
-  const runs: { offset: number; cells: [number, { j: number; d: number }][]; mean: number }[] = [];
-  for (const [offset, found] of offsets) {
-    let cells: [number, { j: number; d: number }][] = [];
-    for (let i = 0; i <= slots.length; i += 1) {
-      const hit = found.get(i);
-      if (hit) { cells.push([i, hit]); continue; }
-      if (cells.length >= RUN) runs.push({ offset, cells, mean: cells.reduce((sum, c) => sum + c[1].d, 0) / cells.length });
-      cells = [];
-    }
-  }
-  // La plus longue suite d'abord, puis la plus ressemblante
-  runs.sort((a, b) => b.cells.length - a.cells.length || a.mean - b.mean);
-  const matched = new Map<number, number>();
-  const used = new Set<number>();
-  const match = (i: number, j: number) => {
-    if (matched.has(i) || used.has(j)) return;
-    matched.set(i, j);
-    used.add(j);
+function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): Map<number, number> {
+  const ids = new Map<number, number | null>();
+  const idOf = (j: number) => {
+    if (!ids.has(j)) ids.set(j, recognize(stacks[j].print).id);
+    return ids.get(j)!;
   };
-  for (const run of runs) for (const [i, { j }] of run.cells) match(i, j);
-  // Défilement suivi : une case arrivée à une place nouvelle n'est pas une pile vue ailleurs, même à l'image identique
-  const offsetsSeen = new Set(runs.map((r) => r.offset));
-  const placed = (i: number, at?: number) => !runs.length || at === undefined || offsetsSeen.has(at - i);
-  slots.flatMap((slot, i) => stacks.map((stack, j) => ({ i, j, d: distance(stack.print, slot.print), other: stack.qty === slot.qty ? 0 : 1 })))
-    .filter((p) => p.d <= SAME && placed(p.i, stacks[p.j].at) && almostSame(stacks[p.j].print, slots[p.i].print))
-    // À image égale, la pile de même quantité d'abord
-    .sort((a, b) => a.other - b.other || a.d - b.d)
-    .forEach((p) => match(p.i, p.j));
-  return { matched, offset: runs[0]?.offset };
+  const pairs = slots.flatMap((slot, i) => {
+    let id: number | null | undefined;
+    return stacks.flatMap((stack, j) => {
+      const before = stack.read === undefined ? stack.qty : stack.read;
+      if (before !== null && slot.qty !== null && before !== slot.qty) return [];
+      const d = distance(stack.print, slot.print);
+      if (d > SAME_MOVED) return [];
+      if (id === undefined) id = recognize(slot.print).id;
+      if (id !== idOf(j)) return [];
+      // Décalages depuis les lectures où la pile a été vue
+      const moves = Object.entries(stack.at ?? {}).map(([shot, rank]) => `${shot}:${i - rank}`);
+      return [{ i, j, d, moves, near: almostSame(stack.print, slot.print), other: before === slot.qty ? 0 : 1 }];
+    });
+  });
+  const voters = new Map<string, Set<number>>();
+  for (const p of pairs) for (const move of p.moves) voters.set(move, (voters.get(move) ?? new Set()).add(p.i));
+  const support = (moves: string[]) => moves.reduce((max, m) => Math.max(max, voters.get(m)!.size), 0);
+  /** Longueur de la suite de cases voisines, autour de `i`, qui ont toutes ce décalage. */
+  const run = (i: number, move: string) => {
+    const at = voters.get(move)!;
+    let [from, to] = [i, i];
+    while (at.has(from - 1)) from -= 1;
+    while (at.has(to + 1)) to += 1;
+    return to - from + 1;
+  };
+  const kept = pairs.filter((p) => p.near || p.moves.some((m) => run(p.i, m) >= RUN));
+  kept.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
+  const found: typeof pairs = [];
+  const used = new Set<number>();
+  const done = new Set<number>();
+  for (const p of kept) {
+    if (done.has(p.i) || used.has(p.j)) continue;
+    done.add(p.i);
+    used.add(p.j);
+    found.push(p);
+  }
+  const chosen = new Map<string, number>();
+  for (const p of found) for (const move of p.moves) chosen.set(move, (chosen.get(move) ?? 0) + 1);
+  const moved = [...chosen.values()].some((n) => n >= 3);
+  return new Map(found.filter((p) => !moved || !p.moves.length || p.moves.some((m) => chosen.get(m)! >= 2)).map((p) => [p.i, p.j]));
 }
 
-/** Ajoute les cases d'une capture à celles déjà vues. Chaque pile ne sert qu'une fois : deux cases d'une même capture restent deux piles. */
+/** Ajoute les cases d'une capture à celles déjà vues. Chaque pile ne sert qu'une fois : deux cases restent deux piles. */
 export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): IconStack[] {
   const shot = stacks.reduce((max, s) => Math.max(max, ...s.shots), 0) + 1;
+  const matched = alreadySeen(stacks, slots, recognize);
   const next = [...stacks];
-  const { matched, offset } = findSeen(stacks, slots);
-  // Sans suite retrouvée, la capture montre un autre endroit : ses places ne touchent aucune des précédentes
-  const start = offset ?? stacks.reduce((max, s) => Math.max(max, s.at ?? 0), 0) + 1000;
+  const present = new Set(matched.values());
   let key = stacks.reduce((max, s) => Math.max(max, s.key), 0);
   slots.forEach((slot, i) => {
     const j = matched.get(i);
     if (j === undefined) {
       const { id, guesses } = recognize(slot.print);
       key += 1;
-      next.push({ key, print: slot.print, icon: slot.icon, qty: slot.qty, shots: [shot], at: start + i, itemId: id, ...(guesses.length ? { guesses } : {}) });
+      next.push({ key, print: slot.print, icon: slot.icon, qty: slot.qty, read: slot.qty, shots: [shot], at: { [shot]: i }, itemId: id, ...(guesses.length ? { guesses } : {}) });
       return;
     }
-    next[j] = { ...next[j], shots: [...next[j].shots, shot], at: start + i };
+    next[j] = { ...next[j], shots: [...next[j].shots, shot], at: { ...next[j].at, [shot]: i }, read: slot.qty ?? next[j].read };
     // Une pile que le joueur a réunie à une autre compte pour elle
-    const at = next[j].sameAs === undefined ? j : next.findIndex((s) => s.key === next[j].sameAs);
-    if (at < 0) return;
+    const into = next[j].sameAs === undefined ? -1 : next.findIndex((s) => s.key === next[j].sameAs);
+    if (into >= 0 && present.has(into)) {
+      // Les deux sont à l'écran en même temps : ce sont bien deux piles
+      const { kept, sameAs, ...pile } = next[j];
+      next[j] = { ...pile, removed: false };
+      if (kept && !next[into].edited) next[into] = { ...next[into], ...kept };
+    }
+    const at = into >= 0 && !present.has(into) ? into : j;
     if (at !== j) next[at] = { ...next[at], shots: [...next[at].shots, shot] };
     if (!next[at].edited) next[at] = { ...next[at], ...bestOf(next[at], slot) };
   });
@@ -304,7 +335,10 @@ export function samePile(stacks: IconStack[], key: number, into: number): IconSt
   if (!gone) return stacks;
   return stacks.map((s) => {
     if (s.key === into) return { ...s, shots: [...new Set([...s.shots, ...gone.shots])], ...(s.edited ? {} : bestOf(s, gone)) };
-    if (s.key === key) return { ...s, removed: true, sameAs: into };
+    if (s.key === key) {
+      const other = stacks.find((o) => o.key === into)!;
+      return { ...s, removed: true, sameAs: into, kept: { qty: other.qty, atLeast: other.atLeast } };
+    }
     return s.sameAs === key ? { ...s, sameAs: into } : s;
   });
 }
@@ -322,7 +356,9 @@ export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog,
   const byId = new Map(catalog.items.map((i) => [i[0], i]));
   const live = stacks.filter((s) => !s.removed);
   const doubts = doubleDoubts(stacks);
-  const unsure = new Set(live.filter((s) => s.itemId === null).map((s) => s.guesses?.[0]));
+  // Une case sans réponse peut être n'importe lequel des objets proposés, ou leur sosie
+  const same = lookalikes(catalog);
+  const unsure = new Set(live.filter((s) => s.itemId === null).flatMap((s) => (s.guesses ?? []).flatMap((id) => same.get(id) ?? [id])));
   const groups = new Map<number, IconStack[]>();
   for (const s of live) if (s.itemId !== null && byId.has(s.itemId)) groups.set(s.itemId, [...(groups.get(s.itemId) ?? []), s]);
   return [...groups].map(([id, group]) => {

@@ -141,8 +141,9 @@ export function App() {
       onAccept={() => {
         const questIds = questsBeforePrompt.missing.map((q) => q.id).filter((id) => !activeProfile.completedQuestIds.includes(id));
         const n = questIds.length;
-        if (n) pushUndo(activeProfile.id, { kind: 'quests', label: `${n} quête${n > 1 ? 's' : ''} d’avant validée${n > 1 ? 's' : ''}.`, questIds });
+        // La trace après : cocher efface les traces plus anciennes de ces quêtes
         setQuestsCompleted(questIds, true);
+        if (n) pushUndo(activeProfile.id, { kind: 'quests', label: `${n} quête${n > 1 ? 's' : ''} d’avant validée${n > 1 ? 's' : ''}.`, questIds });
         setQuestsBeforePrompt(null);
       }}
       onDismiss={() => setQuestsBeforePrompt(null)}

@@ -289,10 +289,16 @@ export function setAsideAsHard(answers: readonly Answer[], level: number): numbe
   return [...latest.values()].filter((a) => a.answer === 'hard' && level < a.level + LEVELS_BEFORE_RETRY).map((a) => a.id);
 }
 
-/** Retire la seule réponse « trop dur » d'une quête, si c'est sa dernière réponse. */
+/**
+ * « Reproposer » une quête dont la dernière réponse est « trop dur ». Les réponses données sur elle depuis
+ * la dernière « Faite » partent ensemble : sinon un « J'y vais » la remettrait « En cours », ou un
+ * « Pas maintenant » la garderait écartée.
+ */
 export function forgetHard(answers: readonly Answer[], id: number): Answer[] {
-  const index = answers.map((a) => a.id).lastIndexOf(id);
-  return answers.filter((a, i) => i !== index || a.answer !== 'hard');
+  const own = answers.filter((a) => a.id === id);
+  if (own.at(-1)?.answer !== 'hard') return [...answers];
+  const dropped = new Set(own.slice(own.map((a) => a.answer).lastIndexOf('done') + 1));
+  return answers.filter((a) => !dropped.has(a));
 }
 
 /** Quêtes exigées par une condition. Entre plusieurs voies, seule celle de la classe du joueur compte. */

@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { type CaptureCatalog, normalize } from '../services/captureImport';
-import { type IconStack, doubleDoubts, otherPile, samePile, twinItems } from '../services/iconMemory';
+import { type IconStack, doubleDoubts, otherPile, samePile, lookalikes } from '../services/iconMemory';
 
 interface IconStacksProps {
   stacks: IconStack[];
@@ -18,25 +18,27 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
   const stacks = useMemo(() => all.filter((s) => !s.removed), [all]);
   const [openKey, setOpenKey] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const { names, iconOf, byIcon, twins } = useMemo(() => {
-    const byIcon = new Map<number, number[]>();
-    for (const [id, , iconId] of catalog.items) byIcon.set(iconId, [...(byIcon.get(iconId) ?? []), id]);
-    return {
-      names: new Map(catalog.items.map((i) => [i[0], i[1]])),
-      iconOf: new Map(catalog.items.map((i) => [i[0], i[2]])),
-      byIcon,
-      twins: twinItems(catalog),
-    };
-  }, [catalog]);
+  const { names, twins } = useMemo(() => ({ names: new Map(catalog.items.map((i) => [i[0], i[1]])), twins: lookalikes(catalog) }), [catalog]);
   const open = stacks.find((s) => s.key === openKey);
   const doubts = useMemo(() => doubleDoubts(all), [all]);
   const double = open && doubts.get(open.key);
   // Objets proposés pour une icône à confirmer, avec ceux qui ont la même image
   const guessed = useMemo(() => {
     if (!open || open.itemId !== null) return [];
-    const ids = (open.guesses ?? []).flatMap((id) => byIcon.get(iconOf.get(id)!) ?? []);
+    const ids = (open.guesses ?? []).flatMap((id) => twins.get(id) ?? [id]);
     return [...new Set(ids)].slice(0, 8).map((id) => ({ id, name: names.get(id)! }));
-  }, [open, byIcon, iconOf, names]);
+  }, [open, twins, names]);
+
+  // Au clavier : ouvrir une case mène à son nom, répondre ramène à la case
+  const root = useRef<HTMLDivElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const back = useRef<number | null>(null);
+  useEffect(() => { if (openKey !== null) nameInput.current?.focus(); }, [openKey]);
+  useEffect(() => {
+    if (back.current === null) return;
+    root.current?.querySelector<HTMLButtonElement>(`[data-key="${back.current}"]`)?.focus();
+    back.current = null;
+  });
 
   const suggestions = useMemo(() => {
     const q = normalize(query);
@@ -56,16 +58,16 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
   const toCheck = stacks.filter((s) => orange(s) && !toConfirm(s)).length;
 
   return (
-    <div style={{ padding: 11, borderRadius: 8, background: 'rgba(0,0,0,0.32)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div ref={root} style={{ padding: 11, borderRadius: 8, background: 'rgba(0,0,0,0.32)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <strong style={{ fontSize: 12.5, color: '#fff' }}>
-        {stacks.length} icônes lues{questions > 0 && `, ${questions} à confirmer`}{toCheck > 0 && `, ${toCheck} à compléter`}
+        {stacks.length} cases relevées{questions > 0 && `, ${questions} à confirmer`}{toCheck > 0 && `, ${toCheck} à compléter`}
       </strong>
       <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
         Clique une icône pour la nommer ou corriger sa quantité. DODEX retient tes réponses et demande quand il a un doute. Sans nom, elle est ignorée.
       </span>
       {questions > 0 && (
         <span style={{ fontSize: 11, color: DOUBT }}>
-          Clique les icônes marquées « ? » pour répondre. Sans réponse, un objet proposé n'est pas enregistré, et d'une pile peut-être comptée deux fois seul le minimum sûr l'est.
+          Clique les icônes marquées « ? » pour répondre. Après un défilement, une case peut apparaître deux fois. Sans réponse, un objet proposé n'est pas enregistré, et d'une pile peut-être comptée deux fois seul le minimum sûr l'est.
         </span>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, maxHeight: 190, overflowY: 'auto' }}>
@@ -75,6 +77,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
           return (
             <button
               key={s.key}
+              data-key={s.key}
               type="button"
               aria-pressed={s.key === openKey}
               aria-label={`${name}, quantité ${s.qty === null ? 'à vérifier' : s.atLeast ? `au moins ${s.qty}, à vérifier` : s.qty}${doubts.has(s.key) ? ', pile peut-être déjà comptée' : ''}`}
@@ -102,10 +105,10 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
               <span style={{ flex: '1 1 200px' }}>
                 Tu as une autre pile de « {names.get(open.itemId!)} » ({double.qty ?? '?'}), jamais vue en même temps. Est-ce la même ?
               </span>
-              <button type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => { onChange(samePile(all, open.key, double.key)); setOpenKey(double.key); }}>
+              <button type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => { onChange(samePile(all, open.key, double.key)); setOpenKey(null); back.current = double.key; }}>
                 C'est la même pile
               </button>
-              <button type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => onChange(otherPile(all, open.key, double.key))}>
+              <button type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => { onChange(otherPile(all, open.key, double.key)); back.current = open.key; }}>
                 C'est une pile en plus
               </button>
             </div>
@@ -113,6 +116,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
           {guessed.length > 0 && <span style={{ fontSize: 11.5, color: DOUBT }}>Est-ce l'un de ces objets ? Clique le bon, ou écris son nom.</span>}
           <div style={{ display: 'flex', gap: 6 }}>
             <input
+              ref={nameInput}
               className="dofus-input"
               aria-label="Nom de l'objet"
               placeholder={open.itemId === null ? "Nom de l'objet" : names.get(open.itemId)}
@@ -138,14 +142,14 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
             {suggestions.map((i) => (
-              <button key={i.id} type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => { change(open.key, { itemId: i.id }); setQuery(''); }}>
+              <button key={i.id} type="button" className="dofus-btn" style={{ fontSize: 11, padding: '3px 7px' }} onClick={() => { change(open.key, { itemId: i.id }); setQuery(''); back.current = open.key; }}>
                 {i.name}
               </button>
             ))}
           </div>
           {open.atLeast && <span style={{ fontSize: 11, color: DOUBT }}>Deux lectures n'ont pas donné le même nombre : tu en as au moins {open.qty}. Saisis la quantité pour corriger.</span>}
           {open.itemId !== null && twins.has(open.itemId) && (
-            <span style={{ fontSize: 11, color: DOUBT }}>D'autres objets ont la même icône, ou presque : vérifie que c'est bien « {names.get(open.itemId)} ».</span>
+            <span style={{ fontSize: 11, color: DOUBT }}>D'autres objets ont la même icône : vérifie que c'est bien « {names.get(open.itemId)} ».</span>
           )}
         </div>
       )}

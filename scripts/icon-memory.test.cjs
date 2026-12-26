@@ -7,8 +7,9 @@ const ts = require('typescript');
 
 const file = path.join(__dirname, '..', 'src', 'services', 'iconMemory.ts');
 const mod = new Module(file, module);
+mod.filename = file;
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { addSlots, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, twinItems } = mod.exports;
+const { addSlots, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
 
 // Empreintes inventées : 100 blocs de 4 valeurs. Aucune image de jeu.
 const BASE = Array.from({ length: 400 }, (_, i) => [200, 90, 110, 70][i % 4]);
@@ -49,8 +50,8 @@ test('une proposition sans réponse laisse le total de cet objet comme un minimu
 });
 
 test('un objet qui partage son icône avec un autre est toujours demandé', () => {
-  const twins = twinItems(catalog);
-  assert.deepEqual([...twins], [4, 5]);
+  const twins = lookalikes(catalog);
+  assert.deepEqual([...twins.keys()], [4, 5]);
   const [stack] = read([], [slot(ME, 1)], memory([4, ME]), twins);
   assert.equal(stack.itemId, null);
   assert.deepEqual(stack.guesses, [4]);
@@ -62,10 +63,56 @@ test('nommer un objet n’efface pas l’image d’un objet qui lui ressemble', 
   assert.equal(read([], [slot(AR, 1)], learned)[0].itemId, 2);
 });
 
-test('la même image renommée remplace l’ancienne réponse, et la mémoire reste lisible', () => {
+test('deux objets à la même image sont gardés tous les deux, et le joueur est interrogé', () => {
   const learned = learnIcons(memory([1, ME], [3, SO]), name(read([], [slot(ME, 1)]), 2));
-  assert.deepEqual(learned.map((e) => e[0]), [3, 2]);
+  assert.deepEqual(learned.map((e) => e[0]), [1, 3, 2]);
   assert.ok(learned.every(isLearned));
+  const [stack] = read([], [slot(ME, 1)], learned);
+  assert.equal(stack.itemId, null);
+  assert.deepEqual(stack.guesses.slice(0, 2), [2, 1]);
+});
+
+test('des icônes connues pour être indiscernables sont toujours demandées', () => {
+  // Deux numéros d'icône de la liste : aucune image
+  const [first, second] = require('../src/data/lookalikeIcons.json').groups[0];
+  const pair = { items: [[1, 'Un', first], [2, 'Deux', second], [3, 'Seul', 999999999]] };
+  const same = lookalikes(pair);
+  assert.deepEqual([...same.keys()], [1, 2]);
+  const [stack] = read([], [slot(ME, 3)], memory([1, ME]), same);
+  assert.equal(stack.itemId, null);
+  assert.deepEqual(stack.guesses, [1]);
+});
+
+test('une case qui hésite entre deux objets n’est pas fondue dans une pile certaine', () => {
+  const known = memory([1, print()], [2, print(100, 2)]);
+  const first = read([], [slot(print(), 10)], known);
+  assert.equal(first[0].itemId, 1);
+  const stacks = read(first, [slot(print(25, 1), 10)], known);
+  assert.equal(stacks.length, 2);
+  assert.equal(stacks[1].itemId, null);
+});
+
+test('« même pile » est annulée quand les deux piles sont vues ensemble', () => {
+  const again = print(100, 3);
+  const stacks = name(read(read([], [slot(ME, 10)]), [slot(again, 10)]), 1, 1);
+  const [[key, firstPile]] = [...doubleDoubts(stacks)];
+  const merged = samePile(stacks, key, firstPile.key);
+  assert.deepEqual(totals(merged), [[1, 10, false]]);
+  assert.deepEqual(totals(read(merged, [slot(ME, 10), slot(again, 10)])), [[1, 20, false]]);
+});
+
+test('une case sans réponse rend incertains tous les objets proposés', () => {
+  const stacks = read([], [slot(SO, 10), slot(print(), 600)], memory([2, print(100, 1)], [1, print(100, 3)]));
+  assert.deepEqual(stacks[1].guesses, [2, 1]);
+  assert.deepEqual(totals(name(stacks, 1)), [[1, 10, true]]);
+});
+
+test('une case à la même image qui n’a pas suivi le défilement est une autre pile', () => {
+  const other = (n) => slot(print(100, 10 * n), 1);
+  const first = read([], [slot(ME, 1), other(1), other(2), other(3), other(4), other(5)]);
+  // Les trois dernières remontent de trois places ; l'image de la première reparaît plus loin
+  const stacks = read(first, [other(3), other(4), other(5), slot(ME, 1)]);
+  assert.equal(stacks.length, 7);
 });
 
 test('beaucoup d’images d’un même objet n’en font pas oublier d’autres', () => {
@@ -87,9 +134,11 @@ test('la même image relue après un défilement ne compte pas double', () => {
   assert.equal(doubleDoubts(stacks).size, 0);
 });
 
-test('la même image relue avec un autre nombre reste à vérifier', () => {
+test('la même image avec un autre nombre peut être un autre objet : la pile reste à part', () => {
   const stacks = read(read([], [slot(ME, 500)]), [slot(ME, 10)]);
-  assert.deepEqual(totals(name(stacks, 1)), [[1, 500, true]]);
+  assert.deepEqual(stacks.map((s) => s.qty), [500, 10]);
+  assert.deepEqual(totals(name(stacks, 1, 1)), [[1, 500, true]]);
+  assert.deepEqual(totals(name(stacks, 1, 2)), [[1, 500, false], [2, 10, false]]);
 });
 
 test('deux cases à la même image vues ensemble restent deux piles', () => {
@@ -121,7 +170,7 @@ test('une pile retirée ne revient pas, une quantité saisie n’est pas relue',
 // --- Empreinte fine : vraie lecture d'icônes dessinées (formes lissées, aucune image de jeu) ---
 
 const { fingerprint } = require('../electron/slots.cjs');
-const { distance, lookalikeIcons } = mod.exports;
+const { nearIcons, askedItems } = mod.exports;
 
 /** Case de `side` points, décalée de `dx`, `dy` fraction de point : un disque, un carré et un signe `mark`. */
 function cell(side, { dx = 0, dy = 0, mark = 0, back = 58 } = {}) {
@@ -164,11 +213,13 @@ test('une réponse d’avant, sans empreinte fine, sert toujours, et la nouvelle
   assert.deepEqual(read([], [slot(cell(52), 3)], before)[0].guesses, [1]);
   const after = learnIcons(before, name(read([], [slot(print, 3)], before), 1));
   assert.equal(after.length, 1);
-  assert.equal(Buffer.from(after[0][1], 'base64').length, 256);
+  assert.equal(Buffer.from(after[0][1], 'base64').length, 656);
   assert.ok(after.every(isLearned));
   assert.equal(read([], [slot(cell(52), 3)], after)[0].itemId, 1);
-  // Une réponse d'avant corrigée sur la même image ne reste pas à côté de la nouvelle
-  assert.deepEqual(learnIcons(before, name(read([], [slot(print, 3)]), 2)).map((e) => e[0]), [2]);
+  // Un autre nom sur la même image : les deux réponses restent, et la question est posée
+  const both = learnIcons(before, name(read([], [slot(print, 3)]), 2));
+  assert.deepEqual(both.map((e) => e[0]), [1, 2]);
+  assert.equal(read([], [slot(print, 3)], both)[0].itemId, null);
 });
 
 test('après un défilement, les cases revues ne font pas de nouvelles piles', () => {
@@ -187,8 +238,11 @@ test('une case arrivée par le défilement n’est pas fondue dans une pile sort
 });
 
 test('les images presque identiques à une autre sont toujours demandées', () => {
-  assert.ok(lookalikeIcons.size > 500);
-  const [icon] = lookalikeIcons;
-  const items = { items: [[1, 'Sosie', icon], [2, 'Seul', 11]] };
-  assert.deepEqual([...twinItems(items)], [1]);
+  assert.ok(nearIcons.size > 500);
+  const [icon] = nearIcons;
+  const items = { items: [[1, 'Sosie', icon], [2, 'Seul', 999999999]] };
+  const asked = askedItems(items);
+  assert.deepEqual([...asked], [1]);
+  const print = cell(64);
+  assert.equal(read([], [slot(print, 1)], learnt(1, print), asked)[0].itemId, null);
 });
