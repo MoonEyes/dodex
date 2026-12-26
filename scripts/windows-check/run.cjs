@@ -1,0 +1,45 @@
+// Essai de bout en bout de la lecture d'écran sous Windows : node scripts/windows-check/run.cjs (après npm run build).
+// Deux copies d'Electron nommées Dofus.exe jouent le rôle du jeu. Aucun vrai jeu, compte ou service en ligne n'est utilisé.
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const TITLES = ['Lyra - Crâ - 3.7.1.2 - Release', 'Borak - Féca - 3.7.1.2 - Release'];
+const electron = require('electron');
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dodex-check-'));
+const children = [];
+
+function start(file, args, env = {}) {
+  const child = spawn(file, args, { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.push(child);
+  return child;
+}
+
+async function main() {
+  const dofus = path.join(out, 'jeu');
+  fs.cpSync(path.dirname(electron), dofus, { recursive: true });
+  const exe = path.join(dofus, `Dofus${path.extname(electron)}`);
+  fs.renameSync(path.join(dofus, path.basename(electron)), exe);
+  await Promise.all(TITLES.map((title, i) => new Promise((resolve, reject) => {
+    const game = start(exe, ['--no-sandbox', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+      `--user-data-dir=${path.join(out, `jeu-${i}`)}`, path.join(__dirname, 'game.cjs'), title, i ? '42' : '187']);
+    game.stdout.on('data', (d) => {
+      if (String(d).includes('PRET')) resolve();
+      if (String(d).includes('SAISIE')) console.log(`INFO  reçu par ${title.split(' - ')[0]} : ${String(d).trim()}`);
+    });
+    game.on('error', reject);
+    setTimeout(() => reject(new Error(`fausse fenêtre absente : ${title}`)), 40000).unref();
+  })));
+  const dodex = start(electron, ['--no-sandbox', path.join(__dirname, 'app.cjs')], { DODEX_CHECK_OUT: out, DODEX_CHECK_TITLES: JSON.stringify(TITLES) });
+  dodex.stdout.pipe(process.stdout);
+  dodex.stderr.on('data', (d) => { if (/Lecture de la|TypeError|Cannot find/.test(d)) process.stderr.write(d); });
+  return new Promise((resolve) => dodex.on('exit', (code) => resolve(code ?? 1)));
+}
+
+main().catch((err) => { console.error(err); return 1; }).then((code) => {
+  for (const child of children) child.kill();
+  const shot = path.join(out, 'dodex.png');
+  if (process.env.DODEX_CHECK_SHOT && fs.existsSync(shot)) fs.copyFileSync(shot, process.env.DODEX_CHECK_SHOT);
+  process.exit(code);
+});
