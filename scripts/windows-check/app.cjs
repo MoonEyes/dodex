@@ -120,6 +120,10 @@ async function run() {
     const seen = await until(async () => screen.getPrimaryDisplay().scaleFactor, (v) => v === scale, 6000);
     if (seen !== scale) { console.log(`INFO  affichage à ${scale * 100} % non applicable ici (${seen})`); continue; }
     await sleep(1500);
+    // Lire seulement une fois la fausse fenêtre redessinée à cette échelle
+    const width = await until(async () => (await listed()).find((w) => w.MainWindowTitle === LYRA)?.Width, (w) => w >= 1150 * scale, 10000);
+    check(`affichage à ${scale * 100} % : la fenêtre d'essai a suivi`, width >= 1150 * scale, width);
+    await sleep(500);
     const read = await until(() => api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, handle: of('Lyra')?.Handle, fresh: true }), (v) => v?.status === 'read', 20000);
     await keep(`jeu-${scale * 100}`);
     const quantities = read?.grids?.[0]?.slots.map((s) => s.qty) ?? [];
