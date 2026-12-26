@@ -1,6 +1,7 @@
 import { FilterGroup, SectionNav } from './EclipseNav';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {Search,Plus,Minus,Maximize2,Grid3X3,MapPin,Navigation,Radar,Star,X,Crosshair,Compass,Copy,Layers,ArrowRight} from 'lucide-react';
+import { Search, Plus, Minus, Maximize2, Grid3X3, MapPin, Radar, Star, X, Crosshair, Copy, Layers, ArrowRight } from 'lucide-react';
+import { Compass, Navigation } from './DofusGlyphs';
 import {coord,drawMap,key,norm,resources,Spot,tiles,View,XY,zones} from './atlasTerrain';
 import {DOFUS_ZAAPS,findNearestZaap} from '../data/zaaps';
 import {DUNGEON_BOSSES} from '../data/dungeons';

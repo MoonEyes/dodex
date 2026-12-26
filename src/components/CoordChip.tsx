@@ -1,5 +1,6 @@
 import React from 'react';
-import { Map as MapIcon, ArrowUpRight, Compass, Navigation } from 'lucide-react';
+import { Map as MapIcon, ArrowUpRight } from 'lucide-react';
+import { Compass, Navigation } from './DofusGlyphs';
 import { findNearestZaap } from '../data/zaaps';
 import { DofusTooltip } from './DofusTooltip';
 

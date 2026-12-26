@@ -1,30 +1,7 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Circle,
-  Clock,
-  ExternalLink,
-  Flame,
-  Info,
-  Layers,
-  Lightbulb,
-  Loader2,
-  PanelRight,
-  Pin,
-  Plus,
-  Search,
-  Shield,
-  ShoppingBag,
-  Sparkles,
-  Swords,
-  Trash2,
-  Trophy,
-  Upload,
-} from 'lucide-react';
+import { ArrowLeft, ChevronUp, Clock, ExternalLink, Info, Layers, Lightbulb, Pin, Plus, Search, Shield, Trophy, Upload } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Circle, Flame, Loader2, PanelRight, ShoppingBag, Sparkles, Swords, Trash2 } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusCategory, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';

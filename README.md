@@ -7,7 +7,7 @@
 **Le compagnon desktop tout-en-un nouvelle génération pour Dofus 3 Unity.**  
 Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 147 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
 
-[![Release](https://img.shields.io/badge/Release-v2.11.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.12.1-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![Site Officiel](https://img.shields.io/badge/Site%20Vitrine-GitHub%20Pages-EC4899?style=for-the-badge&logo=vercel)](https://haylowof-pixel.github.io/dodex/)
 [![Dofus 3 Unity](https://img.shields.io/badge/Dofus%203-Unity%20Ready-10B981?style=for-the-badge)](https://github.com/haylowof-pixel/dodex)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-18181B?style=for-the-badge&logo=windows)](https://github.com/haylowof-pixel/dodex/releases/latest)
@@ -15,7 +15,7 @@ Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guid
 
 <br />
 
-### [**Télécharger DODEX v2.11.0 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest) · [**Site Vitrine**](https://haylowof-pixel.github.io/dodex/)
+### [**Télécharger DODEX v2.12.1 (Installeur Windows `.exe`)**](https://github.com/haylowof-pixel/dodex/releases/latest) · [**Site Vitrine**](https://haylowof-pixel.github.io/dodex/)
 
 *Installation autonome en 1 clic — inclut les 20 modèles WebGL Dofus 3 Unity, les 1 899 cosmétiques hors-ligne et les **mises à jour adaptées au moteur installé**.*
 
@@ -70,7 +70,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 
 ## Installation rapide (Joueurs)
 
-1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.11.0.exe`**.
+1. Rends-toi sur la [**page Releases**](https://github.com/haylowof-pixel/dodex/releases/latest) et télécharge **`DODEX-Setup-2.12.1.exe`**.
 2. Lance l'installeur Windows (choisis ton dossier d'installation, raccourci Bureau & Menu Démarrer créés automatiquement).
 3. Au premier lancement, configure ton personnage (pseudo, classe Unity, serveur, niveau, couleurs & premier objectif) et profite directement de l'overlay en jeu — **toutes les futures mises à jour se téléchargeront automatiquement depuis l'application !**
 
@@ -298,5 +298,5 @@ Dofus, Dofus 3 Unity, ses noms, icônes, illustrations et marques déposées son
 ---
 
 <div align="center">
-  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://haylowof-pixel.github.io/dodex/">Site Vitrine</a> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.11.0</a>
+  Fait avec passion pour la communauté <strong>Dofus 3 Unity</strong> · <a href="https://haylowof-pixel.github.io/dodex/">Site Vitrine</a> · <a href="https://github.com/haylowof-pixel/dodex/releases/latest">Télécharger v2.12.1</a>
 </div>

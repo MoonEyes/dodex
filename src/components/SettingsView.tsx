@@ -1,28 +1,13 @@
 import { FilterGroup, SectionNav } from './EclipseNav';
 import './Companion.css';
 import React, { useState } from 'react';
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Cloud,
-  CloudDownload,
-  CloudUpload,
-  Download,
-  Loader2,
-  Monitor,
-  Navigation,
-  Palette,
-  RefreshCw,
-  Rocket,
-  Sliders,
-  Sparkles,
-  Upload,
-} from 'lucide-react';
+import { Bot, Cloud, CloudDownload, CloudUpload, Download, Monitor, Palette, RefreshCw, Rocket, Sliders, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { downloadBackup, restoreData, validProfiles } from '../utils/backup';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
+import { DEFAULT_KEYBINDS, eventToAccelerator, KEYBIND_ACTIONS, loadKeybinds, pushKeybinds, saveKeybinds, type Keybinds } from '../lib/keybinds';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -46,7 +31,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  appVersion = '2.11.0',
+  appVersion = '2.12.1',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -55,6 +40,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartUpdateDownload,
   onInstallUpdate,
 }) => {
+  const [previewThemeId, setPreviewThemeId] = useState<string | null>(null);
+  const [binds, setBinds] = useState<Keybinds>(() => loadKeybinds());
+  const [capturing, setCapturing] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string[]>([]);
+  const [fxLite, setFxLite] = useState(() => localStorage.getItem('dodex-lite') === '1');
+  const [hudFade, setHudFade] = useState(() => localStorage.getItem('dodex_hud_fade') === '1');
+  const [respectOsMotion, setRespectOsMotion] = useState(() => localStorage.getItem('dodex_respect_os_motion') === '1');
+
+  const applyBinds = (next: Keybinds) => {
+    setBinds(next);
+    saveKeybinds(next);
+    void pushKeybinds(next).then(setRefused);
+  };
+
+  React.useEffect(() => {
+    if (!capturing) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') return setCapturing(null);
+      const accel = eventToAccelerator(e);
+      if (!accel) return;
+      applyBinds({ ...binds, [capturing]: accel });
+      setCapturing(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [capturing, binds]);
   const [section, setSection] = useState('Interface');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
@@ -129,7 +142,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <h2><Sliders size={19}/> Paramètres</h2>
         <SectionNav variant="plain" label="Catégories de paramètres">
           {[{name:'Interface',Icon:Palette},{name:'Déplacements',Icon:Navigation},
-            {name:'Oracle IA',Icon:Bot},{name:'Sauvegardes',Icon:Cloud},{name:'Application',Icon:Monitor}].map(({name,Icon})=>
+            {name:'Raccourcis',Icon:Sliders},{name:'Oracle IA',Icon:Bot},{name:'Sauvegardes',Icon:Cloud},{name:'Application',Icon:Monitor}].map(({name,Icon})=>
             <button type="button" key={name} aria-pressed={section===name} onClick={()=>setSection(name)}>
               <Icon size={15}/>{name}
             </button>)}
@@ -202,6 +215,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={preset.id}
                 type="button"
                 title={`${preset.name} — ${preset.subtitle}`}
+                onMouseEnter={() => setPreviewThemeId(preset.id)}
+                onMouseLeave={() => setPreviewThemeId(null)}
+                onFocus={() => setPreviewThemeId(preset.id)}
+                onBlur={() => setPreviewThemeId(null)}
                 aria-pressed={active} className="theme-pill-card"
                 onClick={() =>
                   onUpdateSettings({
@@ -252,6 +269,78 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             );
           })}
         </FilterGroup>
+
+        {/* Aperçu en direct : survole un thème pour voir le HUD dans ses couleurs, sans rien changer */}
+        {(() => {
+          const shown = THEME_PRESETS.find((p) => p.id === previewThemeId) ?? getThemePreset(settings.themePreset);
+          const cur = shown.id === settings.themePreset ? settings.accentColor : shown.accent;
+          return (
+            <div
+              className="theme-preview"
+              aria-label={`Aperçu du thème ${shown.name}`}
+              style={{
+                ['--p-accent' as string]: cur,
+                ['--p-second' as string]: shown.secondary,
+                ['--p-high' as string]: shown.highlight,
+                ['--p-on' as string]: shown.onAccent,
+                ['--p-base' as string]: shown.bgBase,
+                ['--p-panel' as string]: shown.bgPanel,
+                ['--p-elev' as string]: shown.bgElevated,
+                ['--p-glow' as string]: shown.borderGlow,
+              }}
+            >
+              <div className="tp-hero">
+                <span className="tp-kicker">Route ultime</span>
+                <strong>Le tour du monde</strong>
+                <i className="tp-track"><b /></i>
+              </div>
+              <div className="tp-row">
+                <span className="tp-chip">[-83,-15]</span>
+                <span className="tp-chip tp-chip-dim">Zaap</span>
+                <span className="tp-btn">Valider l’étape</span>
+              </div>
+              <span className="tp-name">{shown.name}<small>{shown.subtitle}</small></span>
+            </div>
+          );
+        })()}
+
+        <div className="dodex-surface-quiet" style={{ padding: '9px 12px', display: 'grid', gap: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={fxLite}
+              onChange={(e) => {
+                setFxLite(e.target.checked);
+                window.dispatchEvent(new CustomEvent('dodex:lite', { detail: e.target.checked }));
+              }}
+            />
+            <span><strong>Mode FX lite</strong> — coupe les fonds animés, la lave et les étincelles (PC plus léger)</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={hudFade}
+              onChange={(e) => {
+                setHudFade(e.target.checked);
+                localStorage.setItem('dodex_hud_fade', e.target.checked ? '1' : '0');
+                window.dispatchEvent(new CustomEvent('dodex:hud-fade', { detail: e.target.checked }));
+              }}
+            />
+            <span><strong>HUD estompé</strong> — le HUD devient discret quand ta souris n'est pas dessus, net au survol</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={respectOsMotion}
+              onChange={(e) => {
+                setRespectOsMotion(e.target.checked);
+                localStorage.setItem('dodex_respect_os_motion', e.target.checked ? '1' : '0');
+                void window.krosmoAPI?.setRespectReducedMotion?.(e.target.checked);
+              }}
+            />
+            <span><strong>Respecter les animations Windows</strong> — si Windows les désactive, DODEX les coupe aussi (sinon elles restent actives)</span>
+          </label>
+        </div>
 
         {/* Compact 2-Column Sliders Bar: Zoom UI + Opacité Overlay */}
         <div
@@ -566,6 +655,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       </>}
+      {section==='Raccourcis' && (
+      <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 12, color: 'var(--kg-text-muted)', lineHeight: 1.5 }}>
+          Clique sur une touche puis appuie sur la nouvelle combinaison (Échap annule). Il faut Ctrl, Alt ou Maj, sauf pour les touches F1 à F24.
+        </div>
+        {(['Fenêtres', 'HUD'] as const).map((group) => (
+          <div key={group} style={{ display: 'grid', gap: 6 }}>
+            <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--kg-accent)' }}>{group}</div>
+            {KEYBIND_ACTIONS.filter((a) => a.group === group).map((a) => {
+              const bad = refused.includes(a.id);
+              const waiting = capturing === a.id;
+              return (
+                <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ flex: 1, fontSize: 12.5, color: '#e5e7f2' }}>{a.label}</span>
+                  <button
+                    type="button"
+                    className="dofus-btn"
+                    aria-pressed={waiting}
+                    onClick={() => setCapturing(waiting ? null : a.id)}
+                    style={{ minWidth: 128, justifyContent: 'center', fontWeight: 800, borderColor: bad ? '#f87171' : undefined, color: bad ? '#fca5a5' : undefined }}
+                    title={bad ? 'Touche refusée : déjà prise par un autre logiciel ou en double' : undefined}
+                  >
+                    {waiting ? 'Appuie sur une touche…' : binds[a.id]}
+                  </button>
+                  <button
+                    type="button"
+                    className="dofus-btn-icon"
+                    title="Remettre la touche par défaut"
+                    disabled={binds[a.id] === DEFAULT_KEYBINDS[a.id]}
+                    onClick={() => applyBinds({ ...binds, [a.id]: DEFAULT_KEYBINDS[a.id] })}
+                  >
+                    <RefreshCw size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {refused.length > 0 && (
+          <div style={{ fontSize: 11.5, color: '#fca5a5' }}>
+            Certaines touches sont refusées (déjà utilisées par Windows, un autre logiciel, ou deux actions identiques). Choisis-en une autre.
+          </div>
+        )}
+        <div>
+          <button type="button" className="dofus-btn" onClick={() => applyBinds({ ...DEFAULT_KEYBINDS })}>Tout remettre par défaut</button>
+        </div>
+      </div>
+      )}
       {section==='Application' && <>
       {/* Automatic GitHub Updates Card */}
       <div

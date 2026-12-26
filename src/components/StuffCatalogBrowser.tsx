@@ -1,15 +1,7 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Coins,
-  ExternalLink,
-  Filter,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, ExternalLink, Filter, RotateCcw, Search, Star } from 'lucide-react';
+import { Coins, Sparkles } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import {
   CLASS_STUFF_PROFILES,
