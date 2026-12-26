@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, desktopCapturer, nativeImage } = require('electron');
-const { pickWindow, readWindow, stopCapture } = require('./capture.cjs');
+const { captureSession, pickWindow, readWindow, stopCapture } = require('./capture.cjs');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -1154,11 +1154,12 @@ app.whenReady().then(async () => {
   ipcMain.handle('capture:read', async (_e, payload) => {
     if (captureBusy) return { status: 'unchanged' };
     captureBusy = true;
+    const session = captureSession();
     try {
       // Liste relue à chaque fois : seule la fenêtre du processus Dofus choisi peut être lue, jamais une autre
       const target = pickWindow(await listDofusWindows(), { title: String(payload?.title || ''), id: payload?.id, handle: payload?.handle });
       if (target.status) return target;
-      return await readWindow({ desktopCapturer, nativeImage, screen }, { ...target, fresh: payload?.fresh === true });
+      return await readWindow({ desktopCapturer, nativeImage, screen }, { ...target, session, fresh: payload?.fresh === true });
     } catch (err) {
       console.error('Lecture de la fenêtre Dofus impossible :', err?.message);
       return { status: 'error' };

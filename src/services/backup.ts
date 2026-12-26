@@ -24,7 +24,9 @@ const isShoppingItem = withFields({
 });
 const isLook = withFields({
   classId: isNumber, gender: oneOf('male', 'female'), faceIndex: optional(isNumber),
-  colors: optional(recordOf(isString)), cosmetics: optional(recordOf(isNumber)),
+  colors: optional(recordOf(isString)),
+  // Toutes les pièces sont des numéros, sauf l'aura
+  cosmetics: optional((v) => isObject(v) && Object.entries(v).every(([part, id]) => (part === 'auraId' ? isString(id) : isNumber(id)))),
 });
 const isSpot = withFields({
   x: isNumber, y: isNumber, name: isString, type: isString,
@@ -277,10 +279,13 @@ function readProfile(p: Record<string, any>): CharacterProfile {
   };
 }
 
-/** Champs que la lecture a dû corriger ou inventer. */
-function damagedFieldsOf(raw: Record<string, any>, read: CharacterProfile): string[] {
+/** Absents tant que le joueur n'a ni succès ni œuf. */
+const EMPTY_WHEN_ABSENT = ['completedAchievements', 'ownedEggs'];
+/** Champs que la lecture a dû corriger ou inventer. Avant la version 3, une absence ne veut rien dire. */
+function damagedFieldsOf(raw: Record<string, any>, read: CharacterProfile, version: unknown): string[] {
   const clean = read as unknown as Record<string, unknown>;
-  return [...new Set([...Object.keys(raw), ...Object.keys(clean)])].filter((k) => JSON.stringify(raw[k]) !== JSON.stringify(clean[k]));
+  return [...new Set([...Object.keys(raw), ...Object.keys(clean)])].filter((k) => JSON.stringify(raw[k]) !== JSON.stringify(clean[k])
+    && !(raw[k] === undefined && EMPTY_WHEN_ABSENT.includes(k) && isNumber(version) && (version as number) >= 3));
 }
 
 const readLocalProfiles = (): CharacterProfile[] =>
@@ -296,7 +301,7 @@ export function parseBackup(file: unknown): Backup | null {
   const lostProfile = data.lostProfile !== undefined || profiles.length !== data.profiles.length;
   const damagedFields: Record<string, string[]> = {};
   for (const raw of readable) {
-    const fields = damagedFieldsOf(raw, readProfile(raw));
+    const fields = damagedFieldsOf(raw, readProfile(raw), data.version);
     if (fields.length) damagedFields[raw.id] = [...(damagedFields[raw.id] ?? []), ...fields];
   }
 

@@ -9,6 +9,15 @@ const PROBE = { width: 640, height: 360 };
 let workers = null;
 let lastProbe = null;
 let lastWindow = '';
+// Un moteur arrêté ne répond plus jamais à la lecture qu'il faisait : `stopped` libère celui qui attend
+let session = newSession();
+function newSession() {
+  let stop;
+  const stopped = new Promise((resolve) => { stop = () => resolve({ status: 'unchanged' }); });
+  return { stop, stopped };
+}
+/** À prendre avant de préparer une lecture : si l'import se ferme entre-temps, elle ne redémarre pas les moteurs. */
+const captureSession = () => session;
 const digitReader = createDigitReader();
 
 // Le mode « épars » lit les colonnes, le mode « bloc » les petits textes isolés comme « 5/5 » : les deux en parallèle
@@ -26,8 +35,7 @@ function getWorkers() {
   return Promise.all(workers);
 }
 
-async function recognize(png) {
-  const engines = await getWorkers();
+async function recognize(png, engines) {
   const results = await Promise.all(engines.map((worker) => worker.recognize(png, {}, { blocks: true, text: false })));
   return results.flatMap(({ data }) => toLines(data.blocks));
 }
@@ -36,6 +44,8 @@ async function stopCapture() {
   const current = workers ?? [];
   workers = null;
   lastProbe = null;
+  session.stop();
+  session = newSession();
   await Promise.allSettled(current.map((loading) => loading.then((worker) => worker.terminate())));
 }
 
@@ -173,7 +183,7 @@ async function readQuantities(nativeImage, worker, strips, reader) {
 // Les barres de sorts et de raccourcis sont aussi des grilles, mais n'ont que deux ou trois rangées
 const MIN_ROWS = 4;
 
-async function readGrids(nativeImage, image) {
+async function readGrids(nativeImage, image, engines) {
   const { width, height } = image.getSize();
   const pixels = image.toBitmap();
   const found = findGrids(pixels, width, height).filter((grid) => grid.rows >= MIN_ROWS);
@@ -185,7 +195,7 @@ async function readGrids(nativeImage, image) {
     const { end, dim } = itemCells(prints, grid.columns);
     const cells = grid.cells.map((cell, i) => ({ ...cell, strip: strips[i], print: prints[i] })).slice(0, end).filter((c) => c.print);
     if (!cells.length) continue;
-    const quantities = await readQuantities(nativeImage, (await getWorkers())[1], cells.map((c) => c.strip), digitReader);
+    const quantities = await readQuantities(nativeImage, engines[1], cells.map((c) => c.strip), digitReader);
     const last = grid.cells[grid.cells.length - 1];
     pending.push(...cells.map((c, i) => ({ strip: c.strip, slot: i, grid: grids.length })).filter(({ slot }) => quantities[slot] === null));
     grids.push({
@@ -276,8 +286,14 @@ function imageSize(screen, own) {
   return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
 }
 
-async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
+function readWindow(electron, target) {
+  const { session: own = session } = target;
+  return Promise.race([own.stopped, read(electron, target, own)]);
+}
+
+async function read({ desktopCapturer, nativeImage, screen }, target, own) {
   const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: imageSize(screen, target.size) });
+  if (own !== session) return own.stopped;
   const { source, status } = pickSource(sources, target);
   // La fenêtre existe (voir pickWindow) mais Windows n'en donne pas d'image : elle est réduite
   if (!source) return { status: status === 'not-found' && target.handle ? 'blank' : status };
@@ -290,8 +306,10 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   if (isBlank(probe)) return { status: 'blank' };
   if (isSame(lastProbe, probe)) return { status: 'unchanged' };
 
-  const lines = await recognize(prepare(nativeImage, source.thumbnail));
-  const { grids: found, tooSmall } = await readGrids(nativeImage, source.thumbnail);
+  const engines = await getWorkers();
+  const lines = await recognize(prepare(nativeImage, source.thumbnail), engines);
+  const { grids: found, tooSmall } = await readGrids(nativeImage, source.thumbnail, engines);
+  if (own !== session) return own.stopped;
   const factor = zoomOf(source.thumbnail.getSize().height);
   const grids = found.map(({ area, ...grid }) => ({ ...grid, area: Object.fromEntries(Object.entries(area).map(([side, at]) => [side, at * factor])) }));
   lastProbe = probe;
@@ -301,4 +319,4 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   return { status: 'read', lines, grids, tooSmall, questTab };
 }
 
-module.exports = { imageSize, isTicked, pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { captureSession, imageSize, isTicked, pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };

@@ -334,7 +334,62 @@ test('une quantité partielle ne remplace pas une quantité connue plus grande',
   const patch = (old, qty, atLeast) => draftToPatch({ completedQuestIds: [], completedAchievements: [], ownedItems: [{ id: 1, name: 'Bois', ...old }] }, { ...toDraft(NO_FINDINGS, small), items: [{ id: 1, name: 'Bois', qty, atLeast }] }).ownedItems[0];
   assert.equal(patch({ qty: 30 }, 10, true).qty, 30);
   assert.deepEqual(patch({ qty: 5 }, 10, true), { id: 1, name: 'Bois', qty: 10, atLeast: true });
-  assert.equal(patch({ qty: 30 }, 10).qty, 10);
+  assert.equal(patch({ qty: 30 }, 40).qty, 40);
+});
+
+test('un total plus grand que la lecture reste, sauf si le joueur accepte la baisse', () => {
+  const { loweredItems } = mod.exports;
+  const owned = [{ id: 1, name: 'Bois', qty: 500 }, { id: 2, name: 'Fer', qty: 5 }, { id: 3, name: 'Or' }];
+  const items = [{ id: 1, name: 'Bois', qty: 10 }, { id: 2, name: 'Fer', qty: 6 }, { id: 3, name: 'Or', qty: 1 }, { id: 4, name: 'Blé', qty: 2 }];
+  assert.deepEqual(loweredItems(owned, items), [{ id: 1, name: 'Bois', before: 500, now: 10 }]);
+  assert.deepEqual(loweredItems(undefined, items), []);
+  assert.deepEqual(loweredItems(owned, [{ id: 1, name: 'Bois', qty: 10, atLeast: true }, { id: 2, name: 'Fer' }]), []);
+  const save = (...accepted) => draftToPatch({ completedQuestIds: [], ownedItems: owned }, { ...toDraft(NO_FINDINGS, small), items }, new Set(accepted)).ownedItems.map((i) => i.qty);
+  assert.deepEqual(save(), [500, 6, 1, 2]);
+  assert.deepEqual(save(1), [10, 6, 1, 2]);
+});
+
+test('un objet retiré de la liste n’est pas enregistré, même reconnu aussi par son icône', () => {
+  const { mergeItems } = mod.exports;
+  const bois = { id: 1, name: 'Bois' };
+  assert.deepEqual(mergeItems([bois], [{ ...bois, qty: 4 }, { id: 2, name: 'Fer', qty: 1 }], new Set()), [{ ...bois, qty: 4 }, { id: 2, name: 'Fer', qty: 1 }]);
+  assert.deepEqual(mergeItems([], [{ ...bois, qty: 4 }, { id: 2, name: 'Fer', qty: 1 }], new Set(['items:1', 'quests:2'])), [{ id: 2, name: 'Fer', qty: 1 }]);
+});
+
+test('fermer l’import pendant une lecture la libère, et la suivante repart avec de nouveaux moteurs', { timeout: 5000 }, async (t) => {
+  const file = require.resolve('tesseract.js');
+  const real = require.cache[file];
+  let created = 0;
+  let ended = 0;
+  // Comme le vrai moteur : une lecture en cours au moment de l'arrêt ne répond jamais
+  const createWorker = async () => { created += 1; return { setParameters: async () => {}, recognize: () => new Promise(() => {}), terminate: async () => { ended += 1; } }; };
+  require.cache[file] = { id: file, filename: file, loaded: true, exports: { createWorker, OEM: {}, PSM: {} } };
+  t.after(() => { if (real) require.cache[file] = real; else delete require.cache[file]; });
+  const image = (width, height) => ({
+    getSize: () => ({ width, height }), isEmpty: () => false, resize: (s) => image(s.width, s.height), toPNG: () => Buffer.alloc(0),
+    toBitmap: () => Buffer.from(Array.from({ length: width * height * 4 }, (_, i) => (i * 7919) % 251)),
+  });
+  const title = 'Lyra - Feca - 3.7 - Release';
+  const electron = {
+    desktopCapturer: { getSources: async () => [{ name: title, id: 'window:50:0', thumbnail: image(400, 300) }] },
+    nativeImage: { createFromBitmap: (_, size) => image(size.width, size.height) },
+    screen: { getPrimaryDisplay: () => ({ size: { width: 400, height: 300 }, scaleFactor: 1 }) },
+  };
+  const target = { title, id: 1, handle: 50, size: [400, 300], fresh: true };
+  const soon = () => new Promise((r) => setTimeout(r, 50));
+  for (const round of [1, 2]) {
+    const reading = capture.readWindow(electron, target);
+    await soon();
+    await capture.stopCapture();
+    assert.deepEqual(await reading, { status: 'unchanged' });
+    assert.deepEqual([created, ended], [2 * round, 2 * round]);
+  }
+  // Fermé pendant la recherche de la fenêtre : aucun moteur ne démarre pour rien
+  const session = capture.captureSession();
+  await capture.stopCapture();
+  assert.deepEqual(await capture.readWindow(electron, { ...target, session }), { status: 'unchanged' });
+  await soon();
+  assert.equal(created, 4);
 });
 
 test('un nom d’objet de deux ou trois lettres, trop proche du bruit, n’est pas retenu', () => {

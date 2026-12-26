@@ -351,6 +351,33 @@ test('a backup made before a kind of data existed never erases it', t => {
   assert.equal(store.get('dodex_ocre_counts_p1'), ocre);
 });
 
+test('a look with an aura is saved whole', t => {
+  const look = JSON.stringify({ classId: 3, gender: 'female', cosmetics: { hat: 12, auraId: 'aura-feu' } });
+  storage(t, { ...data, dodex_player_look_p1: look });
+  const file = createBackup([profile], settings, []);
+  assert.equal(file.extras.dodex_player_look_p1, look);
+  assert.equal(file.partial, undefined);
+  for (const cosmetics of [{ hat: '12' }, { auraId: 3 }]) {
+    storage(t, { dodex_player_look_p1: JSON.stringify({ classId: 3, gender: 'female', cosmetics }) });
+    assert.equal(createBackup([profile], settings, []).partial, true);
+  }
+});
+
+test('a brand new character without achievements or eggs is not damaged, and replaces the local one', t => {
+  const { completedAchievements, ownedEggs, ...fresh } = profile;
+  storage(t);
+  const file = JSON.parse(JSON.stringify(createBackup([fresh], settings, [])));
+  const store = storage(t, { ...data, [STATE_KEYS.profiles]: JSON.stringify([{ ...profile, ownedEggs: ['vulbis'] }]) });
+  const backup = parseBackup(file);
+  assert.deepEqual([backup.complete, backup.damagedFields], [true, {}]);
+  const [restored] = restore(backup).profiles;
+  assert.deepEqual([restored.completedAchievements, restored.ownedEggs], [[], []]);
+  assert.equal(store.get('dodex_ocre_counts_p1'), undefined);
+  // Une ancienne version ne disait pas tout : l'absence y garde ce qui est sur ce PC
+  storage(t, { [STATE_KEYS.profiles]: JSON.stringify([{ ...profile, ownedEggs: ['vulbis'] }]) });
+  assert.deepEqual(restore(parseBackup({ ...file, version: 1 })).profiles[0].ownedEggs, ['vulbis']);
+});
+
 test('an explicitly empty data replaces the local one', t => {
   const empty = { ...data, dodex_ocre_counts_p1: '{}', dodex_shopping_list_p1: '[]', dodex_hdv_prices_v1: '{}' };
   storage(t, empty);

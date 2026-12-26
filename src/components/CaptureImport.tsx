@@ -3,7 +3,7 @@ import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
   type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
-  isStorageGrid, checkDofusWindow, normalize, pickDofusWindow, windowKey,
+  isStorageGrid, checkDofusWindow, loweredItems, mergeItems, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -57,6 +57,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [dim, setDim] = useState(0);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
   const [confirmed, setConfirmed] = useState(false);
+  const [lowered, setLowered] = useState<ReadonlySet<number>>(new Set());
+  const dialog = useRef<HTMLDialogElement>(null);
   const lastKey = useRef('');
   // Change à chaque passage d'une fenêtre à l'autre, même si la première revient ensuite
   const generation = useRef(0);
@@ -82,6 +84,13 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     };
   }, []);
 
+  // Fenêtre modale du navigateur : elle garde le clavier, rend le reste inactif et répond à Échap
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => element?.close();
+  }, []);
+
   // Avant l'affichage, pour qu'aucun clic ni aucune lecture en retard ne touche au brouillon d'une autre fenêtre
   useLayoutEffect(() => {
     generation.current += 1;
@@ -92,6 +101,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setRejected(new Set());
       setTyped({});
       setConfirmed(false);
+      setLowered(new Set());
       setHovering(false);
       setTooSmall(false);
       setSkippedGrid(false);
@@ -147,13 +157,26 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     if (text === undefined) return fallback;
     return text === '' ? null : Math.min(max, Number(text));
   };
+  // Un objet retiré de la liste l'est aussi parmi les icônes, même lues plus tard
+  const shown = stacks.map((s) => (s.itemId !== null && rejected.has(`items:${s.itemId}`) ? { ...s, removed: true } : s));
+  const changeStacks = (next: IconStack[]) => {
+    // Nommer soi-même une icône annule le retrait de cet objet
+    const before = new Map(shown.map((s) => [s.key, s.itemId]));
+    const named = next.filter((s) => s.itemId !== null && s.itemId !== before.get(s.key)).map((s): DraftKey => `items:${s.itemId!}`);
+    if (named.length) setRejected((set) => new Set([...set].filter((key) => !named.includes(key))));
+    setStacks(next);
+  };
   const draft = read && {
     ...read,
     level: numberOf(typed.level, 200, read.level) || null,
     kamas: numberOf(typed.kamas, 1e12, read.kamas),
-    items: [...new Map([...read.items, ...stacksToItems(stacks, catalog!)].map((i) => [i.id, i])).values()],
+    items: mergeItems(read.items, stacksToItems(shown, catalog!), rejected),
   };
   const isEmpty = !draft || (draft.level === null && draft.kamas === null && !draft.quests.length && !draft.achievements.length && !draft.items.length);
+
+  // Une quantité écrite à la main est déjà un choix
+  const typedIds = new Set(shown.filter((s) => s.edited && !s.removed && s.itemId !== null).map((s) => s.itemId!));
+  const lower = loweredItems(profile.ownedItems, draft?.items ?? []).filter((i) => !typedIds.has(i.id));
 
   const nameOf = (entries: readonly (readonly [number, string, ...unknown[]])[] = [], ids: number[]) => {
     const wanted = new Set(ids);
@@ -194,18 +217,18 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setStatus(found);
       return;
     }
-    if (stacks.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), stacks));
-    if (draft) onValidate(profile.id, draftToPatch(profile, draft));
+    if (shown.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), shown));
+    if (draft) onValidate(profile.id, draftToPatch(profile, draft, new Set([...lowered, ...typedIds])));
     onClose();
   };
   const pendingNames = nameOf(catalog?.quests, findings.pendingQuests);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-labelledby="capture-import-title"
-      style={{ position: 'fixed', inset: 0, zIndex: 9000, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(0,0,0,0.62)' }}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0, color: 'inherit', display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(0,0,0,0.62)' }}
     >
       <div className="dofus-panel-accent" style={{ width: 'min(520px, 100%)', maxHeight: '100%', overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -294,7 +317,28 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           <p style={{ fontSize: 11.5, color: '#fbbf24' }}>{dim > 1 ? `${dim} objets affichés sont trop sombres pour être reconnus : survole-les pour faire lire leur nom.` : 'Un objet affiché est trop sombre pour être reconnu : survole-le pour faire lire son nom.'}</p>
         )}
 
-        {catalog && stacks.some((s) => !s.removed) && <IconStacks stacks={stacks} catalog={catalog} readItems={read?.items ?? []} onChange={setStacks} />}
+        {catalog && shown.some((s) => !s.removed) && <IconStacks stacks={shown} catalog={catalog} readItems={read?.items ?? []} onChange={changeStacks} />}
+
+        {lower.length > 0 && (
+          <fieldset style={{ margin: 0, padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <strong style={{ fontSize: 12.5, color: '#fff' }}>
+              {lower.length === 1 ? 'Un total enregistré est plus grand que cette lecture' : `${lower.length} totaux enregistrés sont plus grands que cette lecture`}
+            </strong>
+            <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Le coffre était peut-être fermé : sans réponse, l'ancien total est gardé. Coche ceux qui ont vraiment baissé.</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 130, overflowY: 'auto' }}>
+              {lower.map(({ id: itemId, name, before, now }) => (
+                <label key={itemId} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={lowered.has(itemId)}
+                    onChange={(e) => setLowered((set) => new Set(e.target.checked ? [...set, itemId] : [...set].filter((o) => o !== itemId)))}
+                  />
+                  {name} : {before} enregistrés, {now} lus. Garder {now}.
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {pendingNames.length > 0 && (
           <div style={{ padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -358,7 +402,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 
