@@ -14,7 +14,8 @@ const MAX_QTY = 1_000_000;
 
 /** « 2x Nom », « Nom x2 », « Nom 2x », « Nom (x2) », « Nom,2 », « Nom : 2 » ou « Nom » seul. */
 function readEntry(raw: string): PastedEntry | null {
-  const text = raw.trim().replace(/^[-•*]\s*/, '').replace(/^\[(.+?)\]/, '$1').trim();
+  // Une virgule ou un point-virgule en fin de morceau (« Orge,3, ») ne fait pas partie du nom
+  const text = raw.replace(/[\s,;]+$/, '').trim().replace(/^[-•*]\s*/, '').replace(/^\[(.+?)\]/, '$1').trim();
   if (!/\p{L}/u.test(text)) return null;
   const number = String.raw`(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)`;
   const before = new RegExp(`^${number}\\s*[x×]?\\s+(.+)$`, 'iu').exec(text) ?? new RegExp(`^${number}[x×]\\s*(.+)$`, 'iu').exec(text);

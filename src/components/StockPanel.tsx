@@ -44,12 +44,12 @@ export const StockPanel: React.FC<StockPanelProps> = ({ profile, update }) => {
     () => {
       if (!data) return [];
       const owned = profile.ownedItems ?? [];
-      // Quantité inconnue : au moins 1, puisque l'objet a été vu
-      return findCrafts(data.recipes, new Map(owned.map((i) => [i.id, i.qty ?? 1])), maxMissing, new Set(owned.filter(isUnsure).map((i) => i.id)));
+      return findCrafts(data.recipes, new Map(owned.map((i) => [i.id, i.qty])), maxMissing, new Set(owned.filter((i) => i.atLeast).map((i) => i.id)));
     },
     [data, profile.ownedItems, maxMissing]
   );
   const nameOf = (id: number) => data?.byId.get(id)?.[1] ?? `Objet ${id}`;
+  const list = (needs: { id: number; qty: number }[]) => needs.map((n) => `${n.qty} ${nameOf(n.id)}`).join(', ');
 
   const save = (next: Map<number, OwnedItem>) => update({ ownedItems: [...next.values()] });
   const setQty = (item: OwnedItem, qty: number | undefined) => save(new Map(items.map((i) => [i.id, i.id === item.id ? { ...i, qty, atLeast: undefined } : i])));
@@ -130,7 +130,10 @@ export const StockPanel: React.FC<StockPanelProps> = ({ profile, update }) => {
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 12.5 }}>{nameOf(c.resultId)}</strong>
               <p style={{ margin: 0 }}>
-                Niv. {c.level} · {c.missing.length ? `manque ${c.unsure ? 'au plus ' : ''}${c.missing.map((m) => `${m.qty} ${nameOf(m.id)}`).join(', ')}` : `réalisable ${c.unsure ? 'au moins ' : ''}${c.times} fois`}
+                Niv. {c.level} · {[
+                  c.missing.length > 0 && `manque ${c.unsure ? 'au plus ' : ''}${list(c.missing)}`,
+                  c.check.length > 0 && `quantité à vérifier : ${list(c.check)}`,
+                ].filter(Boolean).join(' · ') || `réalisable ${c.unsure ? 'au moins ' : ''}${c.times} fois`}
               </p>
             </div>
             {c.missing.length > 0 && (

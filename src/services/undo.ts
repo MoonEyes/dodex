@@ -76,6 +76,17 @@ export function dropUndo(profileId: string, id: string): void {
   write(profileId, parseUndo(localStorage.getItem(undoKey(profileId))).filter((e) => e.id !== id));
 }
 
+/** Quête cochée ou décochée à la main : « Annuler » ne doit plus y toucher. */
+export function forgetQuest(profileId: string, questId: number): void {
+  const list = parseUndo(localStorage.getItem(undoKey(profileId)));
+  if (!list.some((e) => e.kind === 'quests' && e.questIds.includes(questId))) return;
+  write(profileId, list.flatMap((e): UndoEntry[] => {
+    if (e.kind !== 'quests') return [e];
+    const questIds = e.questIds.filter((id) => id !== questId);
+    return questIds.length ? [{ ...e, questIds }] : [];
+  }));
+}
+
 /** Vrai une seule fois, pour le geste qui vient d'être fait : son « Annuler » reçoit alors le focus. */
 export function takeFresh(id: string): boolean {
   if (fresh !== id) return false;

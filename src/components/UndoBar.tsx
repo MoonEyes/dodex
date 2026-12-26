@@ -10,6 +10,17 @@ interface UndoBarProps {
   onUndo: (entry: UndoEntry) => void;
 }
 
+/** Une seule pile en bas de l'écran : les barres s'empilent au lieu de se cacher. */
+function stack(): HTMLElement {
+  let el = document.querySelector<HTMLElement>('.dodex-undo-stack');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'dodex-undo-stack';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
 /** La même barre pour tous les gestes annulables. Elle reste tant qu'on n'a pas annulé ou fermé. */
 export const UndoBar: React.FC<UndoBarProps> = ({ profileId, kind, onUndo }) => {
   const raw = useSyncExternalStore(subscribeUndo, () => localStorage.getItem(undoKey(profileId)));
@@ -40,6 +51,6 @@ export const UndoBar: React.FC<UndoBarProps> = ({ profileId, kind, onUndo }) => 
         <X size={13} />
       </button>
     </div>,
-    document.body
+    stack()
   );
 };
