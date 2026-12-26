@@ -1,21 +1,68 @@
 import type { AppSettings, CharacterProfile, CustomGuide, OwnedItem, PersonalGoal } from '../types/dofus';
 import { withoutApiKey, withoutOracleTarget } from './settingsBackup';
 
-type Shape = 'object' | 'strings' | 'objects' | 'lists';
+type Check = (v: unknown) => boolean;
 
-/** Données par personnage enregistrées hors du profil. Toute nouvelle donnée à conserver s'ajoute ici. */
-const PROFILE_DATA: [key: (id: string) => string, shape: Shape][] = [
-  [(id) => `dodex_ocre_counts_${id}`, 'object'],
-  [(id) => `dodex_wanted_captured_${id}`, 'strings'],
-  [(id) => `dodex_shopping_list_${id}`, 'objects'],
-  [(id) => `dodex_player_look_${id}`, 'object'],
-  [(id) => `dodex_dreams_run_${id}`, 'object'],
-  [(id) => `dodex_almanax_bought_${id}`, 'strings'],
-  [(id) => `dodex_char_todos_${id}`, 'objects'],
-  [(id) => `dodex_beginner_milestones_${id}`, 'strings'],
-  [(id) => `dodex.models.${id}`, 'object'],
-  [(id) => `dodex.atlas.v1.${id}.pins`, 'objects'],
+const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isString = (v: unknown) => typeof v === 'string';
+const isBoolean = (v: unknown) => typeof v === 'boolean';
+const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const between = (min: number, max: number): Check => (v) => isNumber(v) && (v as number) >= min && (v as number) <= max;
+const oneOf = (...values: unknown[]): Check => (v) => values.includes(v);
+const optional = (ok: Check): Check => (v) => v === undefined || ok(v);
+const arrayOf = (ok: Check): Check => (v) => Array.isArray(v) && v.every(ok);
+const withFields = (fields: Record<string, Check>): Check => (v) => isObject(v) && Object.entries(fields).every(([k, ok]) => ok(v[k]));
+const recordOf = (value: Check, key = /^/): Check => (v) => isObject(v) && Object.entries(v).every(([k, x]) => key.test(k) && value(x));
+const isPositive = between(0, Number.MAX_VALUE);
+const BY_ID = /^\d+$/;
+
+const isShoppingItem = withFields({
+  key: isString, name: isString, qty: (v) => isPositive(v) && v !== 0, sources: arrayOf(isString), checked: isBoolean,
+  itemId: optional(isNumber), iconUrl: optional(isString),
+});
+const isLook = withFields({
+  classId: isNumber, gender: oneOf('male', 'female'), faceIndex: optional(isNumber),
+  colors: optional(recordOf(isString)), cosmetics: optional(recordOf(isNumber)),
+});
+const isSpot = withFields({
+  x: isNumber, y: isNumber, name: isString, type: isString,
+  detail: optional(isString), boss: optional(isString), quest: optional(isNumber), zone: optional(isNumber),
+});
+
+/** Données par personnage enregistrées hors du profil, avec la forme que leur écran sait lire. Toute nouvelle donnée à conserver s'ajoute ici. */
+const PROFILE_DATA: [key: (id: string) => string, ok: Check][] = [
+  [(id) => `dodex_ocre_counts_${id}`, recordOf(between(0, 99), BY_ID)],
+  [(id) => `dodex_wanted_captured_${id}`, arrayOf(isString)],
+  [(id) => `dodex_shopping_list_${id}`, arrayOf(isShoppingItem)],
+  [(id) => `dodex_player_look_${id}`, isLook],
+  [(id) => `dodex_dreams_run_${id}`, withFields({ floor: optional(isPositive), reflets: optional(isPositive) })],
+  [(id) => `dodex_almanax_bought_${id}`, arrayOf(isString)],
+  [(id) => `dodex_char_todos_${id}`, arrayOf(withFields({ id: isNumber, text: isString, done: isBoolean }))],
+  [(id) => `dodex_beginner_milestones_${id}`, arrayOf(isString)],
+  [(id) => `dodex.models.${id}`, recordOf(isNumber, BY_ID)],
+  [(id) => `dodex.atlas.v1.${id}.pins`, arrayOf(isSpot)],
 ];
+
+const isColor: Check = (v) => isString(v) && /^#[0-9a-f]{6}$/i.test(v as string);
+/** Réglages connus. Un réglage inconnu ou mal formé est ignoré : celui de ce PC est gardé. */
+const SETTINGS: Record<keyof Omit<AppSettings, 'aiApiKeys'>, Check> = {
+  themePreset: isString,
+  accentColor: isColor,
+  secondaryColor: isColor,
+  surfaceOpacity: between(0, 1),
+  windowOpacity: between(0.25, 1),
+  uiScale: between(0.75, 1.35),
+  alwaysOnTop: isBoolean,
+  autoTravelSend: isBoolean,
+  autoTravelConfirm: isBoolean,
+  chatOpenKey: oneOf(' ', 'Enter'),
+  aiProvider: oneOf('local', 'gemini', 'openai', 'ollama'),
+  aiModel: isString,
+  ollamaUrl: isString,
+};
+const readSettings = (raw: unknown): Partial<AppSettings> =>
+  Object.fromEntries(Object.entries(withoutApiKey(raw)).filter(([k, v]) => Object.hasOwn(SETTINGS, k) && SETTINGS[k as keyof typeof SETTINGS](v)));
+
 /** Clés de l'état principal, partagées avec useAppState. */
 export const STATE_KEYS = {
   profiles: 'krosmoguide_profiles_v1',
@@ -46,13 +93,17 @@ export interface Backup {
   lostProfile: boolean;
 }
 
-const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
-const isString = (v: unknown) => typeof v === 'string';
 const isOwnedItem = (v: unknown) => isObject(v) && typeof v.id === 'number' && isString(v.name);
 const isGoal = (v: unknown) =>
   isObject(v) && isString(v.id) && isString(v.title) && isString(v.category) && Array.isArray(v.steps)
   && v.steps.every((s: unknown) => isObject(s) && isString(s.id) && isString(s.text) && typeof s.done === 'boolean');
-const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+/** Une quantité illisible redevient « à vérifier », l'objet reste. */
+const readOwnedItem = ({ qty, atLeast, iconUrl, ...item }: Record<string, any>) => ({
+  ...item,
+  ...(isString(iconUrl) ? { iconUrl } : {}),
+  ...(isPositive(qty) ? { qty } : {}),
+  ...(isPositive(qty) && isBoolean(atLeast) ? { atLeast } : {}),
+}) as OwnedItem;
 const isBuild = (v: unknown) => isObject(v) && isString(v.id) && isObject(v.items) && Array.isArray(v.dofus);
 const isStep = (v: unknown) => isObject(v) && isString(v.id) && isString(v.title);
 const isGuide = (v: unknown) =>
@@ -61,22 +112,14 @@ const text = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallbac
 const listOf = <T,>(v: unknown, ok: (x: unknown) => boolean): T[] => (Array.isArray(v) ? v.filter(ok) : []) as T[];
 const uniqueById = <T extends { id: string }>(list: T[]): T[] => [...new Map(list.map((x) => [x.id, x])).values()];
 
-function dataShapes(profiles: { id: string }[]): Map<string, Shape> {
-  const shapes = new Map<string, Shape>([[PRICES, 'object'], [ICONS, 'lists']]);
-  for (const p of profiles) for (const [name, shape] of PROFILE_DATA) shapes.set(name(p.id), shape);
-  return shapes;
+function dataChecks(profiles: { id: string }[]): Map<string, Check> {
+  // Une icône illisible est ignorée par le lecteur : elle ne doit pas faire perdre les autres
+  const checks = new Map<string, Check>([[PRICES, recordOf(isPositive)], [ICONS, arrayOf(Array.isArray)]]);
+  for (const p of profiles) for (const [name, ok] of PROFILE_DATA) checks.set(name(p.id), ok);
+  return checks;
 }
 
-function hasShape(raw: unknown, shape: Shape): raw is string {
-  if (typeof raw !== 'string') return false;
-  try {
-    const v = JSON.parse(raw);
-    if (shape === 'object') return isObject(v);
-    return Array.isArray(v) && v.every(shape === 'strings' ? isString : shape === 'lists' ? Array.isArray : isObject);
-  } catch {
-    return false;
-  }
-}
+const isValid = (raw: unknown, ok: Check): raw is string => typeof raw === 'string' && ok(readJson(raw));
 
 function readJson(raw: unknown): unknown {
   try {
@@ -144,9 +187,9 @@ function fromFlatStorage(data: Record<string, any>): Record<string, any> {
 export function createBackup(profiles: CharacterProfile[], settings: AppSettings, customGuides: CustomGuide[]) {
   const extras: Record<string, string> = {};
   let partial = false;
-  for (const [name, shape] of dataShapes(profiles)) {
+  for (const [name, ok] of dataChecks(profiles)) {
     const raw = localStorage.getItem(name);
-    if (hasShape(raw, shape)) extras[name] = raw;
+    if (isValid(raw, ok)) extras[name] = raw;
     else if (raw !== null) partial = true;
   }
   const comfort: Record<string, string> = {};
@@ -161,7 +204,7 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
   return {
     version: 3,
     profiles,
-    settings: withoutApiKey(settings),
+    settings: readSettings(settings),
     customGuides,
     builds: readBuilds().filter((b) => b.isMine),
     extras,
@@ -197,7 +240,7 @@ function readProfile(p: Record<string, any>): CharacterProfile {
   return {
     ...rest,
     ...(isNumber(kamas) ? { kamas } : {}),
-    ...(ownedItems === undefined ? {} : { ownedItems: listOf<OwnedItem>(ownedItems, isOwnedItem) }),
+    ...(ownedItems === undefined ? {} : { ownedItems: listOf<Record<string, any>>(ownedItems, isOwnedItem).map(readOwnedItem) }),
     ...(goals === undefined ? {} : { goals: listOf<PersonalGoal>(goals, isGoal) }),
     id: p.id,
     name: p.name,
@@ -243,15 +286,15 @@ export function parseBackup(file: unknown): Backup | null {
   const extras: Record<string, string> = {};
   let damaged = data.partial !== undefined || lostProfile || Object.keys(damagedFields).length > 0;
   if (isObject(data.extras)) {
-    for (const [name, shape] of dataShapes(profiles)) {
+    for (const [name, ok] of dataChecks(profiles)) {
       const raw = data.extras[name];
-      if (hasShape(raw, shape)) extras[name] = raw;
+      if (isValid(raw, ok)) extras[name] = raw;
       else if (raw !== undefined) damaged = true;
     }
   }
   return {
     profiles,
-    settings: withoutApiKey(data.settings),
+    settings: readSettings(data.settings),
     customGuides: uniqueById(listOf<CustomGuide>(data.customGuides, isGuide)),
     builds: uniqueById(
       listOf<Build>(data.builds, (b) => isBuild(b) && isObject(b) && isString(b.name) && isNumber(b.classId))

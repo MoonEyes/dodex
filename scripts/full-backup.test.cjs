@@ -29,14 +29,14 @@ const restore = (backup, { guides = [] } = {}) => restoreBackup(backup, { settin
 const data = {
   dodex_ocre_counts_p1: '{"12":2}',
   dodex_wanted_captured_p1: '["w"]',
-  dodex_shopping_list_p1: '[{"key":"id:1"}]',
-  dodex_player_look_p1: '{"classId":3}',
+  dodex_shopping_list_p1: '[{"key":"id:1","itemId":1,"name":"Bois","qty":3,"sources":["Recette"],"checked":false}]',
+  dodex_player_look_p1: '{"classId":3,"gender":"female","faceIndex":0,"colors":{"skin":"#ffffff"},"cosmetics":{}}',
   dodex_dreams_run_p1: '{"floor":10}',
   dodex_almanax_bought_p1: '["2026-12-24"]',
   dodex_char_todos_p1: '[{"id":1,"text":"A faire","done":false}]',
   dodex_beginner_milestones_p1: '["m1"]',
   'dodex.models.p1': '{"1":2}',
-  'dodex.atlas.v1.p1.pins': '[{"x":1,"y":2}]',
+  'dodex.atlas.v1.p1.pins': '[{"x":1,"y":2,"name":"Zaap","type":"Repères"}]',
   dodex_hdv_prices_v1: '{"1":100}',
 };
 
@@ -297,4 +297,75 @@ test('restoring never binds a plain key as a global shortcut', t => {
     restoreBackup(parseBackup({ ...file, comfort: { dodex_keybinds: bad } }), { settings, customGuides: [] });
     assert.equal(target.get('dodex_keybinds'), undefined, bad);
   }
+});
+
+test('each saved data must have the exact shape its screen reads, or this computer keeps its own', t => {
+  storage(t, data);
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  assert.equal(parseBackup(file).complete, true);
+  const item = JSON.parse(data.dodex_shopping_list_p1)[0];
+  const bad = {
+    dodex_ocre_counts_p1: [{ 12: 100 }, { 12: -1 }, { 12: '2' }, { nom: 1 }],
+    dodex_shopping_list_p1: [{ ...item, qty: 0 }, { ...item, qty: '3' }, { ...item, sources: undefined }, { ...item, sources: [1] },
+      { ...item, checked: 'non' }, { ...item, name: undefined }, { ...item, itemId: 'x' }].map(x => [x]),
+    dodex_player_look_p1: [{}, { classId: 3, gender: 'x' }, { classId: 3, gender: 'male', colors: { skin: 1 } }, { classId: 3, gender: 'male', cosmetics: [] }],
+    dodex_dreams_run_p1: [{ floor: 'haut' }, { floor: 210, reflets: -1 }],
+    dodex_char_todos_p1: [[{ id: '1', text: 'A', done: false }], [{ id: 1, done: false }], [{ id: 1, text: 'A' }]],
+    'dodex.models.p1': [{ 1: '2' }, { a: 1 }],
+    'dodex.atlas.v1.p1.pins': [{ x: '1' }, { name: undefined }, { type: 3 }, { detail: 1 }, { quest: '7' }].map(x => [{ x: 1, y: 2, name: 'Zaap', type: 'Lieu', ...x }]),
+    dodex_hdv_prices_v1: [{ 1: -5 }, { 1: '100' }, { 1: null }],
+  };
+  for (const [name, values] of Object.entries(bad)) for (const value of values) {
+    const raw = JSON.stringify(value);
+    const store = storage(t, data);
+    const backup = parseBackup({ ...file, extras: { ...file.extras, [name]: raw } });
+    assert.equal(backup.complete, false, `${name} ${raw}`);
+    restore(backup);
+    assert.equal(store.get(name), data[name], `${name} ${raw}`);
+  }
+});
+
+test('an explicitly empty data replaces the local one', t => {
+  const empty = { ...data, dodex_ocre_counts_p1: '{}', dodex_shopping_list_p1: '[]', dodex_hdv_prices_v1: '{}' };
+  storage(t, empty);
+  const file = createBackup([profile], settings, []);
+  const store = storage(t, data);
+  const backup = parseBackup(file);
+  assert.equal(backup.complete, true);
+  restore(backup);
+  for (const name of Object.keys(empty)) assert.equal(store.get(name), empty[name], name);
+});
+
+test('an unreadable quantity becomes unknown without losing the item', t => {
+  storage(t);
+  const good = [{ id: 1, name: 'Bois', qty: 4, atLeast: true, iconUrl: 'a.png' }, { id: 2, name: 'Fer' }, { id: 3, name: 'Or', qty: 0 }];
+  assert.deepEqual(parseBackup({ profiles: [{ ...profile, ownedItems: good }] }).profiles[0].ownedItems, good);
+  for (const change of [{ qty: '4' }, { qty: -1 }, { qty: null }]) {
+    const backup = parseBackup({ ...createBackup([profile], settings, []), profiles: [{ ...profile, ownedItems: [{ ...good[0], ...change }] }] });
+    assert.deepEqual(backup.profiles[0].ownedItems, [{ id: 1, name: 'Bois', iconUrl: 'a.png' }]);
+    assert.deepEqual([backup.complete, backup.damagedFields.p1], [false, ['ownedItems']]);
+    storage(t, { [STATE_KEYS.profiles]: JSON.stringify([{ ...profile, ownedItems: good }]) });
+    assert.deepEqual(restore(backup).profiles[0].ownedItems, good);
+  }
+  for (const steps of [undefined, [{ id: 's', text: 'x' }], [{ id: 1, text: 'x', done: true }]]) {
+    const goal = { id: 'g', title: 'T', category: 'Autre', steps };
+    assert.deepEqual(parseBackup({ profiles: [{ ...profile, goals: [goal] }] }).profiles[0].goals, []);
+  }
+});
+
+test('only known and valid settings are restored', t => {
+  storage(t);
+  const good = {
+    themePreset: 'noir-pur', accentColor: '#5B6CFF', secondaryColor: '#3CE3E8', surfaceOpacity: 1, windowOpacity: 0.99, uiScale: 1.1,
+    alwaysOnTop: false, autoTravelSend: true, autoTravelConfirm: false, chatOpenKey: 'Enter',
+  };
+  const read = s => parseBackup({ profiles: [profile], settings: s }).settings;
+  assert.deepEqual(read({ ...good, inconnu: 1, constructor: 'x' }), good);
+  const bad = {
+    themePreset: 1, accentColor: 'red', secondaryColor: null, surfaceOpacity: '1', windowOpacity: 0, uiScale: 9,
+    alwaysOnTop: 'oui', autoTravelSend: 1, autoTravelConfirm: null, chatOpenKey: 'F4',
+  };
+  assert.deepEqual(read(bad), {});
+  const local = { ...settings, ...good };
+  assert.deepEqual(restoreBackup(parseBackup({ profiles: [profile], settings: bad }), { settings: local, customGuides: [] }).settings, local);
 });
