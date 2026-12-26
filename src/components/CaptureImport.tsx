@@ -6,7 +6,7 @@ import {
   isStorageGrid, checkDofusWindow, loweredItems, lowerKey, mergeItems, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
-  type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
+  type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems, twinItems,
 } from '../services/iconMemory';
 import { IconStacks } from './IconStacks';
 
@@ -122,7 +122,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     const started = generation.current;
     const readLines = createReader(catalog);
     const showsItemName = createNameSpotter(catalog);
-    const recognize = createRecognizer(loadIconMemory());
+    const recognize = createRecognizer(loadIconMemory(), twinItems(catalog));
     (async () => {
       while (active) {
         const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, handle, fresh }).catch(() => null);

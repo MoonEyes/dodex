@@ -224,25 +224,27 @@ test('cases trop petites : aucune quantité devinée', () => {
 const flat = (v) => Array(400).fill(v);
 const slot = (v, qty) => ({ print: flat(v), icon: '', qty });
 
+const none = () => ({ id: null, guesses: [] });
+
 test('piles additionnées, défilement non compté deux fois, quantité illisible à vérifier', () => {
-  const none = () => null;
+  const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
   let stacks = icons.addSlots([], [slot(10, 5), slot(10, 7), slot(100, null), slot(100, 2)], none);
-  assert.deepEqual(stacks.map((s) => [s.qty, Boolean(s.atLeast)]), [[12, false], [2, true]]);
   stacks = icons.addSlots(stacks, [slot(10, 5), slot(200, 1)], none);
-  assert.deepEqual(stacks.map((s) => s.qty), [12, 2, 1]);
-  assert.equal(new Set(stacks.map((s) => s.key)).size, 3);
+  assert.deepEqual(stacks.map((s) => s.qty), [5, 7, null, 2, 1]);
+  assert.equal(new Set(stacks.map((s) => s.key)).size, 5);
+  const named = stacks.map((s) => ({ ...s, itemId: s.print[0] === 10 ? 1 : s.print[0] === 100 ? 2 : null }));
+  assert.deepEqual(icons.stacksToItems(named, small).map((i) => [i.qty, Boolean(i.atLeast)]), [[12, false], [2, true]]);
 });
 
 test('10 et une pile illisible donnent « au moins 10 », jamais 10 ni 11 tout court', () => {
-  const none = () => null;
   const small = { items: [[1, 'Bois', 5]] };
   const itemsOf = (list) => icons.stacksToItems(list.map((s) => ({ ...s, itemId: 1 })), small);
   const partial = icons.addSlots([], [slot(10, 10), slot(10, null)], none);
   assert.deepEqual(itemsOf(partial), [{ id: 1, name: 'Bois', qty: 10, atLeast: true }]);
   // Une seule des deux piles revue après défilement ne rend pas le total exact
-  assert.equal(icons.addSlots(partial, [slot(10, 10)], none)[0].atLeast, true);
+  assert.equal(itemsOf(icons.addSlots(partial, [slot(10, 10)], none))[0].atLeast, true);
   assert.deepEqual(itemsOf(icons.addSlots(partial, [slot(10, 10), slot(10, 4)], none)), [{ id: 1, name: 'Bois', qty: 14 }]);
-  const fixed = [{ ...partial[0], qty: 13, atLeast: false, edited: true }];
+  const fixed = [{ ...partial[0], qty: 13, atLeast: false, edited: true }, { ...partial[1], removed: true }];
   assert.deepEqual(itemsOf(icons.addSlots(fixed, [slot(10, 10), slot(10, null)], none)), [{ id: 1, name: 'Bois', qty: 13 }]);
   assert.deepEqual(itemsOf(icons.addSlots([], [slot(10, null)], none)), [{ id: 1, name: 'Bois' }]);
   const [idea] = findCrafts([[9, 1, [1], [5]]], new Map([[1, 10]]), 3, new Set([1]));
@@ -262,7 +264,6 @@ test('aucune icône n’est demandée à DofusDB sans le choix du joueur', () =>
 });
 
 test('une correction ou un retrait du joueur résiste aux lectures suivantes', () => {
-  const none = () => null;
   const [first, second] = icons.addSlots([], [slot(10, 50), slot(100, 3)], none);
   const stacks = icons.addSlots([{ ...first, qty: 5, edited: true, itemId: 1 }, { ...second, itemId: 2, removed: true }], [slot(10, 50), slot(100, 3)], none);
   assert.equal(stacks.length, 2);
@@ -278,14 +279,15 @@ test('une infobulle d’objet est repérée même sans titre d’inventaire', ()
   assert.equal(shows([{ text: 'Banque' }, { text: '12 345' }]), false);
 });
 
-test('une icône nommée est reconnue ensuite, deux icônes trop proches ne le sont pas', () => {
-  const stack = (itemId, v, qty = 1) => ({ key: v, print: flat(v), icon: '', qty, itemId });
+test('une icône nommée est reconnue ensuite, une icône seulement proche est proposée', () => {
+  const stack = (itemId, v, qty = 1) => ({ key: v + qty, print: flat(v), icon: '', qty, itemId, shots: [1] });
   const memory = icons.learnIcons([], [stack(1, 10), stack(2, 100), stack(null, 200)]);
   const recognize = icons.createRecognizer(memory);
-  assert.equal(recognize(flat(11)), 1);
-  assert.equal(recognize(flat(200)), null);
-  assert.equal(icons.createRecognizer(icons.learnIcons(memory, [stack(3, 10)]))(flat(10)), 3);
-  assert.equal(icons.createRecognizer([...memory, ...icons.learnIcons([], [stack(4, 11)])])(flat(10)), null);
+  assert.deepEqual(recognize(flat(10)), { id: 1, guesses: [] });
+  assert.deepEqual(recognize(flat(11)), { id: null, guesses: [1] });
+  assert.deepEqual(recognize(flat(200)), { id: null, guesses: [] });
+  assert.equal(icons.createRecognizer(icons.learnIcons(memory, [stack(3, 10)]))(flat(10)).id, 3);
+  assert.equal(icons.createRecognizer([...memory, ...icons.learnIcons([], [stack(4, 11)])])(flat(10)).id, null);
   const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
   assert.deepEqual(icons.stacksToItems([stack(1, 10, 4), stack(1, 50, 2), stack(2, 100, null), stack(null, 0)], small).map((i) => [i.name, i.qty]), [['Bois', 6], ['Fer', undefined]]);
 });
