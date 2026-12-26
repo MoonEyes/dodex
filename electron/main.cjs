@@ -364,6 +364,7 @@ function startUnityAssetServer() {
 
 let mainWindow = null;
 let hudWindow = null;
+let hudApplyingPreset = false;
 // Épingle de la grande fenêtre (réglage de l'utilisateur). Le HUD, lui, reste toujours au premier plan.
 let mainPinned = true;
 let lastHudPos = null;
@@ -380,6 +381,24 @@ let savedBounds = {
   expanded: { width: 1180, height: 780 },
   hud: { width: 300, height: 440 },
 };
+// Taille choisie par l'utilisateur pour chaque mode (XS / S / M), gardée d'un lancement à l'autre.
+const hudBoundsFile = () => path.join(app.getPath('userData'), 'hud-bounds.json');
+let hudModeSizes = {};
+try { hudModeSizes = JSON.parse(fs.readFileSync(hudBoundsFile(), 'utf8')) || {}; } catch { hudModeSizes = {}; }
+let hudSizeTimer = null;
+function rememberHudSize(preset, width, height) {
+  hudModeSizes[preset] = { width, height };
+  clearTimeout(hudSizeTimer);
+  hudSizeTimer = setTimeout(() => {
+    try { fs.writeFileSync(hudBoundsFile(), JSON.stringify(hudModeSizes)); } catch { /* disque plein ou lecture seule */ }
+  }, 600);
+}
+function hudSizeFor(preset) {
+  const base = HUD_SIZE_PRESETS[preset] || HUD_SIZE_PRESETS.compact;
+  const mine = hudModeSizes[preset];
+  if (!mine) return base;
+  return { width: Math.max(244, Math.min(560, mine.width || base.width)), height: Math.max(150, mine.height || base.height) };
+}
 
 // Persistent pre-compiled Win32 PowerShell helper (zero compilation delay per click!)
 let helperProc = null;
@@ -799,7 +818,7 @@ function createHudWindow() {
     hudWindow.focus();
     return hudWindow;
   }
-  const preset = HUD_SIZE_PRESETS[currentHudPreset] || HUD_SIZE_PRESETS.compact;
+  const preset = hudSizeFor(currentHudPreset);
   const ref = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
   const wa = (ref ? screen.getDisplayMatching(ref) : screen.getPrimaryDisplay()).workArea;
   const w = Math.max(244, Math.min(520, savedBounds.hud.width || preset.width));
@@ -846,7 +865,10 @@ function createHudWindow() {
   win.on('resize', () => {
     if (win.isDestroyed()) return;
     const [rw, rh] = win.getSize();
-    if (rw >= 244 && rw <= 560 && rh >= 150) savedBounds.hud = { width: rw, height: rh };
+    if (rw >= 244 && rw <= 560 && rh >= 150) {
+      savedBounds.hud = { width: rw, height: rh };
+      if (!hudApplyingPreset) rememberHudSize(currentHudPreset, rw, rh);
+    }
   });
   win.on('move', () => {
     if (win.isDestroyed()) return;
@@ -866,14 +888,36 @@ function createHudWindow() {
   return win;
 }
 
-// Actif uniquement en mode HUD, pour ne pas prendre ces touches aux autres logiciels le reste du temps.
-const HUD_SHORTCUTS = { 'Alt+Left': 'prev', 'Alt+Right': 'next', 'Alt+V': 'validate', 'Alt+T': 'copy', 'Alt+I': 'hint' };
+// Raccourcis modifiables (voir window:set-keybinds). Les touches du HUD ne sont actives que si le HUD est ouvert,
+// pour ne pas prendre ces touches aux autres logiciels le reste du temps.
+const DEFAULT_KEYBINDS = {
+  toggleAll: 'Alt+G', toggleHud: 'Alt+H', clickThrough: 'Alt+L',
+  prev: 'Alt+Left', next: 'Alt+Right', validate: 'Alt+V', copy: 'Alt+T', hint: 'Alt+I',
+};
+const HUD_ACTIONS = ['prev', 'next', 'validate', 'copy', 'hint'];
+let keybinds = { ...DEFAULT_KEYBINDS };
+const registeredKeys = new Set();
+let hudShortcutsOn = false;
+
+function tryRegister(keys, handler) {
+  try {
+    if (globalShortcut.register(keys, handler)) {
+      registeredKeys.add(keys);
+      return true;
+    }
+  } catch { /* accélérateur invalide */ }
+  return false;
+}
 
 function setHudShortcuts(active) {
-  for (const [keys, action] of Object.entries(HUD_SHORTCUTS)) {
+  hudShortcutsOn = active;
+  for (const action of HUD_ACTIONS) {
+    const keys = keybinds[action];
+    if (!keys) continue;
     globalShortcut.unregister(keys);
+    registeredKeys.delete(keys);
     if (!active) continue;
-    globalShortcut.register(keys, () => {
+    tryRegister(keys, () => {
       if (!hudWindow || hudWindow.isDestroyed() || !hudWindow.isVisible()) return;
       if (action === 'hint' && hintBubbleWindow && !hintBubbleWindow.isDestroyed()) {
         hintBubbleWindow.close();
@@ -884,35 +928,58 @@ function setHudShortcuts(active) {
   }
 }
 
-function registerShortcuts() {
-  // Alt+G : masque / réaffiche toutes les fenêtres DODEX.
-  globalShortcut.register('Alt+G', () => {
-    const wins = [mainWindow, hudWindow].filter((w) => w && !w.isDestroyed());
-    if (!wins.length) return;
-    const anyVisible = wins.some((w) => w.isVisible());
-    for (const w of wins) {
-      if (anyVisible) {
-        w.hide();
-      } else {
-        w.show();
-        if (w === hudWindow || mainPinned) w.setAlwaysOnTop(true, 'screen-saver');
-      }
+function toggleAllWindows() {
+  const wins = [mainWindow, hudWindow].filter((w) => w && !w.isDestroyed());
+  if (!wins.length) return;
+  const anyVisible = wins.some((w) => w.isVisible());
+  for (const w of wins) {
+    if (anyVisible) {
+      w.hide();
+    } else {
+      w.show();
+      if (w === hudWindow || mainPinned) w.setAlwaysOnTop(true, 'screen-saver');
     }
-  });
+  }
+}
 
-  // Alt+H : ouvre / ferme la fenêtre HUD, la grande fenêtre reste en place.
-  globalShortcut.register('Alt+H', () => {
-    toggleHudWindow();
-  });
+// Clic traversant sur le HUD (ou sur la grande fenêtre si le HUD est fermé).
+function toggleClickThrough() {
+  const target = [hudWindow, mainWindow].find((w) => w && !w.isDestroyed());
+  if (!target) return;
+  isClickThrough = !isClickThrough;
+  target.setIgnoreMouseEvents(isClickThrough, { forward: true });
+  target.webContents.send('overlay:lock-changed', isClickThrough);
+}
 
-  // Alt+L : clic traversant sur le HUD (ou sur la grande fenêtre si le HUD est fermé).
-  globalShortcut.register('Alt+L', () => {
-    const target = [hudWindow, mainWindow].find((w) => w && !w.isDestroyed());
-    if (!target) return;
-    isClickThrough = !isClickThrough;
-    target.setIgnoreMouseEvents(isClickThrough, { forward: true });
-    target.webContents.send('overlay:lock-changed', isClickThrough);
-  });
+/** Enregistre les raccourcis globaux. Renvoie la liste des actions dont la touche est refusée (invalide, en double ou prise). */
+function applyKeybinds(requested) {
+  for (const keys of registeredKeys) globalShortcut.unregister(keys);
+  registeredKeys.clear();
+  const next = { ...DEFAULT_KEYBINDS };
+  for (const id of Object.keys(DEFAULT_KEYBINDS)) {
+    const value = requested && typeof requested[id] === 'string' ? requested[id].trim() : '';
+    if (value) next[id] = value;
+  }
+  keybinds = next;
+  const failed = [];
+  const seen = new Set();
+  const handlers = { toggleAll: toggleAllWindows, toggleHud: toggleHudWindow, clickThrough: toggleClickThrough };
+  for (const [id, handler] of Object.entries(handlers)) {
+    const keys = keybinds[id];
+    if (seen.has(keys.toLowerCase()) || !tryRegister(keys, handler)) failed.push(id);
+    seen.add(keys.toLowerCase());
+  }
+  for (const id of HUD_ACTIONS) {
+    const keys = keybinds[id];
+    if (seen.has(keys.toLowerCase())) failed.push(id);
+    seen.add(keys.toLowerCase());
+  }
+  if (hudShortcutsOn) setHudShortcuts(true);
+  return failed;
+}
+
+function registerShortcuts() {
+  applyKeybinds(keybinds);
 }
 
 function toggleHudWindow() {
@@ -968,6 +1035,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('window:close', (e) => winOf(e)?.close());
   ipcMain.handle('window:hide', (e) => winOf(e)?.hide());
 
+  ipcMain.handle('window:set-keybinds', (_e, map) => ({ failed: applyKeybinds(map), defaults: DEFAULT_KEYBINDS }));
+
   ipcMain.handle('window:set-always-on-top', (e, flag) => {
     const win = winOf(e);
     if (!win) return false;
@@ -1015,7 +1084,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('window:set-hud-preset', (_e, preset) => {
     const safe = ['micro', 'compact', 'comfort'].includes(preset) ? preset : 'compact';
     currentHudPreset = safe;
-    const size = HUD_SIZE_PRESETS[safe];
+    const size = hudSizeFor(safe);
     savedBounds.hud = { width: size.width, height: size.height };
     if (hudWindow && !hudWindow.isDestroyed()) {
       const currBounds = hudWindow.getBounds();
@@ -1027,7 +1096,9 @@ app.whenReady().then(async () => {
       const nextX = Math.max(wa.x + 8, Math.min(desiredX, wa.x + wa.width - targetW - 8));
       const nextY = Math.max(wa.y + 8, Math.min(currBounds.y, wa.y + wa.height - targetH - 8));
       hudWindow.setMinimumSize(244, 150);
+      hudApplyingPreset = true;
       hudWindow.setBounds({ x: Math.round(nextX), y: Math.round(nextY), width: Math.round(targetW), height: Math.round(targetH) }, false);
+      setTimeout(() => { hudApplyingPreset = false; }, 250);
     }
     return currentHudPreset;
   });

@@ -39,6 +39,7 @@ import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { EnergyField } from './LivingFx';
+import { DailiesChip } from './DailiesChip';
 import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
@@ -506,6 +507,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               </button>
             ))}
           </FilterGroup>
+          {!isMicro && <DailiesChip profileId={profile.id} />}
         </div>
 
         {/* Right Compact Window Controls */}

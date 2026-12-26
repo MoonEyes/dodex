@@ -163,3 +163,18 @@ html:not(.ec-lite) .fx-fire { display: block; }
 }
 @keyframes qdIn { from { opacity: 0; transform: translateY(24px) scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes qdBar { to { transform: scaleX(0); } }
+
+/* HUD estompé hors survol (réglage « HUD estompé ») */
+html.hud-dim body { opacity: 0.5; }
+html body { transition: opacity .25s ease; }
+
+/* Accueil : grande carte « Reprendre ma quête » */
+.ec-resume { display: grid; gap: 5px; width: min(100%, 440px); margin: 12px 0 4px; padding: 11px 14px 10px; text-align: left; cursor: pointer; border-radius: 14px; color: inherit; background: radial-gradient(ellipse 90% 140% at 0 0, color-mix(in srgb, var(--kg-accent) 20%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--kg-bg-elevated) 92%, transparent), color-mix(in srgb, var(--kg-bg-panel) 92%, transparent)); border: 1px solid color-mix(in srgb, var(--kg-accent) 45%, transparent); box-shadow: 0 8px 24px #0006; transition: translate .2s, box-shadow .2s, border-color .2s; }
+.ec-resume:hover { translate: 0 -2px; border-color: var(--kg-accent); box-shadow: 0 12px 30px #0008, 0 0 22px color-mix(in srgb, var(--kg-accent) 30%, transparent); }
+.ec-resume-kicker { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--kg-accent); }
+.ec-resume strong { font-size: 17px; color: #fff; }
+.ec-resume .dofus-progress-track { margin: 6px 0 4px; }
+.ec-resume small { font-size: 11px; color: var(--kg-text-muted); }
+
+/* Rappel des quotidiennes dans la barre du HUD */
+.hud-dailies { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 99px; font-size: 9.5px; font-weight: 800; color: var(--kg-highlight); background: color-mix(in srgb, var(--kg-accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--kg-accent) 40%, transparent); cursor: help; flex-shrink: 0; }

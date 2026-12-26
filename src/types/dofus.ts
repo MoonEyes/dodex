@@ -307,6 +307,7 @@ export interface KrosmoAPI {
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
   setRespectReducedMotion?: (flag: boolean) => Promise<boolean>;
+  setKeybinds?: (map: Record<string, string>) => Promise<{ failed: string[]; defaults: Record<string, string> }>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
   travel: (payload: {
     x: number;
