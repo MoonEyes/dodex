@@ -408,6 +408,8 @@ let activeRequest = null;
 
 const HELPER_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
+# Sans cela, les accents des titres (Crâ, Féca) sortent dans l'encodage de la console et la fenêtre n'est plus reconnue
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -565,6 +567,11 @@ while ($true) {
       $target = $null
       if ($preferred -ne '') {
         $target = $candidates | Where-Object { $_.MainWindowTitle -like "*$preferred*" } | Select-Object -First 1
+        if (-not $target) {
+          # Titre enregistré avant une mise à jour du jeu, ou avec des accents abîmés : le pseudo suffit
+          $pseudo = ($preferred -split ' - ')[0]
+          $target = $candidates | Where-Object { $_.MainWindowTitle -like "$pseudo - *" } | Select-Object -First 1
+        }
       }
       if (-not $target) {
         $target = $candidates | Select-Object -First 1
@@ -683,7 +690,9 @@ function pumpHelperQueue() {
   }, next.timeoutMs);
   next.timer = timer;
   activeRequest = next;
-  helperProc.stdin.write(JSON.stringify(next.payload) + '\n');
+  // PowerShell lit son entrée dans l'encodage de la console : hors ASCII, tout passe en \uXXXX
+  const json = JSON.stringify(next.payload).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  helperProc.stdin.write(json + '\n');
 }
 
 async function listDofusWindows() {
