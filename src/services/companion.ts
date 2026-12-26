@@ -203,6 +203,8 @@ const DAY = 86_400_000;
 const PAUSE = DAY / 2;
 /** Après « trop dur », la quête revient quand le joueur a pris quelques niveaux. */
 const LEVELS_BEFORE_RETRY = 5;
+/** Au-delà de cet écart de niveau, une quête n'est pas proposée du tout. */
+const MAX_LEVELS_ABOVE = 20;
 
 const REASONS: Record<string, TasteName> = {
   near: 'near', moodDofus: 'near', moodXp: 'xp', moodKamas: 'kamas', moodCalmFight: 'calm', moodCalmTalk: 'calm', level: 'level', fight: 'fight',
@@ -247,7 +249,7 @@ export function suggest({ data, player, goalQuestIds, answers, situation, now = 
   const set = aside(latest, player.level, now);
 
   const possible = data.quests.flatMap((quest) => {
-    if (done.has(quest[0]) || set.has(quest[0]) || (situation.minutes && quest[5] > situation.minutes)) return [];
+    if (done.has(quest[0]) || set.has(quest[0]) || quest[3] > player.level + MAX_LEVELS_ABOVE || (situation.minutes && quest[5] > situation.minutes)) return [];
     const verdict = meets(quest[4], { level: player.level, classId: player.classId, done });
     if (verdict === false) return [];
     const moment: Moment = { ...situation, level: player.level, near: goal.has(quest[0]), unsure: verdict === null };
@@ -279,6 +281,18 @@ function aside(latest: ReadonlyMap<number, Answer>, level: number, now: number):
   return new Set([...latest.values()]
     .filter((a) => (a.answer === 'hard' ? level < a.level + LEVELS_BEFORE_RETRY : now - a.at < PAUSE))
     .map((a) => a.id));
+}
+
+/** Les quêtes encore écartées parce que jugées trop dures. */
+export function setAsideAsHard(answers: readonly Answer[], level: number): number[] {
+  const latest = new Map(answers.map((a) => [a.id, a]));
+  return [...latest.values()].filter((a) => a.answer === 'hard' && level < a.level + LEVELS_BEFORE_RETRY).map((a) => a.id);
+}
+
+/** Retire la seule réponse « trop dur » d'une quête, si c'est sa dernière réponse. */
+export function forgetHard(answers: readonly Answer[], id: number): Answer[] {
+  const index = answers.map((a) => a.id).lastIndexOf(id);
+  return answers.filter((a, i) => i !== index || a.answer !== 'hard');
 }
 
 /** Quêtes exigées par une condition. Entre plusieurs voies, seule celle de la classe du joueur compte. */
@@ -323,12 +337,26 @@ export interface ItemNeed {
   id: number;
   name: string;
   qty: number;
-  /** `null` : l'inventaire n'a jamais été lu pour cet objet. */
+  /** `null` : l'inventaire n'a jamais été lu pour cet objet, ou sa quantité est inconnue. */
   owned: number | null;
+  /** Objet possédé, mais pas en quantité sûrement suffisante : à vérifier en jeu. */
+  check: boolean;
 }
 export function itemsFor(quest: ActivityRow, data: ActivityData, owned: Player['ownedItems'] = []): ItemNeed[] {
-  const stock = new Map(owned.map((o) => [o.id, o.qty ?? null]));
-  return quest[17].map(([id, qty]) => ({ id, name: data.items[id], qty, owned: stock.get(id) ?? null }));
+  const stock = new Map(owned.map((o) => [o.id, o]));
+  return quest[17].map(([id, qty]) => {
+    const seen = stock.get(id);
+    const check = !!seen && (seen.qty === undefined || (!!seen.atLeast && seen.qty < qty));
+    return { id, name: data.items[id], qty, owned: seen?.qty ?? null, check };
+  });
+}
+
+/** Ce qui est à prévoir (et combien), à part de ce qui est seulement à vérifier. */
+export function readiness(items: ItemNeed[]): { missing: (ItemNeed & { need: number })[]; check: ItemNeed[] } {
+  return {
+    missing: items.filter((i) => !i.check && (i.owned ?? 0) < i.qty).map((i) => ({ ...i, need: i.qty - (i.owned ?? 0) })),
+    check: items.filter((i) => i.check),
+  };
 }
 
 // --- Enregistrement ------------------------------------------------------------------------------------

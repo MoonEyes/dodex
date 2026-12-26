@@ -231,7 +231,7 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
         </div>
       </div>
 
-      {monsters.length > 0 && <OcreTools key={profile.id} monsters={monsters} shown={filtered} counts={counts} setCounts={setCounts} />}
+      {monsters.length > 0 && <OcreTools key={profile.id} profileId={profile.id} monsters={monsters} shown={filtered} counts={counts} setCounts={setCounts} />}
 
       {/* CLEAN BORDERLESS FILTER STRIP */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

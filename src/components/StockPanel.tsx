@@ -5,6 +5,8 @@ import type { CaptureCatalog } from '../services/captureImport';
 import { type RecipeRow, findCrafts } from '../services/crafts';
 import { addItemsToShoppingList } from '../services/shoppingList';
 import { PasteList } from './PasteList';
+import { UndoBar } from './UndoBar';
+import { itemChanges, pushUndo, revertItems } from '../services/undo';
 
 interface StockPanelProps {
   profile: CharacterProfile;
@@ -59,6 +61,11 @@ export const StockPanel: React.FC<StockPanelProps> = ({ profile, update }) => {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, alignItems: 'start' }}>
       <section className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h3>Mes objets ({items.length})</h3>
+        <UndoBar
+          profileId={profile.id}
+          kind="items"
+          onUndo={(e) => { if (e.kind === 'items') update({ ownedItems: revertItems(items, e.changes) }); }}
+        />
         <PasteList
           label="Liste d'objets à coller"
           placeholder={'Un objet par ligne :\nBois de Frêne, 120'}
@@ -71,6 +78,10 @@ export const StockPanel: React.FC<StockPanelProps> = ({ profile, update }) => {
               next.set(f.id, { id: f.id, name: f.name, qty: adds ? (old.qty ?? 1) + f.qty : f.qty, ...(adds && isUnsure(old) ? { atLeast: true } : {}) });
             }
             save(next);
+            if (!replace) return;
+            const changes = itemChanges(items, [...next.values()]);
+            const n = changes.length;
+            if (n) pushUndo(profile.id, { kind: 'items', label: `${n} quantité${n > 1 ? 's' : ''} d'objets remplacée${n > 1 ? 's' : ''}.`, changes });
           }}
         />
         <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5 }}>

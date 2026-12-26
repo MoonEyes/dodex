@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { CharacterProfile, PersonalGoal } from '../types/dofus';
 import { goalProgress } from '../services/goals';
+import { pushUndo, revertGoal } from '../services/undo';
+import { UndoBar } from './UndoBar';
 
 interface GoalsPanelProps {
   profile: CharacterProfile;
@@ -19,8 +21,14 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ profile, update }) => {
   const save = (next: PersonalGoal[]) => update({ goals: next });
   const edit = (id: string, change: (g: PersonalGoal) => PersonalGoal) => save(goals.map((g) => (g.id === id ? change(g) : g)));
 
+  const remove = (goal: PersonalGoal) => {
+    pushUndo(profile.id, { kind: 'goal', label: `Objectif « ${goal.title} » supprimé.`, goal, index: goals.indexOf(goal) });
+    save(goals.filter((x) => x.id !== goal.id));
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <UndoBar profileId={profile.id} kind="goal" onUndo={(e) => { if (e.kind === 'goal') save(revertGoal(goals, e.goal, e.index)); }} />
       <form
         className="pg-tools"
         style={{ justifyContent: 'flex-start' }}
@@ -77,7 +85,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ profile, update }) => {
             >
               <input className="dofus-input" maxLength={160} aria-label={`Nouvelle étape de ${g.title}`} placeholder="Ajouter une étape" value={drafts[g.id] ?? ''} onChange={(e) => setDrafts((d) => ({ ...d, [g.id]: e.target.value }))} />
               <button type="submit" className="dofus-btn-icon" aria-label="Ajouter l'étape"><Plus size={13} /></button>
-              <button type="button" className="dofus-btn-icon" aria-label={`Supprimer ${g.title}`} onClick={() => save(goals.filter((x) => x.id !== g.id))}><Trash2 size={13} /></button>
+              <button type="button" className="dofus-btn-icon" aria-label={`Supprimer ${g.title}`} onClick={() => remove(g)}><Trash2 size={13} /></button>
             </form>
           </article>
         ))}

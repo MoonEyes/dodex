@@ -33,6 +33,8 @@ import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
 import { OnboardingResult, OnboardingWizard, suggestRoadmapForLevel } from './components/OnboardingWizard';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { QuestsBeforePrompt } from './components/QuestsBeforePrompt';
+import { UndoBar } from './components/UndoBar';
+import { clearAllUndo, pushUndo } from './services/undo';
 import { type CaptureCatalog, questsBefore } from './services/captureImport';
 import { UpdateModal } from './components/UpdateModal';
 import { AmbientStage } from './components/app/AmbientStage';
@@ -106,6 +108,7 @@ export function App() {
   useEffect(() => {
     const restored = sessionStorage.getItem('dodex-restored');
     sessionStorage.removeItem('dodex-restored');
+    if (restored) clearAllUndo();
     if (restored) showToast('Sauvegarde restaurée', `${restored} personnage(s)`, 'success');
   }, [showToast]);
 
@@ -129,16 +132,26 @@ export function App() {
       .catch(() => {});
   };
   // La question disparaît si le personnage change ou si la quête est décochée entre-temps
-  const questsBeforeNode = questsBeforePrompt && questsBeforePrompt.profileId === activeProfile.id
-    && activeProfile.completedQuestIds.includes(questsBeforePrompt.questId) && (
+  const promptShown = questsBeforePrompt && questsBeforePrompt.profileId === activeProfile.id
+    && activeProfile.completedQuestIds.includes(questsBeforePrompt.questId);
+  const questsBeforeNode = promptShown ? (
     <QuestsBeforePrompt
       questName={questsBeforePrompt.questName}
       missing={questsBeforePrompt.missing}
       onAccept={() => {
-        setQuestsCompleted(questsBeforePrompt.missing.map((q) => q.id), true);
+        const questIds = questsBeforePrompt.missing.map((q) => q.id).filter((id) => !activeProfile.completedQuestIds.includes(id));
+        const n = questIds.length;
+        if (n) pushUndo(activeProfile.id, { kind: 'quests', label: `${n} quête${n > 1 ? 's' : ''} d’avant validée${n > 1 ? 's' : ''}.`, questIds });
+        setQuestsCompleted(questIds, true);
         setQuestsBeforePrompt(null);
       }}
       onDismiss={() => setQuestsBeforePrompt(null)}
+    />
+  ) : (
+    <UndoBar
+      profileId={activeProfile.id}
+      kind="quests"
+      onUndo={(e) => { if (e.kind === 'quests') setQuestsCompleted(e.questIds, false); }}
     />
   );
 

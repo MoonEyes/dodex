@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CharacterProfile, DofusRoadmap } from '../types/dofus';
 import {
   type ActivityData, type ActivityRow, type AnswerKind, type CompanionMemory, type Mood, type Suggestion, type TasteName,
-  currentActivity, itemsFor, loadMemory, saveMemory, suggest,
+  currentActivity, forgetHard, itemsFor, loadMemory, readiness, saveMemory, setAsideAsHard, suggest,
 } from '../services/companion';
 import { addItemsToShoppingList } from '../services/shoppingList';
 import { CoordChip } from './CoordChip';
@@ -72,11 +72,13 @@ export const NowCard: React.FC<NowCardProps> = ({ profile, activeRoadmap, onOpen
     if (answer === 'done') onToggleQuest(quest[0]);
   };
 
+  const tooHard = data ? setAsideAsHard(memory.answers, profile.level).flatMap((id) => data.quests.filter((q) => q[0] === id && !profile.completedQuestIds.includes(id))) : [];
+
   if (failed) return null;
 
   const card = (quest: ActivityRow, extra: { near: boolean; unsure: boolean; suggestion?: Suggestion }) => {
     const items = itemsFor(quest, data!, profile.ownedItems);
-    const missing = items.filter((i) => (i.owned ?? 0) < i.qty);
+    const { missing, check } = readiness(items);
     const under = quest[3] - profile.level;
     return (
       <article key={quest[0]} className="now-quest">
@@ -92,11 +94,17 @@ export const NowCard: React.FC<NowCardProps> = ({ profile, activeRoadmap, onOpen
           {extra.unsure
             ? <li data-ok={false}>Condition à vérifier en jeu (alignement, objet, métier…)</li>
             : <li data-ok>Quêtes préalables faites</li>}
-          {items.length > 0 && (
-            <li data-ok={!missing.length}>
-              {missing.length ? `À prévoir : ${missing.slice(0, 3).map((i) => `${i.qty - (i.owned ?? 0)} × ${i.name}`).join(', ')}${missing.length > 3 ? ` et ${missing.length - 3} autres` : ''}` : 'Objets prêts'}
+          {missing.length > 0 && (
+            <li data-ok={false}>
+              À prévoir : {missing.slice(0, 3).map((i) => `${i.need} × ${i.name}`).join(', ')}{missing.length > 3 ? ` et ${missing.length - 3} autres` : ''}
             </li>
           )}
+          {check.length > 0 && (
+            <li data-ok={false}>
+              Quantité à vérifier : {check.slice(0, 3).map((i) => `${i.qty} × ${i.name}`).join(', ')}{check.length > 3 ? ` et ${check.length - 3} autres` : ''}
+            </li>
+          )}
+          {items.length > 0 && !missing.length && !check.length && <li data-ok>Objets prêts</li>}
           {!!quest[13] && <li data-ok={false}>À faire en groupe</li>}
         </ul>
         <p className="now-how">{contents(quest)}</p>
@@ -106,7 +114,7 @@ export const NowCard: React.FC<NowCardProps> = ({ profile, activeRoadmap, onOpen
             <button
               type="button" className="dofus-btn" disabled={listed.includes(quest[0])}
               onClick={() => {
-                addItemsToShoppingList(profile.id, missing.map((i) => ({ itemId: i.id, name: i.name, qty: i.qty - (i.owned ?? 0) })), quest[1]);
+                addItemsToShoppingList(profile.id, missing.map((i) => ({ itemId: i.id, name: i.name, qty: i.need })), quest[1]);
                 setListed([...listed, quest[0]]);
               }}
             >
@@ -152,6 +160,17 @@ export const NowCard: React.FC<NowCardProps> = ({ profile, activeRoadmap, onOpen
           : suggestions.map((s) => card(s.quest, { near: s.near, unsure: s.unsure, suggestion: s }))}
         {data && !current && !suggestions.length && <p className="now-empty">Rien ne tient dans ce temps. Essaie une durée plus longue.</p>}
       </div>
+      {!current && tooHard.length > 0 && (
+        <details className="now-note">
+          <summary>{tooHard.length > 1 ? `${tooHard.length} quêtes écartées` : '1 quête écartée'} : « Trop dur »</summary>
+          {tooHard.map((q) => (
+            <p key={q[0]}>
+              {q[1]} (niv. {q[3]})
+              <button type="button" aria-label={`Reproposer ${q[1]}`} onClick={() => change({ answers: forgetHard(memory.answers, q[0]) })}>Reproposer</button>
+            </p>
+          ))}
+        </details>
+      )}
       {!current && data && (
         <p className="now-note">
           {memory.answers.length ? `${memory.answers.length} réponse${memory.answers.length > 1 ? 's' : ''} prise${memory.answers.length > 1 ? 's' : ''} en compte. ` : 'Réponds pour que les propositions te ressemblent. '}

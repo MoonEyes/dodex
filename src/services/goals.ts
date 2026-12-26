@@ -9,5 +9,5 @@ export function goalProgress(goals: PersonalGoal[]): { category: string; percent
     t.total += Math.max(1, g.steps.length);
     totals.set(g.category, t);
   }
-  return [...totals].map(([category, t]) => ({ category, percent: Math.floor((t.done / t.total) * 100) }));
+  return [...totals].map(([category, t]) => ({ category, percent: Math.floor((t.done * 100) / t.total) }));
 }

@@ -3,9 +3,12 @@ import type { OcreMonsterEntry } from '../services/dofusdb';
 import { type OcreCounts, missingBeforeStep, setCount, soulStonesFor } from '../services/ocre';
 import { OcreQuickEntry } from './OcreQuickEntry';
 import { PasteList } from './PasteList';
+import { UndoBar } from './UndoBar';
+import { countChanges, pushUndo, revertCounts } from '../services/undo';
 
 interface OcreToolsProps {
   monsters: OcreMonsterEntry[];
+  profileId: string;
   /** Monstres affichés par les filtres, base du calcul des pierres d'âme. */
   shown: OcreMonsterEntry[];
   counts: OcreCounts;
@@ -15,14 +18,25 @@ interface OcreToolsProps {
 const PANEL: React.CSSProperties = { padding: 12, display: 'flex', flexDirection: 'column', gap: 8 };
 const TITLE: React.CSSProperties = { fontSize: 12.5, color: '#fff' };
 
-export const OcreTools: React.FC<OcreToolsProps> = ({ monsters, shown, counts, setCounts }) => {
+export const OcreTools: React.FC<OcreToolsProps> = ({ profileId, monsters, shown, counts, setCounts }) => {
   const [step, setStep] = useState(0);
   const steps = [...new Set(monsters.map((m) => m.stepNumber))].sort((a, b) => a - b);
   const before = step ? missingBeforeStep(monsters, counts, step) : [];
   const stones = soulStonesFor(shown.filter((m) => !counts[m.id]));
+  /** Applique un gros changement et garde de quoi l'annuler. */
+  const apply = (label: (n: number) => string, change: (previous: OcreCounts) => OcreCounts) => {
+    const changes = countChanges(counts, change(counts));
+    setCounts(change);
+    if (changes.length) pushUndo(profileId, { kind: 'ocre', label: label(changes.length), changes });
+  };
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, alignItems: 'start' }}>
+      <UndoBar
+        profileId={profileId}
+        kind="ocre"
+        onUndo={(e) => { if (e.kind === 'ocre') setCounts((prev) => revertCounts(prev, e.changes)); }}
+      />
       <section className="dofus-panel" style={PANEL}>
         <strong style={TITLE}>Saisie rapide</strong>
         <OcreQuickEntry monsters={monsters} counts={counts} setCounts={setCounts} />
@@ -39,7 +53,10 @@ export const OcreTools: React.FC<OcreToolsProps> = ({ monsters, shown, counts, s
           className="dofus-btn dofus-btn-primary"
           disabled={!before.length}
           onClick={() => {
-            setCounts((prev) => before.reduce((acc, m) => (acc[m.id] ? acc : setCount(acc, m.id, 1)), prev));
+            apply(
+              (n) => `${n} monstre${n > 1 ? 's' : ''} coché${n > 1 ? 's' : ''} avant l'étape ${step}.`,
+              (prev) => before.reduce((acc, m) => (acc[m.id] ? acc : setCount(acc, m.id, 1)), prev)
+            );
             setStep(0);
           }}
         >
@@ -53,8 +70,11 @@ export const OcreTools: React.FC<OcreToolsProps> = ({ monsters, shown, counts, s
           label="Liste de monstres à coller"
           placeholder={'Un monstre par ligne :\nArabord la Cruche, 2'}
           catalog={monsters.map((m) => [m.id, m.name] as const)}
-          onApply={(found, replace) =>
-            setCounts((prev) => found.reduce((acc, f) => setCount(acc, f.id, replace ? f.qty : (acc[f.id] || 0) + f.qty), prev))}
+          onApply={(found, replace) => {
+            const change = (prev: OcreCounts) => found.reduce((acc, f) => setCount(acc, f.id, replace ? f.qty : (acc[f.id] || 0) + f.qty), prev);
+            if (replace) apply((n) => `${n} quantité${n > 1 ? 's' : ''} de monstres remplacée${n > 1 ? 's' : ''}.`, change);
+            else setCounts(change);
+          }}
         />
       </section>
 
