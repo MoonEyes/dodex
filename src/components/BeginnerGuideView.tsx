@@ -1,17 +1,7 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Circle,
-  Compass,
-  Lightbulb,
-  Map,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, BookOpen, Lightbulb, Map, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Compass, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
 import { BEGINNER_LESSONS, BEGINNER_ROADMAP_STAGES, BeginnerLesson } from '../data/beginnerGuides';

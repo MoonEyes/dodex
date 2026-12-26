@@ -260,6 +260,7 @@ test('a DODEX 2.11.0 file or cloud save keeps guides, own builds and progress', 
 test('display, desk and daily tracking follow the backup, damaged ones are ignored', t => {
   const today = new Date().toISOString().slice(0, 10);
   const comfort = {
+    dodex_hud_fade: '1', dodex_keybinds: '{"validate":"Ctrl+Shift+V","hint":"F8"}',
     'dodex-lite': '1', dodex_sidebar_collapsed: '0', dodex_adaptive_ambiance: '1', dodex_hud_size_preset: 'micro',
     dodex_treasure_hunt_v1: '{"x":1,"y":2}', dodex_portals_dakal: '[{},{},{},{}]', [`dodex_hunts_done_${today}`]: '3',
     'dodex.desk.1.p1': '{"favorites":[{"id":"a","title":"A"}],"history":[]}', 'dodex.desk.1.p1.tabs': '["hub"]',
@@ -286,4 +287,14 @@ test('a restored theme is not replaced by the automatic ambiance', t => {
   const store = storage(t, { dodex_adaptive_ambiance: '1' });
   restore(parseBackup({ version: 1, profiles: [profile], settings: { themePreset: 'onyx' } }));
   assert.equal(store.get('dodex_adaptive_ambiance'), '0');
+});
+
+test('restoring never binds a plain key as a global shortcut', t => {
+  storage(t, { dodex_keybinds: '{"validate":"Alt+V"}' });
+  const file = createBackup([profile], settings, []);
+  for (const bad of ['{"validate":"A"}', '{"validate":"Shift+A"}', '{"validate":3}', '[]', '{']) {
+    const target = storage(t, {});
+    restoreBackup(parseBackup({ ...file, comfort: { dodex_keybinds: bad } }), { settings, customGuides: [] });
+    assert.equal(target.get('dodex_keybinds'), undefined, bad);
+  }
 });

@@ -1,19 +1,7 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import {
-  Check,
-  CheckCircle2,
-  Copy,
-  Loader2,
-  MapPin,
-  Minus,
-  Navigation,
-  Plus,
-  Repeat2,
-  RotateCcw,
-  Search,
-  Sparkles,
-} from 'lucide-react';
+import { Copy, MapPin, Minus, Plus, Repeat2, RotateCcw, Search } from 'lucide-react';
+import { Check, CheckCircle2, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { findNearestZaap } from '../data/zaaps';

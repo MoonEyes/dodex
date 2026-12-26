@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   setHudSizePreset: (preset) => ipcRenderer.invoke('window:set-hud-preset', preset),
   snapHudEdge: (edge) => ipcRenderer.invoke('window:snap-hud-edge', edge),
   setClickThrough: (flag) => ipcRenderer.invoke('window:set-click-through', flag),
+  setRespectReducedMotion: (flag) => ipcRenderer.invoke('window:set-respect-motion', flag),
   listDofusWindows: () => ipcRenderer.invoke('window:list-dofus'),
   readDofusWindow: (payload) => ipcRenderer.invoke('capture:read', payload),
   stopDofusReading: () => ipcRenderer.invoke('capture:stop'),
@@ -50,6 +51,7 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
     ipcRenderer.on('update:progress', listener);
     return () => ipcRenderer.removeListener('update:progress', listener);
   },
+  setKeybinds: (map) => ipcRenderer.invoke('window:set-keybinds', map),
   onHudShortcut: (cb) => {
     const listener = (_e, action) => cb(action);
     ipcRenderer.on('hud:shortcut', listener);

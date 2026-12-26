@@ -94,12 +94,17 @@ const isEntry = (v: unknown) => isObject(v) && isString(v.id) && isString(v.titl
 const isDesk = (v: unknown) => isObject(v) && [v.favorites, v.history].every((l) => Array.isArray(l) && l.every(isEntry));
 const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
 
+/** Sans Ctrl, Alt ou Super (ou F1 à F24), un raccourci global prendrait la touche à tous les logiciels, jeu compris. */
+const isKeybinds = (v: unknown) => isObject(v)
+  && Object.values(v).every((keys) => isString(keys) && /^(((Ctrl|Alt|Shift|Super)\+)*(Ctrl|Alt|Super)\+((Ctrl|Alt|Shift|Super)\+)*[^+]+|(Shift\+)?F\d{1,2})$/.test(keys as string));
+
 /**
  * Confort : affichage, bureau et suivi du jour. Une valeur absente ou abîmée est ignorée,
  * sans rendre la sauvegarde incomplète ni rien effacer sur ce PC.
  */
 const COMFORT: [name: RegExp, ok: (raw: string) => boolean][] = [
-  [/^(dodex-lite|dodex_sidebar_collapsed|dodex_adaptive_ambiance|dodex_hud_autochain)$/, isFlag],
+  [/^(dodex-lite|dodex_sidebar_collapsed|dodex_adaptive_ambiance|dodex_hud_autochain|dodex_hud_fade|dodex_respect_os_motion)$/, isFlag],
+  [/^dodex_keybinds$/, jsonOf(isKeybinds)],
   [/^dodex_ui_density$/, (raw) => raw === 'compact' || raw === 'comfort'],
   [/^dodex_hud_size_preset$/, (raw) => raw === 'micro' || raw === 'compact' || raw === 'comfort'],
   [/^dodex_treasure_hunt_v1$/, jsonOf(isObject)],

@@ -5,21 +5,8 @@ import { SectionNav } from './EclipseNav';
 import './HubView.css';
 import { EnergyField } from './LivingFx';
 import React, { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  Circle,
-  Compass,
-  Flame,
-  PanelRight,
-  Pin,
-  Egg,
-  ScrollText,
-  Shield,
-  Swords,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, Calendar, Pin, Egg, ScrollText, Shield } from 'lucide-react';
+import { CheckCircle2, Circle, Compass, Flame, PanelRight, Sparkles, Swords } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
 import { getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
@@ -168,6 +155,12 @@ export const HubView: React.FC<HubViewProps> = ({
             <small>{cls.name} · Niv. {profile.level} · {profile.server} · Rang {rank}{badgeTitle?' · '+badgeTitle:''}</small>
             <h1 className="font-dofus">Bienvenue, {profile.name}</h1>
             <p>{dofusWindows.length ? 'Dofus ouvert' : 'Dofus hors ligne'} · {profile.pinnedQuestIds.length === 0 ? 'Aucune quête épinglée' : profile.pinnedQuestIds.length === 1 ? '1 quête épinglée' : profile.pinnedQuestIds.length + ' quêtes épinglées'}</p>
+            <button type="button" className="ec-resume" onClick={onResumeActiveGuide}>
+              <span className="ec-resume-kicker">Reprendre ma quête · {activeRoadmap.name}</span>
+              <strong>{guideFocus.kind==='category'?guideFocus.categoryName:nextQuest?.name ?? 'Parcours terminé'}</strong>
+              <span className="dofus-progress-track"><span className="dofus-progress-fill" style={{ width: Math.max(4, pctActive) + '%' }}/></span>
+              <small>{doneActive}/{allActiveQuests.length} quêtes · {pctActive}%</small>
+            </button>
             <div>
               <button className="dofus-btn dofus-btn-primary" onClick={onStudio}><Shield size={14}/> Studio 3D</button>
               <button className="dofus-btn" onClick={onEnterHud}><PanelRight size={14}/> Mode HUD</button>

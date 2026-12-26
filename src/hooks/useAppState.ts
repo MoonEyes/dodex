@@ -141,6 +141,29 @@ export function useAppState() {
     localStorage.setItem(STORAGE_CUSTOM_GUIDES, JSON.stringify(customGuides));
   }, [customGuides]);
 
+  // Le HUD est une deuxième fenêtre : on reprend les changements faits dans l'autre fenêtre.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_PROFILES) {
+          const next = JSON.parse(e.newValue) as CharacterProfile[];
+          if (next.length > 0) setProfiles(next);
+        } else if (e.key === STORAGE_ACTIVE_PROFILE) {
+          setActiveProfileId(e.newValue);
+        } else if (e.key === STORAGE_SETTINGS) {
+          setSettings((prev) => ({ ...prev, ...(JSON.parse(e.newValue!) as Partial<AppSettings>) }));
+        } else if (e.key === STORAGE_CUSTOM_GUIDES) {
+          setCustomGuides(JSON.parse(e.newValue) as CustomGuide[]);
+        }
+      } catch {
+        // Valeur illisible : on garde l'état courant.
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const updateProfile = (id: string, patch: Partial<CharacterProfile>) => {
     setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };

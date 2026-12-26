@@ -3,40 +3,8 @@ import { FilterGroup, ChoicePanel, SectionNav } from './EclipseNav';
 import { workshop } from './NavigationItems';
 import './Equipment.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Camera,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Coins,
-  Copy,
-  Crosshair,
-  Flame,
-  Globe,
-  Hammer,
-  Layers,
-  Loader2,
-  Lock,
-  MoreHorizontal,
-  Palette,
-  Pause,
-  Play,
-  Plus,
-  RotateCcw,
-  Save,
-  Scale,
-  Search,
-  Share2,
-  Shirt,
-  ShoppingBag,
-  Sparkles,
-  Swords,
-  Trash2,
-  Users,
-  Wand2,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { Camera, Copy, Crosshair, Globe, Hammer, Layers, Lock, MoreHorizontal, Palette, Pause, Play, Plus, RotateCcw, Save, Scale, Search, Share2, Shirt, Users, Wand2, Wrench, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Coins, Flame, Loader2, ShoppingBag, Sparkles, Swords, Trash2 } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import {

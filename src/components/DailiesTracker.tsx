@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck2, CheckCircle2, Circle, Coins, RotateCcw } from 'lucide-react';
+import { CalendarCheck2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Circle, Coins } from './DofusGlyphs';
 import { CoordChip } from './CoordChip';
 
 interface DailyTask {
@@ -11,7 +12,7 @@ interface DailyTask {
   y: number;
 }
 
-const DAILY_TASKS: DailyTask[] = [
+export const DAILY_TASKS: DailyTask[] = [
   { id: 'almanax', title: 'Offrande Almanax (Dolmanax)', zone: 'Sanctuaire', reward: 'XP + Kamas + Almaton', x: -4, y: -24 },
   { id: 'chasse', title: 'Chasse au Trésor (Malle)', zone: 'Amakna', reward: 'Roses des Sables', x: -25, y: -36 },
   { id: 'frigost', title: 'Quêtes Journalières Frigost', zone: 'Bourgade', reward: 'Kamaglaces + XP', x: -78, y: -41 },

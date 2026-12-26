@@ -18,6 +18,15 @@ export function useOcreCounts(profileId: string) {
   const current = state.key === key ? state : { key, counts: read(key) };
   if (current !== state) setState(current);
 
+  // Le HUD est une autre fenêtre : sans cette relecture, chacune effacerait les comptes de l'autre
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key) setState({ key, counts: read(key) });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [key]);
+
   const setCounts = (change: (previous: OcreCounts) => OcreCounts) =>
     setState((s) => {
       const counts = change(s.key === key ? s.counts : read(key));

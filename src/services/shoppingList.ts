@@ -104,8 +104,16 @@ export function useShoppingList(profileId: string) {
       setItems(loadShoppingList(profileId));
       setUnitPrices(loadHdvUnitPrices());
     };
+    // Le HUD est une autre fenêtre : sans cette relecture, cocher un objet effacerait les ajouts faits dans l'autre
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === storageKey(profileId) || e.key === PRICES_KEY) handler();
+    };
     window.addEventListener(EVENT_NAME, handler);
-    return () => window.removeEventListener(EVENT_NAME, handler);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(EVENT_NAME, handler);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [profileId]);
 
   const toggleItem = (key: string) => {

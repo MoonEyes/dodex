@@ -3034,3 +3034,10 @@ select:focus-visible {
 .dofus-confirm h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
 .dofus-confirm p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .dofus-confirm footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* Fenêtre cachée ou réduite : on fige toutes les animations (voir useIdlePause). */
+html.fx-idle *,
+html.fx-idle *::before,
+html.fx-idle *::after {
+  animation-play-state: paused !important;
+}
