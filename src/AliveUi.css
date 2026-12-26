@@ -148,3 +148,18 @@ html:not(.ec-lite) .fx-fire { display: block; }
 .theme-preview .tp-name { font-size: 11.5px; font-weight: 800; color: #fff; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; white-space: nowrap; }
 .theme-preview .tp-name small { white-space: normal; }
 .theme-preview .tp-name small { font-weight: 500; color: rgba(255,255,255,.55); font-size: 10.5px; }
+
+/* Carte « Quête terminée » */
+.quest-done-card { position: fixed; left: 50%; bottom: 70px; translate: -50% 0; z-index: 60; width: min(92vw, 340px); display: grid; gap: 3px; justify-items: center; text-align: center; padding: 12px 16px 14px; border-radius: 14px; cursor: pointer; overflow: hidden; background: radial-gradient(ellipse 90% 120% at 50% 0%, color-mix(in srgb, var(--kg-accent) 26%, transparent), transparent 70%), linear-gradient(180deg, var(--kg-bg-elevated), var(--kg-bg-panel)); border: 1px solid color-mix(in srgb, var(--kg-accent) 60%, transparent); box-shadow: 0 12px 34px #000b, 0 0 26px color-mix(in srgb, var(--kg-accent) 35%, transparent); }
+.quest-done-card .qd-kicker { font-size: 10px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--kg-accent); }
+.quest-done-card strong { font-size: 15px; color: #fff; text-shadow: 0 0 12px color-mix(in srgb, var(--kg-accent) 70%, transparent); }
+.quest-done-card .qd-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 3px; }
+.quest-done-card .qd-rewards b { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; color: var(--kg-highlight); background: color-mix(in srgb, var(--kg-accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--kg-accent) 40%, transparent); }
+.quest-done-card small { font-size: 10px; color: var(--kg-text-muted); margin-top: 2px; }
+.quest-done-card .qd-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, var(--kg-secondary), var(--kg-accent), var(--kg-highlight)); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ec-lite) .quest-done-card { animation: qdIn .42s cubic-bezier(.2,.9,.3,1.2) both; }
+  html:not(.ec-lite) .quest-done-card .qd-bar { animation: qdBar 3.6s linear forwards; }
+}
+@keyframes qdIn { from { opacity: 0; transform: translateY(24px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes qdBar { to { transform: scaleX(0); } }

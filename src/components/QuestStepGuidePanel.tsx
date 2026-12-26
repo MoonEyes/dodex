@@ -67,6 +67,13 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const [microDetail,setMicroDetail]=useState<string>();
   // S et M : carte simple comme en XS ; la feuille de route détaillée s'ouvre à la demande.
   const [showRoute, setShowRoute] = useState(false);
+  // Carte « Quête terminée » : se ferme toute seule, un clic la ferme aussi.
+  const [doneCard, setDoneCard] = useState<{ id: number; name: string; kamas?: number; items: string[]; next: boolean } | null>(null);
+  useEffect(() => {
+    if (!doneCard) return undefined;
+    const timer = window.setTimeout(() => setDoneCard(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [doneCard]);
   const [bubbleState, setBubbleState] = useState<{
     stepKey: string;
     images: DplnHintImage[];
@@ -257,6 +264,15 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
       if (allKeys.length > 0) onSetStepsCompleted(allKeys, true);
     }
     onToggleQuest(questId);
+    if (!isQuestDone && walkthrough) {
+      setDoneCard({
+        id: Date.now(),
+        name: walkthrough.name,
+        kamas: walkthrough.rewards.kamas,
+        items: walkthrough.rewards.items.slice(0, 3).map((it) => (it.qty > 1 ? it.qty + '× ' : '') + it.name),
+        next: Boolean(hasNextQuestInSeries && onNextQuestInSeries),
+      });
+    }
     if (!isQuestDone && hasNextQuestInSeries && onNextQuestInSeries) {
       onNextQuestInSeries();
     }
@@ -283,6 +299,22 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     <span key={burst} className="step-burst" aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` } as React.CSSProperties} />)}
     </span>,
+    document.body,
+  );
+
+  const doneCardFx = doneCard && createPortal(
+    <div key={doneCard.id} className="quest-done-card" role="status" onClick={() => setDoneCard(null)}>
+      <span className="qd-kicker">Quête terminée</span>
+      <strong>{doneCard.name}</strong>
+      {(doneCard.kamas || doneCard.items.length > 0) && (
+        <span className="qd-rewards">
+          {doneCard.kamas ? <b>+{doneCard.kamas.toLocaleString('fr-FR')} kamas</b> : null}
+          {doneCard.items.map((it) => <b key={it}>{it}</b>)}
+        </span>
+      )}
+      {doneCard.next && <small>Quête suivante…</small>}
+      <i className="qd-bar" />
+    </div>,
     document.body,
   );
 
@@ -340,7 +372,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     const count = walkthrough.objectives.length;
     return (
       <section className={mode === 'hud' ? 'xs-step xs-step--wide' : 'xs-step'}>
-        {burstFx}
+        {burstFx}{doneCardFx}
         <div className="xs-status">
           <img src={activeObj.actionIconUrl} alt=""/>
           <strong>{activeObj.actionLabel}</strong>
@@ -400,7 +432,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
-        {burstFx}
+        {burstFx}{doneCardFx}
         <button type="button" className="xs-more" onClick={() => setShowRoute(false)}>
           <ChevronUp size={12}/>Vue simple
         </button>
