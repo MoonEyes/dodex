@@ -326,11 +326,22 @@ export function pickDofusWindow(
   windows: DofusWindowInfo[], profile: Pick<CharacterProfile, 'name'>, chosen: string
 ): DofusWindowInfo | null {
   const name = normalize(profile.name);
-  const found = windows.filter((w) => windowKey(w) === chosen);
+  const found = windows.filter((w) => chosen !== '' && windowKey(w) === chosen);
   const linked = windows.filter((w) => normalize(w.MainWindowTitle.split(' - ')[0]) === name);
-  return [found, linked].find((list) => list.length === 1)?.[0] ?? null;
+  const only = [found, linked].find((list) => list.length === 1)?.[0];
+  return only && windowKey(only) ? only : null;
 }
-export const windowKey = (w: DofusWindowInfo) => `${w.Id}|${w.MainWindowTitle}`;
+
+/** Identité d'une fenêtre : processus, identifiant Windows et titre. Vide s'il en manque un, elle n'est alors jamais lue. */
+export const windowKey = ({ Id, Handle, MainWindowTitle }: DofusWindowInfo): string =>
+  [Id, Handle].every((n) => Number.isSafeInteger(n) && n! > 0) && MainWindowTitle ? JSON.stringify([Id, Handle, MainWindowTitle]) : '';
+
+/** La fenêtre lue est-elle encore ouverte, sans être remplacée ni avoir d'homonyme ? */
+export function checkDofusWindow(windows: DofusWindowInfo[], read: DofusWindowInfo): 'same' | 'ambiguous' | 'searching' {
+  const same = windows.filter((w) => w.MainWindowTitle === read.MainWindowTitle);
+  if (same.length > 1) return 'ambiguous';
+  return same.length === 1 && windowKey(read) !== '' && windowKey(same[0]) === windowKey(read) ? 'same' : 'searching';
+}
 
 export function createReader(catalog: CaptureCatalog) {
   const matchQuest = createMatcher(catalog.quests);

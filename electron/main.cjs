@@ -1156,7 +1156,7 @@ app.whenReady().then(async () => {
     captureBusy = true;
     try {
       // Liste relue à chaque fois : seule la fenêtre du processus Dofus choisi peut être lue, jamais une autre
-      const target = pickWindow(await listDofusWindows(), { title: String(payload?.title || ''), id: payload?.id });
+      const target = pickWindow(await listDofusWindows(), { title: String(payload?.title || ''), id: payload?.id, handle: payload?.handle });
       if (target.status) return target;
       return await readWindow({ desktopCapturer, nativeImage, screen }, { ...target, fresh: payload?.fresh === true });
     } catch (err) {

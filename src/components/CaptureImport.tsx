@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
   type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
-  isStorageGrid, normalize, pickDofusWindow, windowKey,
+  isStorageGrid, checkDofusWindow, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
   type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems,
@@ -57,13 +57,16 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [dim, setDim] = useState(0);
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
   const [confirmed, setConfirmed] = useState(false);
-  const sourceRef = useRef('');
+  const lastKey = useRef('');
+  const liveKey = useRef('');
+  const validating = useRef(false);
 
   // Lire un autre personnage mélangerait leurs progressions : sans certitude, c'est au joueur de choisir
   const source = pickDofusWindow(dofusWindows, profile, chosenKey);
   const sourceKey = source ? windowKey(source) : '';
   const title = source?.MainWindowTitle ?? '';
   const id = source?.Id ?? 0;
+  const handle = source?.Handle ?? 0;
   const owner = title.split(' - ')[0].trim();
   const stranger = Boolean(source) && normalize(owner) !== normalize(profile.name);
 
@@ -78,14 +81,11 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     };
   }, []);
 
-  useEffect(() => {
-    if (!catalog) return;
-    if (!title) {
-      setStatus('searching');
-      return;
-    }
+  // Avant l'affichage, pour qu'aucun clic ni aucune lecture en retard ne touche au brouillon d'une autre fenêtre
+  useLayoutEffect(() => {
+    liveKey.current = sourceKey;
     // Autre fenêtre, ou jeu relancé : ce qui a été lu avant n'appartient peut-être pas au même personnage
-    if (sourceRef.current && sourceRef.current !== sourceKey) {
+    if (sourceKey && lastKey.current && lastKey.current !== sourceKey) {
       setFindings(NO_FINDINGS);
       setStacks([]);
       setRejected(new Set());
@@ -96,7 +96,16 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setSkippedGrid(false);
       setDim(0);
     }
-    sourceRef.current = sourceKey;
+    if (sourceKey) lastKey.current = sourceKey;
+    return () => { liveKey.current = ''; };
+  }, [sourceKey]);
+
+  useEffect(() => {
+    if (!catalog) return;
+    if (!title) {
+      setStatus('searching');
+      return;
+    }
     let active = true;
     let fresh = true;
     const readLines = createReader(catalog);
@@ -104,8 +113,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     const recognize = createRecognizer(loadIconMemory());
     (async () => {
       while (active) {
-        const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, fresh }).catch(() => null);
-        if (!active) return;
+        const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, handle, fresh }).catch(() => null);
+        if (!active || liveKey.current !== sourceKey) return;
         if (reading?.status === 'read') {
           fresh = false;
           const lines = reading.lines ?? [];
@@ -128,7 +137,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       }
     })();
     return () => { active = false; };
-  }, [catalog, sourceKey, title, id, profile.name]);
+  }, [catalog, sourceKey, title, id, handle, profile.name]);
 
   const read = catalog ? toDraft(findings, catalog, rejected) : null;
   // Une valeur corrigée à la main l'emporte sur les lectures suivantes
@@ -162,13 +171,24 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const isGone = !source || status === 'searching' || status === 'ambiguous';
   const blocked = isGone ? 'La fenêtre lue n\'est plus ouverte' : stranger && !confirmed ? 'Confirme d\'abord le personnage' : '';
   const validate = async () => {
+    if (!source || validating.current) return;
+    validating.current = true;
+    try {
+      await saveDraft(source);
+    } finally {
+      validating.current = false;
+    }
+  };
+  const saveDraft = async (from: DofusWindowInfo) => {
     const list = async () => await window.krosmoAPI?.listDofusWindows().catch(() => []) ?? [];
     // Sur un PC chargé, la première réponse peut arriver trop tard et la liste être vide
     let open = await list();
     if (!open.length) open = await list();
-    const same = open.filter((w) => w.MainWindowTitle === title);
-    if (same.length !== 1 || same[0].Id !== id) {
-      setStatus(same.length > 1 ? 'ambiguous' : 'searching');
+    // Fermé, ou passé à une autre fenêtre pendant la vérification : ce brouillon ne vaut plus
+    if (liveKey.current !== windowKey(from)) return;
+    const found = checkDofusWindow(open, from);
+    if (found !== 'same') {
+      setStatus(found);
       return;
     }
     if (stacks.some((s) => s.itemId !== null)) saveIconMemory(learnIcons(loadIconMemory(), stacks));
@@ -209,7 +229,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
         {(dofusWindows.length > 1 || (!source && dofusWindows.length > 0)) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {dofusWindows.map((w) => (
-              <button key={windowKey(w)} type="button" title={w.MainWindowTitle} aria-pressed={windowKey(w) === sourceKey} className={windowKey(w) === sourceKey ? 'dofus-btn dofus-btn-primary' : 'dofus-btn'} onClick={() => setChosenKey(windowKey(w))}>
+              <button key={`${w.Id}|${w.MainWindowTitle}`} type="button" title={w.MainWindowTitle} aria-pressed={w === source} className={w === source ? 'dofus-btn dofus-btn-primary' : 'dofus-btn'} onClick={() => setChosenKey(windowKey(w))}>
                 {w.MainWindowTitle.split(' - ')[0]}
               </button>
             ))}

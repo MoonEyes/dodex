@@ -75,7 +75,7 @@ async function checkInstalled(exe) {
   }
   check('les deux fenêtres sont listées', windows.length === 2, windows);
   const lyra = windows.find((w) => w.MainWindowTitle === TITLES[0]);
-  const read = await js(`window.krosmoAPI.readDofusWindow(${JSON.stringify({ title: lyra?.MainWindowTitle, id: lyra?.Id, fresh: true })})`);
+  const read = await js(`window.krosmoAPI.readDofusWindow(${JSON.stringify({ title: lyra?.MainWindowTitle, id: lyra?.Id, handle: lyra?.Handle, fresh: true })})`);
   const text = (read?.lines ?? []).map((l) => l.text).join(' | ');
   check('texte lu, niveau 187', text.includes('Niveau 187'), { status: read?.status, text });
   const update = await js('window.krosmoAPI.checkForUpdates()');

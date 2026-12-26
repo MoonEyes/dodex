@@ -8,7 +8,7 @@ const ts = require('typescript');
 const file = path.join(__dirname, '..', 'src', 'services', 'captureImport.ts');
 const mod = new Module(file, module);
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { NO_FINDINGS, createMatcher, createReader, draftToPatch, isStorageGrid, pickDofusWindow, readWindowTitle, settleAchievements, settlePending, showsForeignItems, toDraft, windowKey } = mod.exports;
+const { NO_FINDINGS, createMatcher, createReader, draftToPatch, isStorageGrid, pickDofusWindow, readWindowTitle, settleAchievements, settlePending, showsForeignItems, toDraft, checkDofusWindow, windowKey } = mod.exports;
 const catalog = require('../src/data/captureCatalog.json');
 const capture = require('../electron/capture.cjs');
 
@@ -221,7 +221,7 @@ test('la capture n’agit jamais dans le jeu et n’écrit aucun fichier', () =>
 });
 
 test('seule la fenêtre du personnage est choisie sans demander', () => {
-  const win = (Id, name) => ({ Id, ProcessName: 'Dofus', MainWindowTitle: `${name} - Feca - 3.7 - Release` });
+  const win = (Id, name) => ({ Id, Handle: Id * 10, ProcessName: 'Dofus', MainWindowTitle: `${name} - Feca - 3.7 - Release` });
   const lyra = { name: 'Lyra' };
   const [a, b] = [win(1, 'Lyra'), win(2, 'Borak')];
   assert.equal(pickDofusWindow([b], lyra, ''), null);
@@ -230,6 +230,19 @@ test('seule la fenêtre du personnage est choisie sans demander', () => {
   assert.equal(pickDofusWindow([a, win(3, 'Lyra')], lyra, ''), null);
   // Le même processus passe à un autre personnage : le choix précédent ne vaut plus
   assert.equal(pickDofusWindow([win(2, 'Autre')], lyra, windowKey(b)), null);
+  // Fenêtre recréée par le même processus, ou sans identifiant sûr : jamais prise pour celle choisie
+  assert.equal(pickDofusWindow([{ ...b, Handle: 99 }], lyra, windowKey(b)), null);
+  for (const change of [{ Handle: undefined }, { Handle: 0 }, { Handle: -1 }, { Handle: 1.5 }, { Handle: '10' }, { Handle: 2 ** 53 }, { Id: 0 }]) {
+    const unsafe = { ...a, ...change };
+    assert.equal(windowKey(unsafe), '');
+    assert.equal(pickDofusWindow([unsafe], lyra, ''), null);
+    assert.equal(pickDofusWindow([a, unsafe], lyra, ''), null);
+    assert.equal(checkDofusWindow([unsafe], unsafe), 'searching');
+  }
+  assert.equal(checkDofusWindow([a, b], a), 'same');
+  assert.equal(checkDofusWindow([{ ...a, Handle: 99 }], a), 'searching');
+  assert.equal(checkDofusWindow([b], a), 'searching');
+  assert.equal(checkDofusWindow([a, { ...a, Id: 7 }], a), 'ambiguous');
   // Un lien enregistré vers un autre pseudo ne vaut pas confirmation
   assert.equal(pickDofusWindow([b], { ...lyra, dofusWindowTitle: b.MainWindowTitle }, ''), null);
 });
@@ -237,10 +250,13 @@ test('seule la fenêtre du personnage est choisie sans demander', () => {
 test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', async () => {
   const title = 'Lyra - Feca';
   const win = (Id, Handle) => ({ Id, Handle, Width: 1180, Height: 680, ProcessName: 'Dofus', MainWindowTitle: title });
-  assert.deepEqual(capture.pickWindow([win(1, 50)], { title, id: 1 }), { title, id: 1, handle: 50, size: [1180, 680] });
-  assert.equal(capture.pickWindow([win(2, 60)], { title, id: 1 }).status, 'not-found');
-  assert.equal(capture.pickWindow([win(1, 50), win(2, 60)], { title, id: 1 }).status, 'ambiguous');
-  assert.equal(capture.pickWindow([], { title, id: 1 }).status, 'not-found');
+  assert.deepEqual(capture.pickWindow([win(1, 50)], { title, id: 1, handle: 50 }), { title, id: 1, handle: 50, size: [1180, 680] });
+  assert.equal(capture.pickWindow([win(2, 50)], { title, id: 1, handle: 50 }).status, 'not-found');
+  assert.equal(capture.pickWindow([win(1, 50), win(2, 60)], { title, id: 1, handle: 50 }).status, 'ambiguous');
+  assert.equal(capture.pickWindow([], { title, id: 1, handle: 50 }).status, 'not-found');
+  // Le même processus a recréé sa fenêtre : la nouvelle n'est jamais adoptée sans repartir de zéro
+  assert.equal(capture.pickWindow([win(1, 60)], { title, id: 1, handle: 50 }).status, 'not-found');
+  for (const handle of [undefined, 0, '50']) assert.equal(capture.pickWindow([win(1, handle)], { title, id: 1, handle }).status, 'not-found');
   const [game, other] = [{ id: 'window:50:0', name: title }, { id: 'window:60:0', name: title }];
   assert.equal(capture.pickSource([other, game], { title, handle: 50 }).source, game);
   assert.equal(capture.pickSource([other], { title, handle: 50 }).status, 'not-found');

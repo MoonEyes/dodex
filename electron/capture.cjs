@@ -248,12 +248,12 @@ function isTicked(line, pixels, { width, height }, factor) {
   return green >= tall * tall * 0.4;
 }
 
-/** Fenêtre du processus demandé. Deux fenêtres au même titre, ou un processus remplacé : rien n'est lu. */
-function pickWindow(windows, { title, id }) {
+/** Fenêtre demandée. Deux fenêtres au même titre, un processus ou une fenêtre remplacés : rien n'est lu. */
+function pickWindow(windows, { title, id, handle }) {
   const same = windows.filter((w) => w.MainWindowTitle === title);
   if (same.length > 1) return { status: 'ambiguous' };
-  if (!same.length || same[0].Id !== id) return { status: 'not-found' };
-  return { title, id, handle: same[0].Handle, size: [same[0].Width, same[0].Height] };
+  if (!same.length || !(Number.isSafeInteger(handle) && handle > 0) || same[0].Id !== id || same[0].Handle !== handle) return { status: 'not-found' };
+  return { title, id, handle, size: [same[0].Width, same[0].Height] };
 }
 
 /** Image à lire : celle de la fenêtre du processus Dofus. Un titre seul ne prouve rien, une autre application peut porter le même. */

@@ -57,7 +57,7 @@ async function run() {
   const of = (name) => windows?.find?.((w) => w.MainWindowTitle.startsWith(name));
 
   for (const [title, name, level] of [[LYRA, 'Lyra', '187'], [BORAK, 'Borak', '42']]) {
-    const read = await api('readDofusWindow', { title: of(name)?.MainWindowTitle, id: of(name)?.Id, fresh: true });
+    const read = await api('readDofusWindow', { title: of(name)?.MainWindowTitle, id: of(name)?.Id, handle: of(name)?.Handle, fresh: true });
     check(`${title} : lue, niveau ${level}`, read.status === 'read' && text(read).includes(`Niveau ${level}`), { status: read.status, text: text(read) });
   }
 
@@ -66,11 +66,13 @@ async function run() {
   decoy.on('page-title-updated', (e) => e.preventDefault());
   await decoy.loadURL('data:text/html,<body style="font:30px Arial">Niveau 99');
   await sleep(800);
-  const covered = await api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, fresh: true });
+  const covered = await api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, handle: of('Lyra')?.Handle, fresh: true });
   check('fenêtre recouverte par un sosie : le jeu est lu, pas le sosie', text(covered).includes('Niveau 187') && !text(covered).includes('Niveau 99'), { status: covered.status, text: text(covered) });
   decoy.destroy();
-  const crossed = await api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Borak')?.Id, fresh: true });
+  const crossed = await api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Borak')?.Id, handle: of('Borak')?.Handle, fresh: true });
   check('titre et processus qui ne vont pas ensemble : refusé', crossed.status === 'not-found', crossed.status);
+  const replaced = await api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, handle: of('Borak')?.Handle, fresh: true });
+  check('fenêtre remplacée dans le même processus : refusée', replaced.status === 'not-found', replaced.status);
 
   // Parcours du joueur : accueil, « Remplir avec Lyra », puis lecture jusqu'au champ Niveau
   const click = (pick) => js(`(() => { const b = ${pick}; b?.click(); return Boolean(b); })()`);
@@ -118,7 +120,7 @@ async function run() {
     const seen = await until(async () => screen.getPrimaryDisplay().scaleFactor, (v) => v === scale, 6000);
     if (seen !== scale) { console.log(`INFO  affichage à ${scale * 100} % non applicable ici (${seen})`); continue; }
     await sleep(1500);
-    const read = await until(() => api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, fresh: true }), (v) => v?.status === 'read', 20000);
+    const read = await until(() => api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, handle: of('Lyra')?.Handle, fresh: true }), (v) => v?.status === 'read', 20000);
     await keep(`jeu-${scale * 100}`);
     const quantities = read?.grids?.[0]?.slots.map((s) => s.qty) ?? [];
     const right = quantities.filter((q, i) => q === QUANTITIES[i]).length;

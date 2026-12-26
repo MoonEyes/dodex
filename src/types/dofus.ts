@@ -362,7 +362,7 @@ export interface KrosmoAPI {
   setRespectReducedMotion?: (flag: boolean) => Promise<boolean>;
   setKeybinds?: (map: Record<string, string>) => Promise<{ failed: string[]; defaults: Record<string, string> }>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
-  readDofusWindow?: (payload: { title: string; id: number; fresh: boolean }) => Promise<CaptureReading>;
+  readDofusWindow?: (payload: { title: string; id: number; handle: number; fresh: boolean }) => Promise<CaptureReading>;
   stopDofusReading?: () => Promise<void>;
   travel: (payload: {
     x: number;
