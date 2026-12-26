@@ -24,11 +24,14 @@ function readEntry(raw: string): PastedEntry | null {
   return { name: name.trim(), qty: Math.min(MAX_QTY, Number(qty.replace(/\D/g, ''))) };
 }
 
+/** L'en-tête de la liste d'échange copiée depuis la page Ocre, qui n'est pas un nom. */
+const TRADE_HEADER = /^\s*\[Éternelle Moisson\b.*?\]\s*(?:Cherche|Échange doublons)\s*\(\d+\)\s*:/u;
+
 /** Une ligne par objet, ou une seule ligne séparée par des virgules ou des points-virgules. */
 export function parsePastedList(text: string): PastedEntry[] {
-  let parts = text.split(/\r?\n/).filter((l) => l.trim());
+  let parts = text.split(/\r?\n/).map((l) => l.replace(TRADE_HEADER, '')).filter((l) => l.trim());
   // « Nom,2 » sur une ligne reste un seul objet : la virgule ne sépare que si un nom la suit
-  if (parts.length === 1) parts = parts[0].split(/[,;](?=\s*(?:\d+\s*[x×]?\s*)?[^\s\d(])/u);
+  if (parts.length === 1) parts = parts[0].split(/[,;](?=\s*(?:\d+\s*[x×]?\s*)?[^\s\d(,;])/u);
   return parts.map(readEntry).filter((e): e is PastedEntry => e !== null);
 }
 
