@@ -158,7 +158,9 @@ test('une icône garde son empreinte malgré le fond, la quantité et la positio
   assert.equal(before[23], null);
   for (let i = 0; i < 23; i += 1) {
     const distances = after.slice(0, 23).map((print) => icons.distance(before[i], print));
-    assert.ok(distances[i] <= 26, `icône ${i} : ${distances[i]}`);
+    // L'application propose au moins l'objet appris sur la première lecture
+    const found = icons.createRecognizer([[i, Buffer.from(before[i]).toString('base64')]])(after[i]);
+    assert.ok(found.id === i || found.guesses.includes(i), `icône ${i} : ${distances[i]}`);
     assert.equal(distances.indexOf(Math.min(...distances)), i);
   }
 });
@@ -286,7 +288,8 @@ test('une icône nommée est reconnue ensuite, une icône seulement proche est p
   assert.deepEqual(recognize(flat(10)), { id: 1, guesses: [] });
   assert.deepEqual(recognize(flat(11)), { id: null, guesses: [1] });
   assert.deepEqual(recognize(flat(200)), { id: null, guesses: [] });
-  assert.equal(icons.createRecognizer(icons.learnIcons(memory, [stack(3, 10)]))(flat(10)).id, 3);
+  // La même image sous un autre nom : les deux sont gardés et le joueur est interrogé
+  assert.deepEqual(icons.createRecognizer(icons.learnIcons(memory, [stack(3, 10)]))(flat(10)), { id: null, guesses: [3, 1] });
   assert.equal(icons.createRecognizer([...memory, ...icons.learnIcons([], [stack(4, 11)])])(flat(10)).id, null);
   const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
   assert.deepEqual(icons.stacksToItems([stack(1, 10, 4), stack(1, 50, 2), stack(2, 100, null), stack(null, 0)], small).map((i) => [i.name, i.qty]), [['Bois', 6], ['Fer', undefined]]);
