@@ -253,7 +253,7 @@ function pickWindow(windows, { title, id }) {
   const same = windows.filter((w) => w.MainWindowTitle === title);
   if (same.length > 1) return { status: 'ambiguous' };
   if (!same.length || same[0].Id !== id) return { status: 'not-found' };
-  return { title, id, handle: same[0].Handle };
+  return { title, id, handle: same[0].Handle, size: same[0].Size };
 }
 
 /** Image à lire : celle de la fenêtre du processus Dofus. Un titre seul ne prouve rien, une autre application peut porter le même. */
@@ -264,13 +264,20 @@ function pickSource(sources, { title, handle }) {
   return own.length ? { source: own[0] } : { status: 'not-found' };
 }
 
-async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
+/**
+ * Taille d'image à demander. Electron étire l'image jusqu'à elle : une fenêtre plus petite que l'écran serait lue floue,
+ * et ses cases trop petites passeraient pour lisibles. D'où la taille de la fenêtre, ou celle de l'écran si elle est inconnue.
+ */
+function imageSize(screen, own) {
   const { size, scaleFactor } = screen.getPrimaryDisplay();
-  const ratio = Math.min(1, MAX_SIDE / (size.width * scaleFactor));
-  const sources = await desktopCapturer.getSources({
-    types: ['window'],
-    thumbnailSize: { width: Math.round(size.width * scaleFactor * ratio), height: Math.round(size.height * scaleFactor * ratio) },
-  });
+  const known = Array.isArray(own) && own[0] >= 320 && own[1] >= 200;
+  const [width, height] = known ? own : [size.width * scaleFactor, size.height * scaleFactor];
+  const ratio = Math.min(1, MAX_SIDE / width);
+  return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
+}
+
+async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
+  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: imageSize(screen, target.size) });
   const { source, status } = pickSource(sources, target);
   // La fenêtre existe (voir pickWindow) mais Windows n'en donne pas d'image : elle est réduite
   if (!source) return { status: status === 'not-found' && target.handle ? 'blank' : status };
@@ -294,4 +301,4 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
   return { status: 'read', lines, grids, tooSmall, questTab };
 }
 
-module.exports = { isTicked, pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };
+module.exports = { imageSize, isTicked, pickSource, pickWindow, readQuestTab, readWindow, stopCapture, toLines, isSame, isBlank, localContrast };

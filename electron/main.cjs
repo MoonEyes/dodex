@@ -478,6 +478,19 @@ public static class UnityInputBridge {
   [DllImport("user32.dll")]
   public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+  [DllImport("dwmapi.dll")]
+  private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT rect, int size);
+
+  // Taille visible en vrais pixels, quel que soit l'affichage de Windows (125 %, 150 %)
+  public static int[] VisibleSize(IntPtr hWnd) {
+    RECT r;
+    if (DwmGetWindowAttribute(hWnd, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) return new int[] { 0, 0 };
+    return new int[] { r.Right - r.Left, r.Bottom - r.Top };
+  }
+
   public static bool ForceFocus(IntPtr targetHwnd) {
     if (IsIconic(targetHwnd)) {
       ShowWindowAsync(targetHwnd, 9);
@@ -556,7 +569,7 @@ while ($true) {
     if ($req.cmd -eq "LIST") {
       $procs = @(Get-Process | Where-Object {
         $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
-      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } })
+      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } }, @{ n = "Size"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle) } })
       $out = @{ id = $req.id; ok = $true; windows = $procs } | ConvertTo-Json -Compress -Depth 4
       [Console]::Out.WriteLine($out)
       [Console]::Out.Flush()
@@ -649,13 +662,17 @@ function startInputHelper() {
     }
     if (activeRequest) {
       const req = activeRequest;
+      let answer;
+      try {
+        answer = JSON.parse(trimmed);
+      } catch {
+        answer = { status: 'error', error: 'Réponse helper invalide' };
+      }
+      // Réponse d'une demande déjà abandonnée : la donner à la suivante décalerait toutes les autres
+      if (answer.id && answer.id !== req.id) return;
       activeRequest = null;
       clearTimeout(req.timer);
-      try {
-        req.resolve(JSON.parse(trimmed));
-      } catch {
-        req.resolve({ status: 'error', error: 'Réponse helper invalide' });
-      }
+      req.resolve(answer);
       pumpHelperQueue();
     }
   });

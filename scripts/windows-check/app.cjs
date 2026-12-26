@@ -32,10 +32,12 @@ const show = (page) => fs.writeFileSync(path.join(out, 'page.txt'), page);
 const setScale = (step) => execFileSync('powershell.exe', ['-NoProfile', '-Command',
   `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'; [W.U]::SystemParametersInfo(0x9F, ${step}, [IntPtr]::Zero, 1)`]);
 
+let listed;
 /** Garde l'image du jeu telle que Windows la donne, pour rejouer une lecture ailleurs. */
 const keep = async (name) => {
-  const { size, scaleFactor } = screen.getPrimaryDisplay();
-  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: size.width * scaleFactor, height: size.height * scaleFactor } });
+  const [width, height] = (await listed()).find((w) => w.MainWindowTitle === LYRA)?.Size ?? [];
+  console.log(`INFO  taille de la fenêtre : ${width} x ${height}`);
+  const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height } });
   const game = sources.find((s) => s.name === LYRA);
   if (game) fs.writeFileSync(path.join(out, `${name}.png`), game.thumbnail.toPNG());
 };
@@ -47,7 +49,8 @@ async function run() {
   const js = (code) => main.webContents.executeJavaScript(code, true);
   const api = (method, arg) => js(`window.krosmoAPI.${method}(${JSON.stringify(arg) ?? ''})`);
 
-  const windows = await until(() => api('listDofusWindows'), (l) => l?.length >= 2, 40000);
+  listed = () => api('listDofusWindows');
+  const windows = await until(listed, (l) => l?.length >= 2, 40000);
   const titles = (windows ?? []).map?.((w) => w.MainWindowTitle).sort();
   check('les deux fenêtres sont listées, accents compris', JSON.stringify(titles) === JSON.stringify([BORAK, LYRA]), windows);
   const of = (name) => windows?.find?.((w) => w.MainWindowTitle.startsWith(name));
@@ -115,6 +118,7 @@ async function run() {
     if (seen !== scale) { console.log(`INFO  affichage à ${scale * 100} % non applicable ici (${seen})`); continue; }
     await sleep(1500);
     const read = await until(() => api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, fresh: true }), (v) => v?.status === 'read', 20000);
+    await keep(`jeu-${scale * 100}`);
     const quantities = read?.grids?.[0]?.slots.map((s) => s.qty) ?? [];
     const right = quantities.filter((q, i) => q === QUANTITIES[i]).length;
     // null ou « au moins » : à vérifier par le joueur. Seul un nombre faux donné pour sûr est une erreur

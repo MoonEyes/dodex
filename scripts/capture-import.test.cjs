@@ -237,7 +237,7 @@ test('seule la fenêtre du personnage est choisie sans demander', () => {
 test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', async () => {
   const title = 'Lyra - Feca';
   const win = (Id, Handle) => ({ Id, Handle, ProcessName: 'Dofus', MainWindowTitle: title });
-  assert.deepEqual(capture.pickWindow([win(1, 50)], { title, id: 1 }), { title, id: 1, handle: 50 });
+  assert.deepEqual(capture.pickWindow([win(1, 50)], { title, id: 1 }), { title, id: 1, handle: 50, size: undefined });
   assert.equal(capture.pickWindow([win(2, 60)], { title, id: 1 }).status, 'not-found');
   assert.equal(capture.pickWindow([win(1, 50), win(2, 60)], { title, id: 1 }).status, 'ambiguous');
   assert.equal(capture.pickWindow([], { title, id: 1 }).status, 'not-found');
@@ -254,6 +254,13 @@ test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', as
   // Jeu réduit : Windows ne donne que l'image de l'autre application, qui n'est pas lue
   assert.deepEqual(await capture.readWindow(deps, { title, id: 1, handle: 50 }), { status: 'blank' });
   assert.deepEqual(await capture.readWindow(deps, { title, id: 1 }), { status: 'not-found' });
+});
+
+test('l’image demandée a la taille de la fenêtre, jamais étirée à celle de l’écran', () => {
+  const screen = { getPrimaryDisplay: () => ({ size: { width: 1280, height: 720 }, scaleFactor: 1.5 }) };
+  assert.deepEqual(capture.imageSize(screen, [1180, 680]), { width: 1180, height: 680 });
+  assert.deepEqual(capture.imageSize(screen, [3840, 2160]), { width: 2560, height: 1440 });
+  for (const unknown of [undefined, [0, 0], [160, 28]]) assert.deepEqual(capture.imageSize(screen, unknown), { width: 1920, height: 1080 });
 });
 
 test('une preuve d’une autre colonne, trop loin ou impossible laisse le succès sans preuve', () => {

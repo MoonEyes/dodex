@@ -162,7 +162,10 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const isGone = !source || status === 'searching' || status === 'ambiguous';
   const blocked = isGone ? 'La fenêtre lue n\'est plus ouverte' : stranger && !confirmed ? 'Confirme d\'abord le personnage' : '';
   const validate = async () => {
-    const open = await window.krosmoAPI?.listDofusWindows().catch(() => []) ?? [];
+    const list = async () => await window.krosmoAPI?.listDofusWindows().catch(() => []) ?? [];
+    // Sur un PC chargé, la première réponse peut arriver trop tard et la liste être vide
+    let open = await list();
+    if (!open.length) open = await list();
     const same = open.filter((w) => w.MainWindowTitle === title);
     if (same.length !== 1 || same[0].Id !== id) {
       setStatus(same.length > 1 ? 'ambiguous' : 'searching');
