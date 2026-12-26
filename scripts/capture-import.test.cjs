@@ -251,7 +251,9 @@ test('un processus remplacé ou deux fenêtres homonymes ne sont jamais lus', as
     desktopCapturer: { getSources: async () => [other] },
     screen: { getPrimaryDisplay: () => ({ size: { width: 1920, height: 1080 }, scaleFactor: 1 }) },
   };
-  assert.equal((await capture.readWindow(deps, { title, id: 1, handle: 50 })).status, 'not-found');
+  // Jeu réduit : Windows ne donne que l'image de l'autre application, qui n'est pas lue
+  assert.deepEqual(await capture.readWindow(deps, { title, id: 1, handle: 50 }), { status: 'blank' });
+  assert.deepEqual(await capture.readWindow(deps, { title, id: 1 }), { status: 'not-found' });
 });
 
 test('une preuve d’une autre colonne, trop loin ou impossible laisse le succès sans preuve', () => {

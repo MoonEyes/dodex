@@ -272,7 +272,8 @@ async function readWindow({ desktopCapturer, nativeImage, screen }, target) {
     thumbnailSize: { width: Math.round(size.width * scaleFactor * ratio), height: Math.round(size.height * scaleFactor * ratio) },
   });
   const { source, status } = pickSource(sources, target);
-  if (!source) return { status };
+  // La fenêtre existe (voir pickWindow) mais Windows n'en donne pas d'image : elle est réduite
+  if (!source) return { status: status === 'not-found' && target.handle ? 'blank' : status };
   if (source.thumbnail.isEmpty()) return { status: 'not-found' };
   const identity = `${target.id}|${source.id}|${target.title}`;
   if (identity !== lastWindow || target.fresh) lastProbe = null;

@@ -1,7 +1,9 @@
 // Lance le vrai DODEX et lui fait lire les fausses fenêtres ouvertes par run.cjs.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { QUANTITIES, QUESTS } = require('./panels.cjs');
 
 const out = process.env.DODEX_CHECK_OUT;
 const [LYRA, BORAK] = JSON.parse(process.env.DODEX_CHECK_TITLES);
@@ -24,6 +26,11 @@ const until = async (get, ok, ms) => {
   return value;
 };
 const text = (read) => (read?.lines ?? []).map((l) => l.text).join(' | ');
+
+const show = (page) => fs.writeFileSync(path.join(out, 'page.txt'), page);
+/** Change la taille d'affichage de Windows tout de suite, comme dans ses paramètres. */
+const setScale = (step) => execFileSync('powershell.exe', ['-NoProfile', '-Command',
+  `Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d);'; [W.U]::SystemParametersInfo(0x9F, ${step}, [IntPtr]::Zero, 1)`]);
 
 async function run() {
   await app.whenReady();
@@ -64,7 +71,46 @@ async function run() {
     }
     const shown = await until(() => js(`document.querySelector('#capture-level')?.value ?? null`), (v) => v === '187', 40000);
     check('le niveau se remplit seul dans la fenêtre de relecture', shown === '187', shown);
+
+    // Le joueur ouvre ses panneaux dans le jeu, l'un après l'autre
+    const dialog = () => js(`document.querySelector('[role=dialog]')?.innerText ?? ''`);
+    show('quetes');
+    const asked = await until(dialog, (t) => t.includes(`Ces ${QUESTS.length} quêtes sont-elles terminées`), 30000);
+    check(`${QUESTS.length} quêtes lues et soumises au joueur`, asked.includes(`Ces ${QUESTS.length} quêtes`), asked);
+    await click(`[...document.querySelectorAll('button')].find((b) => /Toutes terminées/.test(b.innerText))`);
+    show('inventaire');
+    const kamas = await until(() => js(`document.querySelector('#capture-kamas')?.value ?? null`), (v) => v === '12345678', 30000);
+    check('les kamas se remplissent seuls', kamas === '12345678', kamas);
+    const icons = await until(dialog, (t) => t.includes(`${QUANTITIES.length} icônes lues`), 30000);
+    check(`${QUANTITIES.length} icônes lues dans l’inventaire`, icons.includes(`${QUANTITIES.length} icônes lues`), icons);
+    show('reduire');
+    const reduced = await until(dialog, (t) => t.includes('est réduite'), 15000);
+    check('jeu réduit : le message le dit', reduced.includes('est réduite'), reduced);
+    show('agrandir');
+    const back = await until(dialog, (t) => t.includes('Lecture en cours'), 15000);
+    check('jeu rouvert : la lecture reprend', back.includes('Lecture en cours'), back);
+    await click(`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Valider')`);
+    await sleep(800);
+    const saved = await js(`Object.values(localStorage).map((v) => { try { return JSON.parse(v); } catch { return null; } }).find((v) => Array.isArray(v) && v[0]?.completedQuestIds)?.find((p) => p.name === 'Lyra')`);
+    check('Valider enregistre niveau et quêtes', saved?.level === 187 && QUESTS.every(([id]) => saved.completedQuestIds.includes(id)), saved && { level: saved.level, quests: saved.completedQuestIds.length });
   }
+  await sleep(500);
+
+  // Taille d'affichage de Windows : 100, 125 puis 150 %
+  for (const [step, scale] of [[0, 1], [1, 1.25], [2, 1.5]]) {
+    setScale(step);
+    const seen = await until(async () => screen.getPrimaryDisplay().scaleFactor, (v) => v === scale, 6000);
+    if (seen !== scale) { console.log(`INFO  affichage à ${scale * 100} % non applicable ici (${seen})`); continue; }
+    await sleep(1500);
+    const read = await until(() => api('readDofusWindow', { title: of('Lyra')?.MainWindowTitle, id: of('Lyra')?.Id, fresh: true }), (v) => v?.status === 'read', 20000);
+    const quantities = read?.grids?.[0]?.slots.map((s) => s.qty) ?? [];
+    const right = quantities.filter((q, i) => q === QUANTITIES[i]).length;
+    // null ou « au moins » : à vérifier par le joueur. Seul un nombre faux donné pour sûr est une erreur
+    const wrong = quantities.flatMap((q, i) => (typeof q === 'number' && q !== QUANTITIES[i] ? [[QUANTITIES[i], q]] : []));
+    console.log(`INFO  affichage à ${scale * 100} % : ${quantities.length} cases, ${right} quantités justes, ${wrong.length} fausses ${JSON.stringify(wrong)}`);
+    check(`affichage à ${scale * 100} % : ${QUANTITIES.length} cases, aucune quantité fausse`, quantities.length === QUANTITIES.length && !wrong.length && text(read).includes('Inventaire'), { status: read?.status, quantities, text: text(read) });
+  }
+  setScale(0);
   await api('stopDofusReading');
   const image = await main.webContents.capturePage();
   fs.writeFileSync(path.join(out, 'dodex.png'), image.toPNG());
@@ -76,7 +122,7 @@ async function run() {
   }
 }
 
-const limit = setTimeout(() => { console.log('ECHEC délai dépassé'); app.exit(1); }, 150000);
+const limit = setTimeout(() => { console.log('ECHEC délai dépassé'); app.exit(1); }, 240000);
 run().catch((err) => check('essai mené au bout', false, err.stack)).finally(() => {
   clearTimeout(limit);
   console.log(failed ? `${failed} échec(s)` : 'Tout est bon');

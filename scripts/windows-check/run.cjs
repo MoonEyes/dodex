@@ -23,7 +23,7 @@ async function main() {
   fs.renameSync(path.join(dofus, path.basename(electron)), exe);
   await Promise.all(TITLES.map((title, i) => new Promise((resolve, reject) => {
     const game = start(exe, ['--no-sandbox', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-      `--user-data-dir=${path.join(out, `jeu-${i}`)}`, path.join(__dirname, 'game.cjs'), title, i ? '42' : '187']);
+      `--user-data-dir=${path.join(out, `jeu-${i}`)}`, path.join(__dirname, 'game.cjs'), title, i ? '42' : '187'], { DODEX_CHECK_OUT: out });
     game.stdout.on('data', (d) => {
       if (String(d).includes('PRET')) resolve();
       if (String(d).includes('SAISIE')) console.log(`INFO  reçu par ${title.split(' - ')[0]} : ${String(d).trim()}`);

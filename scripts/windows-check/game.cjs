@@ -1,17 +1,27 @@
-// Fausse fenêtre Dofus : titre et niveau en arguments. Affiche ce qui est tapé, pour vérifier /travel.
+// Fausse fenêtre Dofus : titre et niveau en arguments. Affiche le panneau demandé par app.cjs et répète ce qui est tapé.
 const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pages } = require('./panels.cjs');
+
 const [title, level] = process.argv.slice(-2);
 app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ x: 0, y: 0, width: 1400, height: 860, title, autoHideMenuBar: true });
+  const win = new BrowserWindow({ x: 0, y: 0, width: 1180, height: 680, title, autoHideMenuBar: true });
   win.on('page-title-updated', (e) => e.preventDefault());
   win.webContents.on('console-message', (_e, _level, message) => console.log(message));
-  const name = title.split(' - ')[0];
-  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<body style="margin:0;background:#262a24;color:#fff;font:22px Arial">
-    <div style="margin:60px auto;width:600px;background:#33382f;padding:20px"><h1 style="font-size:28px">${name}</h1><p>Niveau ${level}</p>
-    <input autofocus style="font:20px Arial;width:500px"><p id="tick" style="color:#555">.</p></div>
-    <script>document.querySelector('input').addEventListener('input', (e) => console.log('SAISIE ' + e.target.value));
-    document.querySelector('input').focus();
-    let n = 0; setInterval(() => { tick.textContent = '.'.repeat(1 + n++ % 3); }, 300)</script>`)}`);
+  const show = (name) => win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(pages[name](title.split(' - ')[0], level))}`);
+  await show('perso');
   console.log('PRET');
+  if (level !== '187') return;
+  const order = path.join(process.env.DODEX_CHECK_OUT, 'page.txt');
+  let last = '';
+  setInterval(() => {
+    const wanted = fs.existsSync(order) ? fs.readFileSync(order, 'utf8') : '';
+    if (!wanted || wanted === last) return;
+    last = wanted;
+    if (wanted === 'reduire') win.minimize();
+    else if (wanted === 'agrandir') win.restore();
+    else show(wanted);
+  }, 200);
 });
