@@ -82,6 +82,17 @@ export function createMatcher(entries: readonly (readonly [number, string, ...un
   };
 }
 
+/** Retrouve un nom dont la fin est cachée par une icône ou passée à la ligne : au moins trois mots, et un seul nom possible. */
+function createStartMatcher(entries: readonly (readonly [number, string, ...unknown[]])[]): (text: string) => number | null {
+  const names = entries.map(([id, name]) => [id, normalize(name)] as const);
+  return (text) => {
+    const start = normalize(text);
+    if (start.length < 14 || start.split(' ').length < 3) return null;
+    const found = names.filter(([, name]) => name.startsWith(start));
+    return found.length === 1 ? found[0][0] : null;
+  };
+}
+
 function toNumber(text: string): number {
   return Number(digits(text));
 }
@@ -205,18 +216,22 @@ function readRows(lines: CaptureLine[], match: (text: string) => number | null):
  * Liste « Quêtes suivies » affichée en permanence sur le bord gauche de l'écran de jeu. Son titre est petit et souvent
  * mal lu : des noms de quêtes alignés contre le bord suffisent, sauf si la fenêtre « Quêtes » est ouverte.
  */
-function readFollowed(lines: CaptureLine[], match: (text: string) => number | null) {
+function readFollowed(lines: CaptureLine[], match: (text: string) => number | null, matchStart: (text: string) => number | null) {
   const found = { ids: [] as number[], lines: new Set<CaptureLine>() };
   const title = lines.find((l) => /\bquetes suivies\b/.test(normalize(l.text)));
   const journal = lines.some((l) => QUESTS_TITLE.test(normalize(l.text)));
   const edge = Math.max(0, ...lines.map((l) => l.x1)) * 0.05;
-  const named = lines.flatMap((line) => {
-    const aligned = title ? line.y0 > title.y0 && line.x0 >= title.x0 - (title.x1 - title.x0) && line.x0 <= title.x1 : line.x0 < edge;
-    const id = aligned ? match(line.text) : null;
+  const column = lines.filter((l) => (title ? l.y0 > title.y0 && l.x0 >= title.x0 - (title.x1 - title.x0) && l.x0 <= title.x1 : l.x0 < edge));
+  const find = (among: CaptureLine[], by: typeof match) => among.flatMap((line) => {
+    const id = by(line.text);
     return id === null ? [] : [{ line, id }];
   });
+  const named = find(column, match);
   if (!title && (journal || new Set(named.map((n) => n.id)).size < 2)) return found;
-  found.ids = named.map((n) => n.id);
+  // Un nom coupé doit commencer sous un nom entier : les objectifs, eux, sont en retrait
+  const starts = named.map((n) => n.line.x0);
+  named.push(...find(column.filter((l) => starts.some((x) => Math.abs(l.x0 - x) <= (l.y1 - l.y0) / 2)), matchStart));
+  found.ids = [...new Set(named.map((n) => n.id))];
   // Les objectifs écrits sous chaque nom citent des objets et des monstres : toute la colonne est mise de côté
   const right = Math.max(title?.x1 ?? 0, ...named.map((n) => n.line.x1));
   const left = Math.min(title?.x0 ?? Infinity, ...named.map((n) => n.line.x0));
@@ -319,6 +334,7 @@ export const windowKey = (w: DofusWindowInfo) => `${w.Id}|${w.MainWindowTitle}`;
 
 export function createReader(catalog: CaptureCatalog) {
   const matchQuest = createMatcher(catalog.quests);
+  const matchQuestStart = createStartMatcher(catalog.quests);
   // Deux ou trois lettres se lisent partout dans le décor
   const matchAchievement = createMatcher(catalog.achievements.filter(([, name]) => name.length > 3));
   // « Inventaire » et « Sac » sont aussi des objets, mais à l'écran ce sont des titres
@@ -327,7 +343,7 @@ export function createReader(catalog: CaptureCatalog) {
 
   /** Reconnaît seul le panneau affiché et ajoute ce qu'il prouve aux relevés précédents. */
   return function read(lines: CaptureLine[], findings: CaptureFindings, characterName: string, questTab: CaptureReading['questTab'] = null, grids: CaptureArea[] = []): CaptureFindings {
-    const followed = readFollowed(lines, matchQuest);
+    const followed = readFollowed(lines, matchQuest, matchQuestStart);
     // Une quête suivie à l'écran est commencée, quel que soit le panneau ouvert à côté
     let next = { ...findings, level: readLevel(lines, characterName) ?? findings.level };
     if (followed.ids.length) next = settleQuests(next, followed.ids, [], []);

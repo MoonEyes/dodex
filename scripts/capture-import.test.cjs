@@ -102,6 +102,15 @@ test('quêtes suivies au titre illisible : reconnues au bord gauche, leurs objet
   assert.deepEqual(readAll([[...tabs, at('Le conquérant', 4, 5), at('Offrande à Fako', 6, 5)]]).activeQuests, []);
 });
 
+test('quête suivie au nom coupé : reconnue si un seul nom commence ainsi, jamais depuis un objectif', () => {
+  const read = createReader({ ...small, quests: [...small.quests, [5, 'Des donjons, encore des donjons', []], [6, 'Avis de recherche : Arakne', []], [7, 'Avis de recherche : Bouftou', []]] });
+  const followed = (...lines) => read([at('QUÊTES SUIVIES (5)', 0, 40), ...lines], NO_FINDINGS, 'Lyra').activeQuests;
+  assert.deepEqual(followed(at('Le conquérant', 1, 19), at('Des donjons, encore des', 3, 17)), [1, 5]);
+  assert.deepEqual(followed(at('Le conquérant', 1, 19), at('Des donjons, encore des', 3, 44)), [1]);
+  assert.deepEqual(followed(at('Le conquérant', 1, 19), at('Avis de recherche :', 3, 19), at('Des donjons', 5, 19)), [1]);
+  assert.deepEqual(followed(at('Des donjons, encore des', 3, 19)), []);
+});
+
 test('défauts vus sur des images réelles : montant abîmé, badge collé, objets au concasseur', () => {
   // Le vrai montant, 241 421, est lu avec son symbole en chiffre de trop. Plus abîmé, ne pas se rabattre sur la valeur estimée
   assert.equal(readAll([[at('Inventaire', 0, 600), at('340 830%', 9, 700), at('241 4214', 11, 720)]]).kamas, 241421);
