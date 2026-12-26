@@ -31,8 +31,9 @@ const isSpot = withFields({
   detail: optional(isString), boss: optional(isString), quest: optional(isNumber), zone: optional(isNumber),
 });
 
-/** Données par personnage enregistrées hors du profil, avec la forme que leur écran sait lire. Toute nouvelle donnée à conserver s'ajoute ici. */
-const PROFILE_DATA: [key: (id: string) => string, ok: Check][] = [
+type ProfileData = [key: (id: string) => string, ok: Check];
+/** Données que connaissait une sauvegarde sans `covers`. Liste figée : ne rien y ajouter. */
+const FIRST_PROFILE_DATA: ProfileData[] = [
   [(id) => `dodex_ocre_counts_${id}`, recordOf(between(0, 99), BY_ID)],
   [(id) => `dodex_wanted_captured_${id}`, arrayOf(isString)],
   [(id) => `dodex_shopping_list_${id}`, arrayOf(isShoppingItem)],
@@ -43,8 +44,13 @@ const PROFILE_DATA: [key: (id: string) => string, ok: Check][] = [
   [(id) => `dodex_beginner_milestones_${id}`, arrayOf(isString)],
   [(id) => `dodex.models.${id}`, recordOf(isNumber, BY_ID)],
   [(id) => `dodex.atlas.v1.${id}.pins`, arrayOf(isSpot)],
+];
+/** Données par personnage enregistrées hors du profil, avec la forme que leur écran sait lire. Toute nouvelle donnée à conserver s'ajoute ici. */
+const PROFILE_DATA: ProfileData[] = [
+  ...FIRST_PROFILE_DATA,
   [companionKey, isCompanionMemory],
 ];
+const dataName = ([key]: ProfileData) => key('');
 
 const isColor: Check = (v) => isString(v) && /^#[0-9a-f]{6}$/i.test(v as string);
 /** Réglages connus. Un réglage inconnu ou mal formé est ignoré : celui de ce PC est gardé. */
@@ -89,6 +95,8 @@ export interface Backup {
   comfort: Record<string, string>;
   /** Vrai à partir de la version 3 si rien n'est illisible : une donnée absente l'était aussi sur le PC sauvegardé. */
   complete: boolean;
+  /** Données par personnage que la sauvegarde connaissait, présentes ou non. */
+  covers: string[];
   /** Champs absents ou mal formés de chaque personnage : à la restauration, ceux de ce PC sont gardés. */
   damagedFields: Record<string, string[]>;
   /** Un personnage du fichier est illisible : ceux de ce PC absents de la sauvegarde sont gardés. */
@@ -209,6 +217,8 @@ export function createBackup(profiles: CharacterProfile[], settings: AppSettings
     customGuides,
     builds: readBuilds().filter((b) => b.isMine),
     extras,
+    // Une donnée absente du fichier n'est effacée à la restauration que si le fichier la connaissait
+    covers: PROFILE_DATA.map(dataName),
     comfort,
     // Une donnée locale illisible manque au fichier : elle ne doit pas passer pour absente
     ...(partial ? { partial } : {}),
@@ -311,6 +321,7 @@ export function parseBackup(file: unknown): Backup | null {
       Object.entries(isObject(data.comfort) ? data.comfort : {}).filter(([name, raw]) => isComfort(name, raw, profiles))
     ),
     complete: isNumber(data.version) && data.version >= 3 && isObject(data.extras) && !damaged,
+    covers: data.covers === undefined ? FIRST_PROFILE_DATA.map(dataName) : listOf<string>(data.covers, isString),
     damagedFields,
     lostProfile,
   };
@@ -345,7 +356,7 @@ export function restoreBackup(
 
   const changes = new Map<string, string | null>();
   if (backup.complete) {
-    for (const p of backup.profiles) for (const [name] of PROFILE_DATA) changes.set(name(p.id), null);
+    for (const p of backup.profiles) for (const entry of PROFILE_DATA) if (backup.covers.includes(dataName(entry))) changes.set(entry[0](p.id), null);
   }
   // Le thème restauré serait aussitôt remplacé par l'ambiance automatique, sauf si le joueur l'avait gardée
   if (backup.settings.themePreset || backup.settings.accentColor) changes.set(AMBIANCE, '0');

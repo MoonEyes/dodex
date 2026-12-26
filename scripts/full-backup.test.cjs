@@ -145,10 +145,12 @@ test('restoring keeps the local API keys and local guides', t => {
   assert.deepEqual(JSON.parse(store.get(STATE_KEYS.customGuides)), restored.customGuides);
 });
 test('a complete backup clears stale data of the restored characters only', t => {
+  storage(t);
   const local = { ...data, dodex_char_todos_p2: '[]' };
   const extras = { dodex_ocre_counts_p1: '{"7":1}' };
+  const { covers } = createBackup([profile], settings, []);
   const complete = storage(t, local);
-  restore(parseBackup({ version: 3, profiles: [profile], extras }));
+  restore(parseBackup({ version: 3, profiles: [profile], extras, covers }));
   assert.deepEqual([...complete.keys()].filter(k => !Object.values(STATE_KEYS).includes(k)).sort(),
     ['dodex_char_todos_p2', 'dodex_hdv_prices_v1', 'dodex_ocre_counts_p1']);
   assert.equal(complete.get('dodex_ocre_counts_p1'), '{"7":1}');
@@ -325,6 +327,28 @@ test('each saved data must have the exact shape its screen reads, or this comput
     restore(backup);
     assert.equal(store.get(name), data[name], `${name} ${raw}`);
   }
+});
+
+test('a backup made before a kind of data existed never erases it', t => {
+  const { dodex_companion_p1: companion, dodex_ocre_counts_p1: ocre, ...older } = data;
+  storage(t, older);
+  const { covers, ...old } = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  assert.ok(covers.includes('dodex_companion_'));
+
+  let store = storage(t, data);
+  assert.equal(parseBackup(old).complete, true);
+  restore(parseBackup(old));
+  assert.equal(store.get('dodex_companion_p1'), companion, 'inconnue de l’ancien fichier : gardée');
+  assert.equal(store.get('dodex_ocre_counts_p1'), undefined, 'connue et vide : effacée comme avant');
+
+  store = storage(t, data);
+  restore(parseBackup({ ...old, covers }));
+  assert.equal(store.get('dodex_companion_p1'), undefined, 'connue et vide dans un fichier récent');
+
+  store = storage(t, data);
+  restore(parseBackup({ ...old, covers: 'abîmé' }));
+  assert.equal(store.get('dodex_companion_p1'), companion);
+  assert.equal(store.get('dodex_ocre_counts_p1'), ocre);
 });
 
 test('an explicitly empty data replaces the local one', t => {
