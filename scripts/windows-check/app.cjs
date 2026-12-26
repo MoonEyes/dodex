@@ -69,10 +69,10 @@ async function run() {
   const image = await main.webContents.capturePage();
   fs.writeFileSync(path.join(out, 'dodex.png'), image.toPNG());
 
-  for (const title of [LYRA, BORAK]) {
-    const sent = await api('travel', { x: 4, y: -19, autoSend: true, preferredTitle: title, autoConfirm: false, chatKey: ' ' });
-    console.log(`INFO  /travel vers ${title} : ${JSON.stringify(sent)}`);
-    if (sent.status === 'sent') check(`/travel vise bien ${title}`, sent.targetWindow === title, sent);
+  // Dernier cas : titre enregistré par une ancienne version, accent abîmé et autre numéro de version du jeu
+  for (const [title, saved] of [[LYRA, LYRA], [BORAK, BORAK], [LYRA, 'Lyra - Cr\ufffd - 3.6.0.0 - Release']]) {
+    const sent = await api('travel', { x: 4, y: -19, autoSend: true, preferredTitle: saved, autoConfirm: false, chatKey: ' ' });
+    check(`/travel pour « ${saved} » vise ${title}`, sent.status === 'sent' && sent.targetWindow === title, sent);
   }
 }
 
