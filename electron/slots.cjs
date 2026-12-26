@@ -10,6 +10,10 @@ const SURE_DIGIT = 0.86;
 const SURE_AMONG_FEW = 0.93;
 const MAYBE_DIGIT = 0.45;
 const BLOCKS = 10;
+const FINE_BLOCKS = 8;
+// Haut de la case où s'affiche la quantité, et largeur de la fenêtre en rayons de l'icône
+const QUANTITY = 0.25;
+const REACH = 4.4;
 // En dessous, les chiffres sont trop petits pour être lus sans erreur
 const READABLE_SIDE = 48;
 
@@ -200,61 +204,92 @@ function gridAt({ upright, level, squares }, width, height, like) {
   return { side: Math.floor(side), columns: columns.count, rows: rows.count, cells };
 }
 
-/**
- * Empreinte d'une case : par bloc, la part d'icône et sa couleur. Le fond, estimé sur le pourtour, compte pour zéro,
- * donc une case colorée selon la rareté ou surlignée donne la même empreinte. Le cadre `digits` de la quantité est
- * ignoré. `null` si la case est vide.
- */
-function fingerprint(pixels, width, cell, side, digits = null) {
-  const inset = Math.max(2, Math.round(side * 0.07));
-  const from = inset;
-  const span = side - 2 * inset;
+/** Fond de la case, estimé sur son pourtour. */
+function backOf(pixels, width, cell, side, inset) {
   const ring = [[], [], []];
-  for (let k = from; k < side - inset; k += 1) {
-    for (const [x, y] of [[k, from], [k, side - inset - 1], [from, k], [side - inset - 1, k]]) {
+  for (let k = inset; k < side - inset; k += 1) {
+    for (const [x, y] of [[k, inset], [k, side - inset - 1], [inset, k], [side - inset - 1, k]]) {
       const p = ((cell.y + y) * width + cell.x + x) * 4;
       for (let c = 0; c < 3; c += 1) ring[c].push(pixels[p + c]);
     }
   }
-  const back = ring.map(median);
-  const shares = new Float32Array(span * span);
-  let ink = 0;
-  let sumX = 0;
-  let sumY = 0;
-  for (let y = 0; y < span; y += 1) for (let x = 0; x < span; x += 1) {
-    if (digits && x + from >= digits.x0 && x + from <= digits.x1 && y + from >= digits.y0 && y + from <= digits.y1) continue;
-    const p = ((cell.y + from + y) * width + cell.x + from + x) * 4;
-    const far = Math.abs(pixels[p] - back[0]) + Math.abs(pixels[p + 1] - back[1]) + Math.abs(pixels[p + 2] - back[2]);
-    const share = Math.min(1, Math.max(0, (far - 36) / 60));
-    shares[y * span + x] = share;
-    ink += share;
-    sumX += share * (x + 0.5);
-    sumY += share * (y + 0.5);
-  }
-  if (ink < span * span * 0.05) return null;
+  return ring.map(median);
+}
 
-  // Blocs centrés sur l'icône et fondus entre voisins : une case mal cadrée d'un point garde la même empreinte
+/** Répartit les parts d'icône en blocs, centrés sur `middle` et fondus entre voisins. */
+function toBlocks(pixels, width, cell, inset, span, shares, blocks, step, middle) {
   const weights = (center) => Array.from({ length: span }, (_, i) => {
-    const at = ((i + 0.5 - center) * BLOCKS) / span + BLOCKS / 2 - 0.5;
+    const at = (i + 0.5 - center) / step + blocks / 2 - 0.5;
     const low = Math.floor(at);
-    return [[low, 1 - (at - low)], [low + 1, at - low]].filter(([b, w]) => b >= 0 && b < BLOCKS && w > 0);
+    return [[low, 1 - (at - low)], [low + 1, at - low]].filter(([b, w]) => b >= 0 && b < blocks && w > 0);
   });
-  const columns = weights(sumX / ink);
-  const rows = weights(sumY / ink);
-  const sums = new Float64Array(BLOCKS * BLOCKS * 4);
-  const full = (span / BLOCKS) ** 2;
+  const columns = weights(middle.x);
+  const rows = weights(middle.y);
+  const sums = new Float64Array(blocks * blocks * 4);
+  const full = step * step;
   for (let y = 0; y < span; y += 1) for (let x = 0; x < span; x += 1) {
     const share = shares[y * span + x];
     if (!share) continue;
-    const p = ((cell.y + from + y) * width + cell.x + from + x) * 4;
+    const p = ((cell.y + inset + y) * width + cell.x + inset + x) * 4;
     for (const [by, wy] of rows[y]) for (const [bx, wx] of columns[x]) {
-      const b = (by * BLOCKS + bx) * 4;
+      const b = (by * blocks + bx) * 4;
       const w = wy * wx * share;
       sums[b] += w * 255;
       for (let c = 0; c < 3; c += 1) sums[b + 1 + c] += w * pixels[p + c];
     }
   }
   return Array.from(sums, (v) => Math.min(255, Math.round(v / full)));
+}
+
+/** Parts d'icône (0 = fond) entre les lignes `top` et le bas, hors du cadre `skip`, avec leur centre. */
+function inkOf(pixels, width, cell, inset, span, back, { floor, ramp, top = 0, skip = null }) {
+  const shares = new Float32Array(span * span);
+  let ink = 0;
+  let sumX = 0;
+  let sumY = 0;
+  for (let y = Math.max(0, Math.floor(top)); y < span; y += 1) {
+    // La première ligne gardée ne compte que pour sa part sous la limite
+    const edge = Math.min(1, y + 1 - top);
+    for (let x = 0; x < span; x += 1) {
+      if (skip && x + inset >= skip.x0 && x + inset <= skip.x1 && y + inset >= skip.y0 && y + inset <= skip.y1) continue;
+      const p = ((cell.y + inset + y) * width + cell.x + inset + x) * 4;
+      const far = Math.abs(pixels[p] - back[0]) + Math.abs(pixels[p + 1] - back[1]) + Math.abs(pixels[p + 2] - back[2]);
+      const share = Math.min(1, Math.max(0, (far - floor) / ramp)) * edge;
+      shares[y * span + x] = share;
+      ink += share;
+      sumX += share * (x + 0.5);
+      sumY += share * (y + 0.5);
+    }
+  }
+  return { shares, ink, middle: { x: sumX / ink, y: sumY / ink } };
+}
+
+/**
+ * Empreinte d'une case, en deux parties : par bloc, la part d'icône et sa couleur. Le fond, estimé sur le pourtour,
+ * compte pour zéro. `null` si la case est vide.
+ * Les 400 premières valeurs sont l'ancienne empreinte : elles servent seulement à relire les réponses déjà données.
+ * Les 256 suivantes servent à reconnaître : la zone de la quantité est toujours écartée, et l'icône est ramenée à la
+ * même position et à la même taille, pour qu'un défilement ou une autre taille de cases ne change presque rien.
+ */
+function fingerprint(pixels, width, cell, side, digits = null) {
+  const inset = Math.max(2, Math.round(side * 0.07));
+  const span = side - 2 * inset;
+  const back = backOf(pixels, width, cell, side, inset);
+  const old = inkOf(pixels, width, cell, inset, span, back, { floor: 36, ramp: 60, skip: digits });
+  if (old.ink < span * span * 0.05) return null;
+  const coarse = toBlocks(pixels, width, cell, inset, span, old.shares, BLOCKS, span / BLOCKS, old.middle);
+
+  // Quantité en bas des cases : la zone fixe du haut ne la couvre pas, son cadre est écarté aussi
+  const low = digits && digits.y0 > side / 2 ? digits : null;
+  const { shares, ink, middle } = inkOf(pixels, width, cell, inset, span, back, { floor: 10, ramp: 240, top: side * QUANTITY - inset, skip: low });
+  if (!ink) return coarse;
+  let spread = 0;
+  for (let y = 0; y < span; y += 1) for (let x = 0; x < span; x += 1) {
+    spread += shares[y * span + x] * ((x + 0.5 - middle.x) ** 2 + (y + 0.5 - middle.y) ** 2);
+  }
+  // La fenêtre suit l'étendue de l'icône, pas la taille de la case
+  const step = (Math.max(1, Math.sqrt(spread / ink)) * REACH) / FINE_BLOCKS;
+  return coarse.concat(toBlocks(pixels, width, cell, inset, span, shares, FINE_BLOCKS, step, middle));
 }
 
 /**

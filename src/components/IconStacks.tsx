@@ -145,7 +145,7 @@ export const IconStacks: React.FC<IconStacksProps> = ({ stacks: all, catalog, re
           </div>
           {open.atLeast && <span style={{ fontSize: 11, color: DOUBT }}>Deux lectures n'ont pas donné le même nombre : tu en as au moins {open.qty}. Saisis la quantité pour corriger.</span>}
           {open.itemId !== null && twins.has(open.itemId) && (
-            <span style={{ fontSize: 11, color: DOUBT }}>D'autres objets ont la même icône : vérifie que c'est bien « {names.get(open.itemId)} ».</span>
+            <span style={{ fontSize: 11, color: DOUBT }}>D'autres objets ont la même icône, ou presque : vérifie que c'est bien « {names.get(open.itemId)} ».</span>
           )}
         </div>
       )}

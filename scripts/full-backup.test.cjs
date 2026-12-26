@@ -455,3 +455,16 @@ test('unreadable icon prints never replace those learned on this computer', t =>
   restore(parseBackup(file));
   assert.equal(store.get(name), learned(1));
 });
+
+test('icon prints of both formats survive backup and restore', t => {
+  const name = 'dodex_icon_prints_v1';
+  const entry = (id, size) => [id, btoa(String.fromCharCode(id).repeat(size))];
+  const raw = JSON.stringify([entry(77, 400), entry(78, 256)]);
+  storage(t, { ...data, [name]: raw });
+  const file = JSON.parse(JSON.stringify(createBackup([profile], settings, [])));
+  const store = storage(t, {});
+  const backup = parseBackup(file);
+  assert.equal(backup.complete, true);
+  restore(backup);
+  assert.equal(store.get(name), raw);
+});

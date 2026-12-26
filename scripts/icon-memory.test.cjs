@@ -117,3 +117,78 @@ test('une pile retirée ne revient pas, une quantité saisie n’est pas relue',
   assert.equal(stacks.length, 2);
   assert.deepEqual(totals(name(stacks, 1, 2)), [[2, 9, false]]);
 });
+
+// --- Empreinte fine : vraie lecture d'icônes dessinées (formes lissées, aucune image de jeu) ---
+
+const { fingerprint } = require('../electron/slots.cjs');
+const { distance, lookalikeIcons } = mod.exports;
+
+/** Case de `side` points, décalée de `dx`, `dy` fraction de point : un disque, un carré et un signe `mark`. */
+function cell(side, { dx = 0, dy = 0, mark = 0, back = 58 } = {}) {
+  const width = side + 4;
+  const pixels = Buffer.alloc(width * width * 4, back);
+  const inside = [
+    (x, y) => ((x - 0.45) ** 2 + (y - 0.6) ** 2 < 0.22 ** 2 ? [40, 170, 220] : null),
+    (x, y) => (x > 0.52 && x < 0.76 && y > 0.36 && y < 0.58 ? [200, 120, 40] : null),
+    (x, y) => (mark && Math.abs(x - 0.4 - mark * 0.06) < 0.05 && Math.abs(y - 0.62) < 0.07 ? [30, 30, 240] : null),
+  ].reverse();
+  for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
+    const sum = [0, 0, 0];
+    for (let s = 0; s < 16; s += 1) {
+      const u = (x - dx + ((s % 4) + 0.5) / 4) / side;
+      const v = (y - dy + (Math.floor(s / 4) + 0.5) / 4) / side;
+      const colour = inside.map((shape) => shape(u, v)).find(Boolean) ?? [back, back, back];
+      colour.forEach((c, i) => { sum[i] += c / 16; });
+    }
+    pixels.set(sum.map(Math.round), ((y + 2) * width + x + 2) * 4);
+  }
+  return fingerprint(pixels, width, { x: 2, y: 2 }, side);
+}
+const VIEWS = [[64, {}], [64, { dx: 0.4, dy: 0.7 }], [64, { dy: 0.5 }], [52, {}], [86, { dx: 0.3 }]];
+const learnt = (id, print) => learnIcons([], name(read([], [slot(print, 1)]), id));
+
+test('après un défilement ou à une autre taille : l’objet nommé est reconnu, celui au petit signe différent est demandé', () => {
+  const memory = learnt(1, cell(64, { mark: 1 }));
+  for (const [side, at] of VIEWS) {
+    const [same, other] = read([], [slot(cell(side, { ...at, mark: 1 }), 7), slot(cell(side, { ...at, mark: 3 }), 7)], memory);
+    assert.equal(same.itemId, 1, `${side} ${JSON.stringify(at)}`);
+    assert.equal(other.itemId, null, `${side} ${JSON.stringify(at)}`);
+  }
+});
+
+test('une réponse d’avant, sans empreinte fine, sert toujours, et la nouvelle la remplace', () => {
+  const print = cell(64);
+  const before = memory([1, print.slice(0, 400)]);
+  assert.ok(isLearned(before[0]));
+  assert.equal(read([], [slot(print, 3)], before)[0].itemId, 1);
+  assert.deepEqual(read([], [slot(cell(52), 3)], before)[0].guesses, [1]);
+  const after = learnIcons(before, name(read([], [slot(print, 3)], before), 1));
+  assert.equal(after.length, 1);
+  assert.equal(Buffer.from(after[0][1], 'base64').length, 256);
+  assert.ok(after.every(isLearned));
+  assert.equal(read([], [slot(cell(52), 3)], after)[0].itemId, 1);
+  // Une réponse d'avant corrigée sur la même image ne reste pas à côté de la nouvelle
+  assert.deepEqual(learnIcons(before, name(read([], [slot(print, 3)]), 2)).map((e) => e[0]), [2]);
+});
+
+test('après un défilement, les cases revues ne font pas de nouvelles piles', () => {
+  const shots = (at) => [0, 1, 2, 3].map((mark) => slot(cell(64, { ...at, mark }), 10 + mark));
+  const stacks = read(read([], shots({}).slice(0, 4)), shots({ dy: 0.5 }).slice(1));
+  assert.equal(stacks.length, 4);
+  assert.ok(stacks.slice(1).every((s) => s.shots.length === 2));
+});
+
+test('une case arrivée par le défilement n’est pas fondue dans une pile sortie de l’écran, même à l’image identique', () => {
+  // Images franchement différentes, sauf la dernière, identique à la première
+  const of = (n) => slot(print(20, 150, n * 20), 1);
+  const stacks = read(read([], [0, 1, 2, 3, 4].map(of)), [1, 2, 3, 4].map(of).concat(of(0)));
+  assert.equal(stacks.length, 6);
+  assert.deepEqual(stacks.map((s) => s.shots.length), [1, 2, 2, 2, 2, 1]);
+});
+
+test('les images presque identiques à une autre sont toujours demandées', () => {
+  assert.ok(lookalikeIcons.size > 500);
+  const [icon] = lookalikeIcons;
+  const items = { items: [[1, 'Sosie', icon], [2, 'Seul', 11]] };
+  assert.deepEqual([...twinItems(items)], [1]);
+});
