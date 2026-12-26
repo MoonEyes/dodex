@@ -58,7 +58,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [typed, setTyped] = useState<{ level?: string; kamas?: string }>({});
   const [confirmed, setConfirmed] = useState(false);
   const lastKey = useRef('');
-  const liveKey = useRef('');
+  // Change à chaque passage d'une fenêtre à l'autre, même si la première revient ensuite
+  const generation = useRef(0);
   const validating = useRef(false);
 
   // Lire un autre personnage mélangerait leurs progressions : sans certitude, c'est au joueur de choisir
@@ -83,7 +84,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
 
   // Avant l'affichage, pour qu'aucun clic ni aucune lecture en retard ne touche au brouillon d'une autre fenêtre
   useLayoutEffect(() => {
-    liveKey.current = sourceKey;
+    generation.current += 1;
     // Autre fenêtre, ou jeu relancé : ce qui a été lu avant n'appartient peut-être pas au même personnage
     if (sourceKey && lastKey.current && lastKey.current !== sourceKey) {
       setFindings(NO_FINDINGS);
@@ -97,7 +98,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setDim(0);
     }
     if (sourceKey) lastKey.current = sourceKey;
-    return () => { liveKey.current = ''; };
+    return () => { generation.current += 1; };
   }, [sourceKey]);
 
   useEffect(() => {
@@ -108,13 +109,14 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     }
     let active = true;
     let fresh = true;
+    const started = generation.current;
     const readLines = createReader(catalog);
     const showsItemName = createNameSpotter(catalog);
     const recognize = createRecognizer(loadIconMemory());
     (async () => {
       while (active) {
         const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, handle, fresh }).catch(() => null);
-        if (!active || liveKey.current !== sourceKey) return;
+        if (!active || generation.current !== started) return;
         if (reading?.status === 'read') {
           fresh = false;
           const lines = reading.lines ?? [];
@@ -180,12 +182,13 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     }
   };
   const saveDraft = async (from: DofusWindowInfo) => {
+    const started = generation.current;
     const list = async () => await window.krosmoAPI?.listDofusWindows().catch(() => []) ?? [];
     // Sur un PC chargé, la première réponse peut arriver trop tard et la liste être vide
     let open = await list();
     if (!open.length) open = await list();
     // Fermé, ou passé à une autre fenêtre pendant la vérification : ce brouillon ne vaut plus
-    if (liveKey.current !== windowKey(from)) return;
+    if (generation.current !== started) return;
     const found = checkDofusWindow(open, from);
     if (found !== 'same') {
       setStatus(found);
