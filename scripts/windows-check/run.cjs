@@ -31,10 +31,60 @@ async function main() {
     game.on('error', reject);
     setTimeout(() => reject(new Error(`fausse fenêtre absente : ${title}`)), 40000).unref();
   })));
+  if (process.env.DODEX_CHECK_EXE) return checkInstalled(process.env.DODEX_CHECK_EXE);
   const dodex = start(electron, ['--no-sandbox', path.join(__dirname, 'app.cjs')], { DODEX_CHECK_OUT: out, DODEX_CHECK_TITLES: JSON.stringify(TITLES) });
   dodex.stdout.pipe(process.stdout);
   dodex.stderr.on('data', (d) => { if (/Lecture de la|TypeError|Cannot find/.test(d)) process.stderr.write(d); });
   return new Promise((resolve) => dodex.on('exit', (code) => resolve(code ?? 1)));
+}
+
+/** Appli installée : pilotée de l'extérieur, elle doit lire les fausses fenêtres avec les seuls fichiers de l'installeur. */
+async function checkInstalled(exe) {
+  const port = 9333;
+  start(exe, [`--remote-debugging-port=${port}`]);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let page;
+  for (let i = 0; i < 60 && !page; i++) {
+    await sleep(500);
+    page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
+  }
+  if (!page) throw new Error('DODEX installé ne démarre pas');
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let id = 0;
+  const js = (expression) => new Promise((resolve) => {
+    const mine = ++id;
+    const onMessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.id !== mine) return;
+      socket.removeEventListener('message', onMessage);
+      resolve(m.result?.result?.value);
+    };
+    socket.addEventListener('message', onMessage);
+    socket.send(JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+  });
+  let failed = 0;
+  const check = (label, ok, seen) => {
+    if (!ok) failed++;
+    console.log(`${ok ? 'OK   ' : 'ECHEC'} installé, ${label}${ok ? '' : ` : ${JSON.stringify(seen)?.slice(0, 400)}`}`);
+  };
+  let windows = [];
+  for (let i = 0; i < 40 && windows.length < 2; i++) {
+    await sleep(1000);
+    windows = (await js('window.krosmoAPI?.listDofusWindows()')) ?? [];
+  }
+  check('les deux fenêtres sont listées', windows.length === 2, windows);
+  const lyra = windows.find((w) => w.MainWindowTitle === TITLES[0]);
+  const read = await js(`window.krosmoAPI.readDofusWindow(${JSON.stringify({ title: lyra?.MainWindowTitle, id: lyra?.Id, fresh: true })})`);
+  const text = (read?.lines ?? []).map((l) => l.text).join(' | ');
+  check('texte lu, niveau 187', text.includes('Niveau 187'), { status: read?.status, text });
+  const update = await js('window.krosmoAPI.checkForUpdates()');
+  check('aucune mise à jour proposée', update?.info?.hasUpdate === false, update);
+  const shown = await js('document.body.innerText');
+  check('accueil affiché', /Remplir avec Lyra/.test(shown ?? ''), shown);
+  await js('window.krosmoAPI.stopDofusReading()');
+  socket.close();
+  return failed ? 1 : 0;
 }
 
 main().catch((err) => { console.error(err); return 1; }).then((code) => {

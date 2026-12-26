@@ -1,0 +1,52 @@
+name: Installeur d'essai
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  installeur:
+    # Propre au fork : une version à essayer à côté du DODEX publié, jamais une version officielle.
+    if: github.repository == 'MoonEyes/dodex'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+      - run: npm ci
+      - run: npm run build
+      # Nom, identifiant et dossier de données séparés : le DODEX déjà installé et ses personnages ne sont pas touchés.
+      - name: Fabriquer l'installeur
+        shell: bash
+        run: >-
+          npx electron-builder --win nsis --x64 --publish never
+          -c.appId=com.dodex.companion.essai
+          "-c.productName=DODEX Essai"
+          "-c.extraMetadata.productName=DODEX Essai"
+          -c.extraMetadata.name=dodex-essai
+          -c.extraMetadata.essai=true
+          "-c.nsis.shortcutName=DODEX Essai"
+          "-c.win.artifactName=DODEX-Essai-Setup.exe"
+      - name: Installer
+        run: |
+          $dir = "$env:RUNNER_TEMP\dodex-essai"
+          Start-Process release\DODEX-Essai-Setup.exe -ArgumentList '/S', "/D=$dir" -Wait
+          Get-ChildItem $dir -Filter *.exe
+          "DODEX_CHECK_EXE=$dir\DODEX Essai.exe" >> $env:GITHUB_ENV
+      - name: Écran en 1920 x 1080
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Essayer l'appli installée
+        run: node scripts/windows-check/run.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DODEX-Essai-Setup
+          path: release/DODEX-Essai-Setup.exe
+          retention-days: 30
+          compression-level: 0

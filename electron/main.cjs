@@ -165,6 +165,8 @@ function getActiveHotUpdateIndex() {
 let offeredUpdate;
 async function checkForGitHubUpdate() {
   const currentVersion = getEffectiveVersion();
+  // Version d'essai (voir installeur-essai.yml) : la version publiée la remplacerait, sans les ajouts à essayer
+  if (require('../package.json').essai) return { currentVersion, latestVersion: currentVersion, hasUpdate: false };
   const data = await fetchJsonHttps(GITHUB_LATEST_RELEASE_URL);
   const latestTag = String(data.tag_name || '').trim();
   const latestVersion = latestTag.replace(/^v/i, '') || currentVersion;
