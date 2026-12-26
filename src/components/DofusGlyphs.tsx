@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import {
+  Compass as LucideCompass,
+  Coins as LucideCoins,
+  Flame as LucideFlame,
+  Navigation as LucideNavigation,
+  ShoppingBag as LucideShoppingBag,
+  Sparkles as LucideSparkles,
+  Swords as LucideSwords,
+  type LucideIcon,
+  type LucideProps,
+} from 'lucide-react';
+import { DOFUS_STAT_ICONS, DOFUS_UI_ICONS } from '../data/uiIcons';
+
+/**
+ * Glyphes décoratifs aux couleurs de Dofus.
+ * Même signature que lucide-react (size, style, className) : un import suffit pour remplacer l'icône.
+ * Si l'icône officielle ne charge pas (hors ligne, DofusDB indisponible), on retombe sur l'icône lucide.
+ */
+const broken = new Set<string>();
+
+function glyph(src: string, Fallback: LucideIcon, label: string, mirror = false) {
+  function DofusGlyph({ size = 16, style, className }: LucideProps) {
+    const [failed, setFailed] = useState(() => broken.has(src));
+    if (failed) return <Fallback size={size} style={style} className={className} />;
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        width={size}
+        height={size}
+        className={className}
+        style={{ objectFit: 'contain', flexShrink: 0, ...(mirror ? { transform: 'scaleX(-1)' } : null), ...style, color: undefined }}
+        onError={() => {
+          broken.add(src);
+          setFailed(true);
+        }}
+      />
+    );
+  }
+  DofusGlyph.displayName = label;
+  return DofusGlyph;
+}
+
+export const Sparkles = glyph(DOFUS_UI_ICONS.oracleMagic, LucideSparkles, 'Sparkles');
+export const Swords = glyph(DOFUS_STAT_ICONS.damage, LucideSwords, 'Swords');
+export const Flame = glyph(DOFUS_STAT_ICONS.resFire, LucideFlame, 'Flame');
+export const Coins = glyph(DOFUS_UI_ICONS.doplon, LucideCoins, 'Coins');
+export const ShoppingBag = glyph(DOFUS_UI_ICONS.hdvBourse, LucideShoppingBag, 'ShoppingBag');
+export const Compass = glyph(DOFUS_UI_ICONS.treasureCompass, LucideCompass, 'Compass');
+export const Navigation = glyph(DOFUS_UI_ICONS.zaapPortal, LucideNavigation, 'Navigation');
+
+// Icônes de statut et de navigation : lucide (les cristaux ne rendaient pas bien).
+export { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Trash2 } from 'lucide-react';

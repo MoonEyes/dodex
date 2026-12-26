@@ -1,17 +1,7 @@
 import { FilterGroup } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Flame,
-  History,
-  Info,
-  Loader2,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Wrench,
-} from 'lucide-react';
+import { History, Info, RotateCcw, Search, Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Flame, Loader2, Sparkles } from './DofusGlyphs';
 import { LiveItemDetail, searchEquipmentItems } from '../services/dofusdb';
 import { RUNE_WEIGHT_MAP } from '../data/wantedAndJobs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
@@ -67,7 +57,7 @@ export const ForgemagieView: React.FC = () => {
     const t = setTimeout(() => {
       setSearching(true);
       searchEquipmentItems(itemQuery.trim() || 'Anneau', [], { maxLevel: 200, limit: 12 })
-        .then((res) => {
+        .then(({ items: res }) => {
           if (!active) return;
           setItemResults(res);
           if (!selectedItem && res.length > 0) setSelectedItem(res[0]);

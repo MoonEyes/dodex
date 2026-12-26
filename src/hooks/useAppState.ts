@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
+import { readApiKeys } from '../services/apiKeys';
+import { STATE_KEYS } from '../services/backup';
+import { forgetQuest } from '../services/undo';
 
-const STORAGE_PROFILES = 'krosmoguide_profiles_v1';
-const STORAGE_ACTIVE_PROFILE = 'krosmoguide_active_profile_v1';
-const STORAGE_SETTINGS = 'krosmoguide_settings_v1';
-const STORAGE_CUSTOM_GUIDES = 'krosmoguide_custom_guides_v1';
+const STORAGE_PROFILES = STATE_KEYS.profiles;
+const STORAGE_ACTIVE_PROFILE = STATE_KEYS.activeProfile;
+const STORAGE_SETTINGS = STATE_KEYS.settings;
+const STORAGE_CUSTOM_GUIDES = STATE_KEYS.customGuides;
 const STORAGE_ONBOARDING = 'dodex_onboarding_completed_v1';
 
 const DEFAULT_PROFILES: CharacterProfile[] = [
@@ -75,9 +78,12 @@ export function useAppState() {
     // Previous installations could pair the default blue with the purple preset.
     const mismatch = stored.themePreset === 'unity-gold' &&
       stored.accentColor === DEFAULT_SETTINGS.accentColor && stored.secondaryColor === DEFAULT_SETTINGS.secondaryColor;
+    // L'ancienne clé unique ne doit pas être réenregistrée.
+    const { aiApiKey, ...kept } = stored as Partial<AppSettings> & { aiApiKey?: unknown };
     return {
       ...DEFAULT_SETTINGS,
-      ...stored,
+      ...kept,
+      aiApiKeys: readApiKeys(stored),
       themePreset: preset.id,
       accentColor: mismatch ? preset.accent : stored.accentColor ?? preset.accent,
       secondaryColor: mismatch ? preset.secondary : stored.secondaryColor ?? preset.secondary,
@@ -136,6 +142,29 @@ export function useAppState() {
     localStorage.setItem(STORAGE_CUSTOM_GUIDES, JSON.stringify(customGuides));
   }, [customGuides]);
 
+  // Le HUD est une deuxième fenêtre : on reprend les changements faits dans l'autre fenêtre.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_PROFILES) {
+          const next = JSON.parse(e.newValue) as CharacterProfile[];
+          if (next.length > 0) setProfiles(next);
+        } else if (e.key === STORAGE_ACTIVE_PROFILE) {
+          setActiveProfileId(e.newValue);
+        } else if (e.key === STORAGE_SETTINGS) {
+          setSettings((prev) => ({ ...prev, ...(JSON.parse(e.newValue!) as Partial<AppSettings>) }));
+        } else if (e.key === STORAGE_CUSTOM_GUIDES) {
+          setCustomGuides(JSON.parse(e.newValue) as CustomGuide[]);
+        }
+      } catch {
+        // Valeur illisible : on garde l'état courant.
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const updateProfile = (id: string, patch: Partial<CharacterProfile>) => {
     setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
@@ -166,6 +195,7 @@ export function useAppState() {
   };
 
   const toggleQuestCompleted = (questId: number) => {
+    forgetQuest(activeProfile.id, questId);
     setProfiles((prev) =>
       prev.map((p) => {
         if (p.id !== activeProfile.id) return p;
@@ -269,6 +299,7 @@ export function useAppState() {
     customGuides,
     addCustomGuide,
     deleteCustomGuide,
+    setCustomGuides,
     setProfiles,
   };
 }

@@ -33,6 +33,11 @@ function saveShoppingList(profileId: string, items: ShoppingItem[]) {
   window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { profileId } }));
 }
 
+/** À appeler quand les listes ou les prix ont été remplacés directement dans le stockage. */
+export function notifyShoppingListChanged() {
+  window.dispatchEvent(new CustomEvent(EVENT_NAME));
+}
+
 export function loadHdvUnitPrices(): Record<string, number> {
   try {
     return JSON.parse(localStorage.getItem(PRICES_KEY) || '{}');
@@ -99,8 +104,16 @@ export function useShoppingList(profileId: string) {
       setItems(loadShoppingList(profileId));
       setUnitPrices(loadHdvUnitPrices());
     };
+    // Le HUD est une autre fenêtre : sans cette relecture, cocher un objet effacerait les ajouts faits dans l'autre
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === storageKey(profileId) || e.key === PRICES_KEY) handler();
+    };
     window.addEventListener(EVENT_NAME, handler);
-    return () => window.removeEventListener(EVENT_NAME, handler);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(EVENT_NAME, handler);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [profileId]);
 
   const toggleItem = (key: string) => {

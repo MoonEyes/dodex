@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Eye, Maximize2, Minimize2, Move, X } from 'lucide-react';
+import { Eye, Maximize2, Minimize2, Move, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from './DofusGlyphs';
 import { Coord, DplnHintImage } from '../types/dofus';
 import { CoordChip } from './CoordChip';
 

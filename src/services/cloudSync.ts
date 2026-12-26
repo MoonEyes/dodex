@@ -1,4 +1,5 @@
-import { AppSettings, CharacterProfile } from '../types/dofus';
+import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
+import { Backup, createBackup, parseBackup } from './backup';
 
 export interface CloudConfig {
   supabaseUrl: string;
@@ -35,31 +36,11 @@ async function sha256Hex(text: string): Promise<string> {
     .join('');
 }
 
-function collectProfileExtraData(profiles: CharacterProfile[]): Record<string, string> {
-  const extras: Record<string, string> = {};
-  for (const p of profiles) {
-    const keys = [
-      `dodex_ocre_counts_${p.id}`,
-      `dodex_wanted_captured_${p.id}`,
-      `dodex_shopping_list_${p.id}`,
-      `dodex_player_look_${p.id}`,
-      `dodex_dreams_run_${p.id}`,
-      `dodex_almanax_bought_${p.id}`,
-    ];
-    for (const k of keys) {
-      const val = localStorage.getItem(k);
-      if (val) extras[k] = val;
-    }
-  }
-  const hdv = localStorage.getItem('dodex_hdv_prices_v1');
-  if (hdv) extras['dodex_hdv_prices_v1'] = hdv;
-  return extras;
-}
-
 export async function pushCloudBackup(
   cfg: CloudConfig,
   profiles: CharacterProfile[],
-  settings: AppSettings
+  settings: AppSettings,
+  customGuides: CustomGuide[]
 ): Promise<{ ok: boolean; error?: string }> {
   const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
   const anonKey = cfg.supabaseAnonKey.trim();
@@ -73,12 +54,7 @@ export async function pushCloudBackup(
     const payload = {
       sync_key: syncKey,
       updated_at: new Date().toISOString(),
-      data: {
-        version: 2,
-        profiles,
-        settings,
-        extras: collectProfileExtraData(profiles),
-      },
+      data: createBackup(profiles, settings, customGuides),
     };
 
     const res = await fetch(`${baseUrl}/rest/v1/dodex_cloud_saves?on_conflict=sync_key`, {
@@ -104,12 +80,8 @@ export async function pushCloudBackup(
   }
 }
 
-export async function pullCloudBackup(cfg: CloudConfig): Promise<{
-  ok: boolean;
-  profiles?: CharacterProfile[];
-  settings?: Partial<AppSettings>;
-  error?: string;
-}> {
+/** Télécharge la sauvegarde sans rien modifier : l'écriture attend la confirmation du joueur. */
+export async function pullCloudBackup(cfg: CloudConfig): Promise<{ ok: boolean; backup?: Backup; error?: string }> {
   const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
   const anonKey = cfg.supabaseAnonKey.trim();
   const pass = cfg.syncPassphrase.trim();
@@ -134,21 +106,11 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
     }
 
     const rows = (await res.json()) as { data?: any }[];
-    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]?.data?.profiles) {
+    const backup = Array.isArray(rows) ? parseBackup(rows[0]?.data) : null;
+    if (!backup) {
       return { ok: false, error: 'Aucune sauvegarde trouvée pour ce Code Sync.' };
     }
-
-    const { profiles, settings, extras } = rows[0].data;
-    if (extras && typeof extras === 'object') {
-      for (const [k, v] of Object.entries(extras)) {
-        if (typeof v === 'string' && k.startsWith('dodex_')) {
-          localStorage.setItem(k, v);
-        }
-      }
-    }
-
-    saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
-    return { ok: true, profiles, settings };
+    return { ok: true, backup };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
   }

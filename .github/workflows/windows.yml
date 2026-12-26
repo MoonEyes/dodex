@@ -1,0 +1,36 @@
+name: Windows
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # d3-ts-renderer vient de GitHub et se compile à l'installation (script « prepare »).
+      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+      - run: npm ci
+      - run: node --test "scripts/*.test.cjs"
+      - run: npx vite build
+      - name: Écran en 1920 x 1080
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Lecture de fausses fenêtres Dofus
+        run: node scripts/windows-check/run.cjs
+        env:
+          DODEX_CHECK_SHOTS: captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: ignore

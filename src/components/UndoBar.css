@@ -1,0 +1,26 @@
+.dodex-undo-stack {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 8400;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.dodex-undo.dodex-undo {
+  pointer-events: auto;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  font-size: 11.5px;
+  color: #fff;
+}
+.dodex-undo span { flex: 1; min-width: 0; }
+.dodex-undo button { flex: none; }

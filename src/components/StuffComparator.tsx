@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Loader2, Scale } from 'lucide-react';
+import { ArrowLeftRight, Scale } from 'lucide-react';
+import { Loader2 } from './DofusGlyphs';
 import {
   DofusSlotItem,
   EquipmentSlot,
@@ -15,6 +16,7 @@ import {
   LiveItemDetail,
   LiveItemSet,
 } from '../services/dofusdb';
+import { computeBuildStats } from '../utils/buildStats';
 import { DofusPicker, PickerOption } from './DofusPicker';
 
 export interface ComparableBuild {
@@ -63,124 +65,8 @@ interface ComputedBuildStats {
   activeSetNames: string[];
 }
 
-function computeStatsForBuild(
-  build: ComparableBuild,
-  itemMap: Map<number, LiveItemDetail>,
-  setMap: Map<number, LiveItemSet>
-): ComputedBuildStats {
-  const lvl = Math.min(200, Math.max(1, build.level));
-  const totals: Record<number, number> = {
-    1: lvl >= 100 ? 7 : 6,
-    23: 3,
-    11: 55 + (lvl - 1) * 5,
-    10: build.parcho ? 100 : 0,
-    15: build.parcho ? 100 : 0,
-    13: build.parcho ? 100 : 0,
-    14: build.parcho ? 100 : 0,
-    12: build.parcho ? 100 : 0,
-    19: 0,
-    18: 0,
-    25: 0,
-    48: 100,
-    86: 0,
-    49: 0,
-    78: 0,
-    79: 0,
-    33: 0,
-    34: 0,
-    35: 0,
-    36: 0,
-    37: 0,
-    112: 0,
-    114: 0,
-    115: 0,
-  };
-
-  const investBonus = Math.min(300, Math.floor(lvl * 1.5));
-  const vitInvest = Math.max(0, lvl * 5 - investBonus * 2);
-  if (build.investElement === 'vit') totals[11] += lvl * 5;
-  if (build.investElement === 'str') { totals[10] += investBonus; totals[11] += vitInvest; }
-  if (build.investElement === 'int') { totals[15] += investBonus; totals[11] += vitInvest; }
-  if (build.investElement === 'cha') { totals[13] += investBonus; totals[11] += vitInvest; }
-  if (build.investElement === 'agi') { totals[14] += investBonus; totals[11] += vitInvest; }
-
-  const setCounts = new Map<number, number>();
-  const seenForSets = new Set<number>();
-
-  for (const item of Object.values(build.items)) {
-    if (!item) continue;
-    const det = itemMap.get(item.dofusdbId);
-    if (det) {
-      for (const [k, v] of Object.entries(det.numericStats)) {
-        const cid = Number(k);
-        totals[cid] = (totals[cid] || 0) + v;
-      }
-      if (det.itemSetId > 0 && !seenForSets.has(det.id)) {
-        seenForSets.add(det.id);
-        setCounts.set(det.itemSetId, (setCounts.get(det.itemSetId) || 0) + 1);
-      }
-    }
-    const exoSpec = getExoSpec(item.exo);
-    if (exoSpec) {
-      for (const [k, v] of Object.entries(exoSpec.statEffects)) {
-        const cid = Number(k);
-        totals[cid] = (totals[cid] || 0) + v;
-      }
-    }
-  }
-
-  for (const d of build.dofus) {
-    if (!d) continue;
-    const det = itemMap.get(d.dofusdbId);
-    if (!det) continue;
-    for (const [k, v] of Object.entries(det.numericStats)) {
-      const cid = Number(k);
-      totals[cid] = (totals[cid] || 0) + v;
-    }
-  }
-
-  const activeSetNames: string[] = [];
-  setCounts.forEach((count, setId) => {
-    if (count < 2) return;
-    const s = setMap.get(setId);
-    if (!s) return;
-    const bonus = s.bonusesByCount[count];
-    if (bonus) {
-      activeSetNames.push(`${s.name} (${count})`);
-      for (const [k, v] of Object.entries(bonus.numericStats)) {
-        const cid = Number(k);
-        totals[cid] = (totals[cid] || 0) + v;
-      }
-    }
-  });
-
-  return {
-    pa: Math.min(12, totals[1]),
-    pm: Math.min(6, totals[23]),
-    po: Math.min(6, totals[19]),
-    crit: totals[18],
-    vit: totals[11],
-    puiss: totals[25],
-    str: totals[10],
-    int: totals[15],
-    cha: totals[13],
-    agi: totals[14],
-    doCrit: totals[86],
-    doSort: totals[112],
-    doDist: totals[114],
-    doMelee: totals[115],
-    sag: totals[12],
-    pp: totals[48] + Math.floor(totals[13] / 10),
-    soin: totals[49],
-    tacle: totals[79] + Math.floor(totals[14] / 10),
-    fuite: totals[78] + Math.floor(totals[14] / 10),
-    resNeutre: Math.min(50, totals[37]),
-    resTerre: Math.min(50, totals[33]),
-    resFeu: Math.min(50, totals[34]),
-    resEau: Math.min(50, totals[35]),
-    resAir: Math.min(50, totals[36]),
-    activeSetNames,
-  };
+function computeStatsForBuild(build: ComparableBuild, itemMap: Map<number, LiveItemDetail>, setMap: Map<number, LiveItemSet>): ComputedBuildStats {
+  return computeBuildStats({ ...build, items: Object.values(build.items) }, itemMap, setMap);
 }
 
 export const StuffComparator: React.FC<StuffComparatorProps> = ({ creatorBuild, savedBuilds, initialBuildBId }) => {
