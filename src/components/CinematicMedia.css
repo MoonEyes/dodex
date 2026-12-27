@@ -34,7 +34,17 @@
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+  z-index: -1; /* derrière le texte, devant le fond du bloc */
+}
+
+.cinema-stage.scene-ambient {
   z-index: 0;
+}
+
+.ec-hero,
+.dodex-cinematic-banner,
+.boss-sheet {
+  isolation: isolate;
 }
 
 .cinema-still-img {
