@@ -213,6 +213,9 @@ export const PortalsWidget: React.FC<PortalsWidgetProps> = props => {
   return <PortalsEditor key={storageKey} {...props} storageKey={storageKey} />;
 };
 
+// Sans défilement : la page qui remonte mettrait un autre bouton sous le pointeur.
+const focusInPlace = (node: HTMLButtonElement | null) => node?.focus({ preventScroll: true });
+
 const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ server, onTravel, onOpenExternal, storageKey }) => {
   const [state, setState] = useState<PortalsState>(() => readPortals(portalStorage(), storageKey));
   const confirmed = useRef(state.portals);
@@ -352,7 +355,7 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
               onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRecovery(); } }}>
               <p style={{ margin: 0, fontSize: 11 }}>Cette action remplace la sauvegarde locale de {server} par les valeurs initiales. Conservez une copie des anciennes données si vous le souhaitez.</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button type="button" className="dofus-btn" autoFocus onClick={cancelRecovery}>Annuler</button>
+                <button type="button" className="dofus-btn" ref={focusInPlace} onClick={cancelRecovery}>Annuler</button>
                 <button type="button" className="dofus-btn" disabled={!readyReset} onClick={confirmRecovery}
                   onPointerDown={recoveryPointerDown} onPointerCancel={clearRecoveryPointer} onBlur={clearRecoveryPointer}
                   onKeyDown={recoveryKeyDown}>Confirmer la réinitialisation</button>

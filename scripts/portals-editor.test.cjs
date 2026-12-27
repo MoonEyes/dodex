@@ -109,7 +109,8 @@ test('la ligne déclencheur reste présente et inerte, distincte du panneau de c
   const s=memory('[]'),u=mount(s);u.click(u.button('Repartir des valeurs initiales'));
   const trigger=u.all(u.button('Repartir des valeurs initiales'))[0];
   assert.ok(trigger&&trigger.props.disabled,'le déclencheur ne change pas de place vers une action destructive');
-  const cancel=u.all(u.button('Annuler'))[0];assert.equal(cancel.props.autoFocus,true);
+  const cancel=u.all(u.button('Annuler'))[0];assert.ok(!cancel.props.autoFocus);
+  const calls=[];cancel.ref({focus:options=>calls.push(options)});assert.deepEqual(calls,[{preventScroll:true}]);
   assert.equal(s.writes.length,0);
 });
 
