@@ -16,6 +16,7 @@ type Size = { width: number; height: number };
 type Anchor = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
 const GAP = 8;
 const MARGIN = 16;
+const SCROLL_EXIT_DELAY = 180;
 const opposite: Record<Position, Position> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 const clamp = (value: number, lower: number, upper: number) => Math.max(lower, Math.min(Math.max(lower, upper), value));
 
@@ -60,12 +61,16 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
 }) => {
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState<Point | null>(null);
-  const hasContent = content != null && content !== false;
+  const hasContent = content != null && content !== false && content !== '';
   const tooltipId = useId();
   const timerRef = useRef<number | null>(null);
+  const closeTimer = useRef<number | null>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const visibleRef = useRef(false);
+  const shownRef = useRef(false);
+  const scrollable = useRef(false);
+  const bubbleHovered = useRef(false);
   const hovered = useRef(false);
   const focused = useRef(false);
   const dismissed = useRef(false);
@@ -76,13 +81,34 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       timerRef.current = null;
     }
   };
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
   const hide = () => {
     clearTimer();
+    clearCloseTimer();
     visibleRef.current = false;
+    shownRef.current = false;
+    scrollable.current = false;
+    bubbleHovered.current = false;
     setVisible(false);
     setCoords(null);
   };
+  const maybeHide = () => {
+    if (hovered.current || focused.current || bubbleHovered.current) return;
+    if (!shownRef.current || !scrollable.current) { hide(); return; }
+    // Une bulle à défiler peut être séparée de l'ancre par un petit espace.
+    // Laisser le pointeur franchir cet espace sans fermer prématurément.
+    if (closeTimer.current === null) closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      if (!hovered.current && !focused.current && !bubbleHovered.current) hide();
+    }, SCROLL_EXIT_DELAY);
+  };
   const show = () => {
+    clearCloseTimer();
     if (!hasContent || visibleRef.current || timerRef.current !== null || dismissed.current) return;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
@@ -92,12 +118,63 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
     }, delayMs);
   };
 
-  useEffect(() => () => clearTimer(), []);
+  useEffect(() => () => { clearTimer(); clearCloseTimer(); }, []);
   useLayoutEffect(() => {
     if (visible && !hasContent) { hide(); return; }
     if (!visible || !anchorRef.current || !bubbleRef.current) return;
     let active = true;
     const anchorEl = anchorRef.current, bubble = bubbleRef.current;
+    let tracking = false;
+    // Le portail reste traversant pour les clics. Intercepter la molette
+    // uniquement sur le rectangle visible de la bulle supérieure, si elle
+    // peut réellement défiler ; aucune capture de clic ni de pointerdown.
+    const topBubbleAt = (x: number, y: number) => {
+      const bubbles = Array.from(document.querySelectorAll<HTMLDivElement>('.dofus-tooltip-bubble'));
+      return bubbles.reverse().find(el => {
+        if (el.style.visibility !== 'visible') return false;
+        const bounds = el.getBoundingClientRect();
+        return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
+      });
+    };
+    const trackPointer = (event: MouseEvent) => {
+      if (!active || !shownRef.current || !scrollable.current) return;
+      bubbleHovered.current = topBubbleAt(event.clientX, event.clientY) === bubble;
+      if (bubbleHovered.current) clearCloseTimer(); else maybeHide();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (!active || !shownRef.current || !scrollable.current
+          || event.cancelable === false || topBubbleAt(event.clientX, event.clientY) !== bubble) return;
+      bubbleHovered.current = true;
+      clearCloseTimer();
+      const scaleX = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bubble.clientWidth : 1;
+      const scaleY = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bubble.clientHeight : 1;
+      let dx = event.deltaX * scaleX, dy = event.deltaY * scaleY;
+      if (bubble.scrollHeight <= bubble.clientHeight && bubble.scrollWidth > bubble.clientWidth && dx === 0) {
+        dx = dy; dy = 0;
+      }
+      const top = bubble.scrollTop, left = bubble.scrollLeft;
+      bubble.scrollTop = clamp(top + dy, 0, Math.max(0, bubble.scrollHeight - bubble.clientHeight));
+      bubble.scrollLeft = clamp(left + dx, 0, Math.max(0, bubble.scrollWidth - bubble.clientWidth));
+      // Aux limites de défilement, rendre la molette à la page.
+      if (bubble.scrollTop !== top || bubble.scrollLeft !== left) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    const syncTracking = (enabled: boolean) => {
+      scrollable.current = enabled;
+      if (enabled === tracking) return;
+      tracking = enabled;
+      if (enabled) {
+        window.addEventListener('mousemove', trackPointer, true);
+        window.addEventListener('wheel', wheel, { capture: true, passive: false });
+      } else {
+        window.removeEventListener('mousemove', trackPointer, true);
+        window.removeEventListener('wheel', wheel, true);
+        bubbleHovered.current = false;
+        if (active && !hovered.current && !focused.current) maybeHide();
+      }
+    };
     const reposition = () => {
       if (!active) return;
       const viewport = {
@@ -107,6 +184,8 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       const anchor = anchorEl.getBoundingClientRect();
       // Un élément qui sort de la zone visible ne laisse pas une bulle flottante au bord.
       if (anchor.right <= 0 || anchor.left >= viewport.width || anchor.bottom <= 0 || anchor.top >= viewport.height) {
+        shownRef.current = false;
+        syncTracking(false);
         setCoords(null);
         return;
       }
@@ -118,6 +197,8 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       bubble.style.maxHeight = height + 'px';
       const box = bubble.getBoundingClientRect();
       const next = positionTooltip(anchor, box, viewport, position);
+      shownRef.current = true;
+      syncTracking(bubble.scrollHeight > bubble.clientHeight || bubble.scrollWidth > bubble.clientWidth);
       setCoords(previous => previous?.left === next.left && previous.top === next.top ? previous : next);
     };
     reposition();
@@ -129,6 +210,7 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
     observer?.observe(bubble);
     return () => {
       active = false;
+      syncTracking(false);
       observer?.disconnect();
       window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', reposition, true);
@@ -144,25 +226,55 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       <span
         ref={anchorRef}
         onMouseEnter={() => { hovered.current = true; dismissed.current = false; show(); }}
-        onMouseLeave={() => { hovered.current = false; if (!focused.current) hide(); }}
-        onMouseDown={() => { dismissed.current = true; hide(); }}
+        onMouseLeave={() => { hovered.current = false; maybeHide(); }}
+        onMouseDown={() => { focused.current = false; dismissed.current = true; hide(); }}
         onFocus={(event) => {
-          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
-          focused.current = true;
+          // Un clic peut laisser le bouton focalisé (y compris au retour
+          // sur la fenêtre). Seul un focus réellement clavier ouvre la bulle.
+          const target = event.target as Element;
+          const keyboard = typeof target?.matches === 'function' && target.matches(':focus-visible');
+          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+              && focused.current === keyboard) return;
+          focused.current = keyboard;
+          if (!keyboard) { if (!hovered.current) maybeHide(); return; }
           if (!hovered.current) dismissed.current = false;
           show();
         }}
         onBlur={(event) => {
           if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
           focused.current = false;
-          if (!hovered.current) hide();
+          if (!hovered.current && !bubbleHovered.current) hide();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && (visibleRef.current || timerRef.current !== null)) {
             dismissed.current = true;
-            // Une bulle encore invisible ne prend pas l'Échap réservé au panneau parent.
-            if (visibleRef.current) { event.preventDefault(); event.stopPropagation(); }
+            // Une bulle en attente ou hors écran ne prend pas l'Échap du panneau parent.
+            if (shownRef.current) { event.preventDefault(); event.stopPropagation(); }
             hide();
+            return;
+          }
+          if (!focused.current || !shownRef.current || !scrollable.current || !bubbleRef.current) return;
+          const target = event.target as HTMLElement;
+          if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '')) return;
+          const bubble = bubbleRef.current;
+          const top = bubble.scrollTop, left = bubble.scrollLeft;
+          const maxTop = Math.max(0, bubble.scrollHeight - bubble.clientHeight);
+          const maxLeft = Math.max(0, bubble.scrollWidth - bubble.clientWidth);
+          let nextTop = top, nextLeft = left;
+          if (event.key === 'PageDown') nextTop += Math.max(1, bubble.clientHeight - 16);
+          else if (event.key === 'PageUp') nextTop -= Math.max(1, bubble.clientHeight - 16);
+          else if (event.key === 'ArrowDown') nextTop += 32;
+          else if (event.key === 'ArrowUp') nextTop -= 32;
+          else if (event.key === 'ArrowRight') nextLeft += 32;
+          else if (event.key === 'ArrowLeft') nextLeft -= 32;
+          else if (event.key === 'Home') nextTop = 0;
+          else if (event.key === 'End') nextTop = maxTop;
+          else return; // notamment Espace/Entrée : conserver l'activation du bouton
+          bubble.scrollTop = clamp(nextTop, 0, maxTop);
+          bubble.scrollLeft = clamp(nextLeft, 0, maxLeft);
+          if (bubble.scrollTop !== top || bubble.scrollLeft !== left) {
+            event.preventDefault();
+            event.stopPropagation();
           }
         }}
         style={{
@@ -203,4 +315,3 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
     </>
   );
 };
-
