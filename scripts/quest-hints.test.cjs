@@ -222,6 +222,8 @@ roleCases.push(
   ["encore une fois",900000,"Parler encore une fois à Mériana",null,"Village de Pandala",null,MER],
   ["auprès de",900000,"Récupérer la récompense auprès de Mériana",null,"Village de Pandala",null,MER],
   ["bateau vers",900000,"Prendre le bateau vers Crocuzko",null,"Village de Pandala",null,[[-83,-15],[-84,-14]]],
+  ["bateau vers une île",900000,"Prenez le bateau vers l'Île du Minotoror",null,null,"Un hiver à Frigost",[[-42,-17]]],
+  ["vers un port",900000,"Naviguer vers le port de Crocuzko",null,null,"Un hiver à Frigost",[[-83,-15],[-84,-14]]],
   ["lieu situé",900000,"Découvrir la Crypte de Kardorim à Incarnam",null,null,null,KARD],
 );
 for (const [label, questId, text, npc, zone, stage, expected] of roleCases) {
