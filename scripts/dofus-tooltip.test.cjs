@@ -186,6 +186,18 @@ test('bulle haute focalisée : tabulation hors ancre ferme immédiatement',()=>f
   f.setSize(210,850);f.call('onFocus',{relatedTarget:null});f.tick();assert.ok(!f.outside());
   f.call('onBlur',{relatedTarget:null});assert.ok(f.outside());
 }));
+test('bulle haute survolée : sortie de la fenêtre et perte de focus la ferment',()=>{
+  for(const leave of [f=>f.fire('mouseout',{relatedTarget:null}),f=>f.fire('blur')])fixture(f=>{
+    f.setSize(210,850);f.call('onMouseEnter');f.tick();const [x,y]=f.point();
+    f.call('onMouseLeave');f.fire('mousemove',{clientX:x,clientY:y});f.tick();assert.ok(!f.outside(),'la bulle survolée reste');
+    f.fire('mouseout',{relatedTarget:f.nested});f.tick();assert.ok(!f.outside(),'passer d’un élément à l’autre ne ferme pas');
+    leave(f);f.tick();assert.ok(f.outside());
+  });
+});
+test('bulle haute au clavier, souris posée dessus : Tab la ferme',()=>fixture(f=>{
+  f.setSize(210,850);f.call('onFocus',{relatedTarget:null});f.tick();const [x,y]=f.point();
+  f.fire('mousemove',{clientX:x,clientY:y});f.call('onBlur',{relatedTarget:null});assert.ok(f.outside());
+}));
 test('bulle horizontale trop large : défilement horizontal à la molette/flèches',()=>fixture(f=>{
   f.setSize(650,70,true);f.call('onFocus',{relatedTarget:null});f.tick();assert.ok(!f.outside());
   const [x,y]=f.point();assert.deepEqual(f.wheel(x,y,50),[true,true]);assert.equal(f.bubbleNode.scrollLeft,50);
@@ -327,7 +339,8 @@ test('infobulles : Chromium réel en temps réel, clavier, molette, défilement 
     // Défilement normal de la page / changement de viewport, en vrais événements.
     await hover('scroll');await until(inside,'scroll avant');
     const before=await evaluate(`${bubble}.getBoundingClientRect().top`);
-    await evaluate(`${el('scroller')}.scrollTop=16;true`);
+    // 6 px : le bouton (24 px de haut) reste sous le pointeur, posé en son centre.
+    await evaluate(`${el('scroller')}.scrollTop=6;true`);
     await until(`(${inside})&&Math.abs(${bubble}.getBoundingClientRect().top-${before})>1`,'reposition après scroll');
     await move(374,0);await until(none,'sortie scroll');
     await hover('center');await until(inside,'resize avant');
@@ -341,6 +354,16 @@ test('infobulles : Chromium réel en temps réel, clavier, molette, défilement 
     await move(...point);await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:point[0],y:point[1],deltaX:0,deltaY:140});
     await until(`${bubble}&&${bubble}.scrollTop>0`,'molette bulle haute');
     await move(239,0);await until(none,'sortie bulle haute');
+    // Pointeur dans la bulle, puis hors de la fenêtre : plus aucun mousemove ensuite.
+    await hover('long');await until(inside,'bulle haute avant sortie de fenêtre');
+    await move(...point);await wait(300);assert.equal(await evaluate(none),false);
+    await evaluate(`document.body.dispatchEvent(new MouseEvent('mouseout',{bubbles:true,relatedTarget:null}));true`);
+    await until(none,'sortie de la fenêtre');
+    await move(239,0);
+    // Au clavier avec la souris posée sur la bulle : Tab ferme la première.
+    await tabTo('long');await until(inside,'focus avant Tab');await move(...point);await wait(50);
+    await key('Tab','Tab',9);await until(`!${el('long')}.matches(':focus')&&(${none})`,'Tab quitte la bulle haute');
+    await move(239,0);
     await tabTo('long');await until(inside,'focus bulle haute');
     await key('PageDown','PageDown',34);await until(`${bubble}&&${bubble}.scrollTop>0`,'PageDown réel');
     await key('Escape','Escape',27);await until(none,'Échap bulle haute');
