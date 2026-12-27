@@ -281,3 +281,70 @@ test('après une réponse d’avant, un objet proche appris depuis fait toujours
   const [stack] = read([], [slot([...a, ...Array(400).fill(10)], 1)], [...memory([1, a]), ...memory([2, later])]);
   assert.equal(stack.itemId, null);
 });
+
+// Cas de régression du lot D4. Les deux rangées représentent des objets distincts ; les signes de la seconde
+// ne sont que ressemblants. Leur ordre et leur quantité, à eux seuls, ne prouvent aucun défilement.
+const neighbourPrint = (n, shift = 0, plain = 60) => [
+  ...print(), ...Array.from({ length: 256 }, (_, i) => (Math.floor(i / 16) === n ? 120 : 40) + shift), ...Array(144).fill(plain),
+];
+const neighbourSlots = (ids, shift = 0) => ids.map((n) => slot(neighbourPrint(n, shift), 1));
+
+for (const length of [4, 5, 6, 12]) test(`rangées de ${length} sosies sans ancre : aucune pile oubliée, aucun nom inventé`, () => {
+  const ids = Array.from({ length }, (_, i) => i);
+  const first = read([], neighbourSlots(ids));
+  const both = read(first, neighbourSlots(ids, 2));
+  assert.equal(both.length, 2 * length);
+  assert.ok(both.every((s) => s.shots.length === 1 && s.itemId === null));
+});
+
+test('faux décalage d’une case : les sosies sans ancre restent distincts', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
+  const both = read(first, neighbourSlots([1, 2, 3, 4, 5], 2));
+  assert.equal(both.length, 10);
+  assert.ok(both.every((s) => s.shots.length === 1 && s.itemId === null));
+});
+
+test('vrai décalage avec une ancre unique : les quatre piles déjà vues ne sont pas redemandées', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
+  const next = [slot(neighbourPrint(1), 1), ...neighbourSlots([2, 3, 4, 5], 2)];
+  const both = read(first, next);
+  assert.equal(both.length, 6);
+  assert.deepEqual(both.map((s) => s.shots.length), [1, 2, 2, 2, 2, 1]);
+});
+
+test('une ancre indépendante de la suite ne justifie pas les sosies à côté', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3, 4, 5]));
+  const next = [slot(neighbourPrint(0), 1), slot(neighbourPrint(7), 1), ...neighbourSlots([2, 3, 4, 5], 2)];
+  const both = read(first, next);
+  assert.equal(both.length, 11);
+  assert.deepEqual(both.filter((s) => s.shots.length === 2).map((s) => s.key), [1]);
+});
+
+test('un quatrième vote hors seuil ne peut pas faire fondre trois sosies', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3]));
+  const next = [...neighbourSlots([0, 1, 2], 2), slot(neighbourPrint(3, 3), 1)];
+  const both = read(first, next);
+  assert.equal(both.length, 8);
+});
+
+test('même dessin fin mais garde-fou divergent : ce ne sont pas des ancres ni des piles identiques', () => {
+  const first = read([], [slot(neighbourPrint(0), 1)]);
+  const both = read(first, [slot(neighbourPrint(0, 0, 240), 1)]);
+  assert.equal(both.length, 2);
+});
+
+test('une ancre ambiguë vue dans deux anciennes cases ne prouve pas le déplacement de ses voisines', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3, 4, 0]));
+  const next = [slot(neighbourPrint(0), 1), ...neighbourSlots([1, 2, 3, 4], 2)];
+  const both = read(first, next);
+  assert.equal(both.length, 10);
+  assert.equal(both.filter((s) => s.shots.length === 2).length, 1);
+});
+
+test('la partie fine seule ne donne pas une ancre si l’ancienne partie change nettement', () => {
+  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
+  const misleading = neighbourPrint(0).map((v, i) => i < 400 ? (v + 100) % 256 : v);
+  const next = [slot(misleading, 1), ...neighbourSlots([1, 2, 3, 4], 2)];
+  const both = read(first, next);
+  assert.equal(both.length, 10);
+});

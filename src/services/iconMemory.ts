@@ -61,6 +61,8 @@ const FINE = { sure: 5.5, like: 45, clear: 4 };
 const OLD = { sure: 1.5, like: 45, clear: 8 };
 /** Case relue : deux images plus éloignées restent deux piles, sauf si les cases voisines ont défilé avec elle. */
 const SAME = 1.5;
+/** Partie ancienne admise pour une ancre fine : les décalages subpixel du test dessiné vont jusqu’à 3,92. */
+const ANCHOR_OLD = 4;
 /** Écart du garde-fou au-delà duquel ce sont peut-être deux images différentes. */
 const PLAIN = 6;
 /** Le même, pour des cases qui ont défilé ensemble : un décalage d'une fraction de point le fait monter. */
@@ -255,8 +257,10 @@ function bestOf(old: Count, now: Count): Count {
 /**
  * Quelles cases de cette capture sont des piles déjà vues. L'image doit être reconnue pareil et le nombre lu le même
  * (ou illisible). Presque identique, elle suffit ; seulement proche, comme après un défilement d'une fraction de point,
- * il faut que les cases voisines se retrouvent au même décalage. Une case seule de son avis sur sa place, quand les
- * autres ont défilé ensemble, est une autre pile à la même image.
+ * il faut une suite de cases au même décalage, avec une ancre non ambiguë (empreinte fine et garde-fou proches,
+ * quantité connue identique, partie ancienne toujours proche). La ressemblance de toute une rangée ne prouve pas
+ * seule un défilement. Une case seule de son avis sur sa place, quand les autres ont défilé ensemble, est une autre
+ * pile à la même image.
  */
 function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): Map<number, number> {
   const ids = new Map<number, number | null>();
@@ -275,20 +279,39 @@ function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (prin
       if (id !== idOf(j)) return [];
       // Décalages depuis les lectures où la pile a été vue
       const moves = Object.entries(stack.at ?? {}).map(([shot, rank]) => `${shot}:${i - rank}`);
-      if (d > SAME && plainGap(stack.print, slot.print) > PLAIN_MOVED) return [];
-      return [{ i, j, d, moves, limit: id === null ? MOVED_UNSURE : MOVED, near: almostSame(stack.print, slot.print), other: before === slot.qty ? 0 : 1 }];
+      const fine = stack.print.length === PRINT_SIZE && slot.print.length === PRINT_SIZE;
+      const gap = plainGap(stack.print, slot.print);
+      if ((fine || d > SAME) && gap > PLAIN_MOVED) return [];
+      const near = almostSame(stack.print, slot.print) && (!fine || gap <= PLAIN);
+      // Une image fine peut rester presque identique malgré un déplacement subpixel de la partie ancienne.
+      const anchor = fine && d <= SAME && gap <= PLAIN && before !== null && before === slot.qty
+        && distance(stack.print.slice(0, OLD_SIZE), slot.print.slice(0, OLD_SIZE)) <= ANCHOR_OLD;
+      return [{ i, j, d, moves, limit: id === null ? MOVED_UNSURE : MOVED, near, anchor, other: before === slot.qty ? 0 : 1 }];
     });
   });
   const voters = new Map<string, Set<number>>();
-  for (const p of pairs) for (const move of p.moves) voters.set(move, (voters.get(move) ?? new Set()).add(p.i));
-  const support = (moves: string[]) => moves.reduce((max, m) => Math.max(max, voters.get(m)!.size), 0);
+  const anchors = new Map<string, Set<number>>();
+  const bySlot = new Map<number, number>();
+  const byStack = new Map<number, number>();
+  for (const p of pairs) if (p.anchor) {
+    bySlot.set(p.i, (bySlot.get(p.i) ?? 0) + 1);
+    byStack.set(p.j, (byStack.get(p.j) ?? 0) + 1);
+  }
+  for (const p of pairs) if (p.d <= p.limit.max) for (const move of p.moves) {
+    voters.set(move, (voters.get(move) ?? new Set()).add(p.i));
+    if (p.anchor && bySlot.get(p.i) === 1 && byStack.get(p.j) === 1) {
+      anchors.set(move, (anchors.get(move) ?? new Set()).add(p.i));
+    }
+  }
+  const support = (moves: string[]) => moves.reduce((max, m) => Math.max(max, voters.get(m)?.size ?? 0), 0);
   /** Longueur de la suite de cases voisines, autour de `i`, qui ont toutes ce décalage. */
   const run = (i: number, move: string) => {
     const at = voters.get(move)!;
     let [from, to] = [i, i];
     while (at.has(from - 1)) from -= 1;
     while (at.has(to + 1)) to += 1;
-    return to - from + 1;
+    for (const n of anchors.get(move) ?? []) if (n >= from && n <= to) return to - from + 1;
+    return 0;
   };
   const kept = pairs.filter((p) => p.near || (p.d <= p.limit.max && p.moves.some((m) => run(p.i, m) >= p.limit.run)));
   kept.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
