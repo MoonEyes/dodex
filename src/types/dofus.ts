@@ -1,3 +1,5 @@
+import type { PrereqGroup } from '../utils/questCriterion';
+
 export interface DofusClass {
   id: number;
   name: string;
@@ -154,6 +156,8 @@ export interface LiveQuestDetail extends LiveQuestSummary {
   startCriterion?: string;
   prerequisiteQuestIds: number[];
   prerequisiteQuests?: LiveQuestSummary[];
+  /** Toutes nécessaires ; dans chacune, une seule quête suffit. */
+  prerequisiteGroups?: PrereqGroup[];
   repeatType?: number;
   steps: LiveStep[];
 }
