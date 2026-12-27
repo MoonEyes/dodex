@@ -334,7 +334,7 @@ export interface LocalAiStatus {
   installed: boolean;
   model: string;
   totalBytes: number;
-  progress: { step: 'engine' | 'model' | 'verify'; received: number } | null;
+  progress: { step: 'engine' | 'model' | 'verify' | 'prepare'; received: number } | null;
   /** Un téléchargement commencé attend d'être repris. */
   paused: boolean;
   running: boolean;

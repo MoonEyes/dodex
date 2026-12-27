@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
+const os = require('os');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 const { AiError } = require('./ai-error.cjs');
@@ -147,6 +148,27 @@ function createLocalAi({
       const old = (name.startsWith('moteur-') && name !== path.basename(engineDir)) || (/\.gguf(\.part)?$/.test(name) && name !== catalog.model.file);
       if (old) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
     }
+    install.received = totalBytes;
+    install.step = 'prepare';
+    changed();
+    await prepare(install.controller.signal);
+  }
+
+  /** La carte graphique compile ses programmes au premier calcul (jusqu'à une minute) : autant le faire avant la première question. */
+  async function prepare(signal) {
+    await use(async ({ base, key }) => {
+      const messages = [{ role: 'user', content: `${'Dofus est un jeu de rôle. '.repeat(80)}Réponds « prêt ».` }];
+      const res = await fetch(`${base}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ messages, max_tokens: 8, chat_template_kwargs: { enable_thinking: false } }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(startMs * 2)]),
+      }).catch((error) => {
+        if (signal.aborted) throw error;
+        return null; // trop lent pour l'instant : la première question finira la préparation
+      });
+      await res?.text().catch(() => {});
+    }, signal);
   }
 
   function start() {
@@ -208,7 +230,7 @@ function createLocalAi({
     // Le moteur choisit seul ce qui tient sur la carte graphique et y laisse 1 Go au jeu.
     const args = [
       '--model', modelFile, '--host', '127.0.0.1', '--port', String(port), '--ctx-size', String(CONTEXT), '--parallel', '1',
-      '--fit-target', '1024', '--prio', '-1', '--no-ui', '--offline', '--log-verbosity', '1', '--reasoning-budget', '0',
+      '--fit-target', '1024', '--threads', String(Math.max(2, Math.floor(os.cpus().length / 4))), '--no-ui', '--offline', '--log-verbosity', '1', '--reasoning-budget', '0',
       '--sleep-idle-seconds', String(Math.round(idleMs / 1000) + 60), ...extra,
     ];
     const child = spawn(path.join(engineDir, SERVER), args, { cwd: engineDir, windowsHide: true, stdio: 'ignore', env: { ...process.env, LLAMA_API_KEY: key } });

@@ -40,7 +40,10 @@ function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) 
   const regex = /\[(-?\d+)\s*,\s*(-?\d+)\]/g;
   const lines = text.split('\n');
 
-  return lines.map((line, lIdx) => {
+  return lines.map((raw, lIdx) => {
+    // Puces Markdown (« * », « - »), avec leur retrait.
+    const bullet = /^(\s*)[*-]\s+/.exec(raw);
+    const line = bullet ? `• ${raw.slice(bullet[0].length)}` : raw;
     const parts: React.ReactNode[] = [];
     let lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -74,7 +77,7 @@ function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) 
     }
 
     return (
-      <div key={lIdx} style={{ minHeight: line.trim() ? undefined : 6, lineHeight: 1.55 }}>
+      <div key={lIdx} style={{ minHeight: line.trim() ? undefined : 6, lineHeight: 1.55, paddingLeft: bullet ? Math.min(3, Math.floor(bullet[1].length / 2)) * 9 : undefined }}>
         {parts}
       </div>
     );

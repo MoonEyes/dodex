@@ -5,7 +5,7 @@ import { LocalAiStatus } from '../types/dofus';
 const note: React.CSSProperties = { margin: 0, fontSize: 11.5, color: 'var(--kg-text-muted)', lineHeight: 1.5 };
 const row: React.CSSProperties = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' };
 const giga = (bytes: number) => `${(bytes / 1e9).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Go`;
-const STEPS = { engine: 'Téléchargement du moteur', model: 'Téléchargement de l’IA', verify: 'Vérification du fichier' };
+const STEPS = { engine: 'Téléchargement du moteur', model: 'Téléchargement de l’IA', verify: 'Vérification du fichier', prepare: 'Préparation, encore une minute' };
 
 export function useLocalAi(): LocalAiStatus | null {
   const local = window.krosmoAPI?.ai?.local;
@@ -32,7 +32,7 @@ export const LocalAiCard: React.FC<{ manage?: boolean }> = ({ manage = false }) 
     <div className="dofus-panel local-ai-card" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 9 }}>
       <strong style={{ fontSize: 13, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
         <Cpu size={15} style={{ color: 'var(--kg-accent)' }} />
-        {status.installed ? `IA locale prête (${status.model})` : 'Une IA gratuite, sur ton PC'}
+        {status.installed && !progress ? `IA locale prête (${status.model})` : 'Une IA gratuite, sur ton PC'}
       </strong>
       {!status.supported ? (
         <p style={note}>L’IA locale demande Windows 64 bits. L’Oracle répond quand même avec les données de DODEX.</p>
@@ -44,9 +44,9 @@ export const LocalAiCard: React.FC<{ manage?: boolean }> = ({ manage = false }) 
           <div style={{ ...row, justifyContent: 'space-between' }}>
             <span style={{ ...note, display: 'flex', gap: 6, alignItems: 'center' }}>
               <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} />
-              {STEPS[progress.step]} : {giga(progress.received)} sur {giga(status.totalBytes)} ({percent} %)
+              {STEPS[progress.step]}{progress.step === 'prepare' ? '…' : ` : ${giga(progress.received)} sur ${giga(status.totalBytes)} (${percent} %)`}
             </span>
-            <button type="button" className="dofus-btn" onClick={() => void local.cancel()}><X size={12} /> Mettre en pause</button>
+            {progress.step !== 'prepare' && <button type="button" className="dofus-btn" onClick={() => void local.cancel()}><X size={12} /> Mettre en pause</button>}
           </div>
           <p style={note}>Tu peux continuer à utiliser DODEX pendant ce temps.</p>
         </>

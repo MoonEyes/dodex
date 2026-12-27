@@ -39,7 +39,8 @@ Règles :
 1. Réponds d'abord à la question posée, à partir des données ci-dessus. Ne recopie pas tout : garde ce qui sert.
 2. N'invente jamais de coordonnées, de PNJ, d'objets, de sorts, de chiffres ni d'étapes. Si l'information n'est pas dans les données, dis simplement que tu ne l'as pas.
 3. Écris les coordonnées au format [x,y] : DODEX les rend cliquables.
-4. Une résistance basse ou négative veut dire que le monstre est faible dans cet élément.`;
+4. Une résistance basse ou négative veut dire que le monstre est faible dans cet élément.
+5. Question simple (un élément, une position, un chiffre) : réponds en une ou deux lignes. Seulement si on te demande comment battre un boss, donne dans l'ordre : l'élément conseillé, ce qui le rend invulnérable et comment le rendre vulnérable, les dangers à éviter, puis l'entrée du donjon. Ne répète pas deux fois la même idée.`;
 }
 
 /** Sans IA, l'Oracle montre directement les faits trouvés. */
