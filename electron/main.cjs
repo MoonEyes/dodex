@@ -1139,6 +1139,14 @@ app.whenReady().then(async () => {
     return true;
   });
 
+  ipcMain.handle('clipboard:read', () => {
+    try {
+      return clipboard.readText() || '';
+    } catch {
+      return '';
+    }
+  });
+
   ipcMain.on('app:get-version', (event) => {
     event.returnValue = getEffectiveVersion();
   });

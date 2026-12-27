@@ -12,6 +12,8 @@ import { useOverlayWindow } from './hooks/useOverlayWindow';
 import { useCursorSpotlight } from './hooks/useCursorSpotlight';
 import { useCardTilt } from './hooks/useCardTilt';
 import { useClickSparkBurst } from './components/UiMicroFx';
+import { markClipboardSelfWrite, useSmartClipboard } from './hooks/useSmartClipboard';
+import { SmartClipboardToast } from './components/SmartClipboardToast';
 import { useIdlePause } from './hooks/useIdlePause';
 import { IS_HUD_WINDOW } from './hooks/useOverlayWindow';
 import { onWindowMessage, postToOtherWindow } from './hooks/useCrossWindow';
@@ -89,6 +91,7 @@ export function App() {
   useCursorSpotlight();
   useCardTilt();
   useClickSparkBurst();
+  const { match: clipboardMatch, dismiss: dismissClipboard } = useSmartClipboard();
   useIdlePause();
   useClickRipple();
   useLavaGauges();
@@ -259,6 +262,7 @@ export function App() {
   const handleTravel = useCallback(
     async (x: number, y: number, label?: string) => {
       const cmd = `/travel ${x} ${y}`;
+      markClipboardSelfWrite(cmd);
       if (window.krosmoAPI) {
         const preferredTitle = activeProfile.dofusWindowTitle || activeProfile.name;
         const res = await window.krosmoAPI.travel({
@@ -419,6 +423,25 @@ export function App() {
         </ErrorBoundary>
 
         {toast && <HudToast toast={toast} />}
+        {clipboardMatch && (
+          <SmartClipboardToast
+            match={clipboardMatch}
+            compact
+            onDismiss={dismissClipboard}
+            onTravel={handleTravel}
+            onOpenQuest={(qid) => setLiveQuestModal({ id: qid })}
+            onOpenBoss={(bid) => {
+              setSelectedBossId(bid);
+              handleModeChange('expanded');
+              setActiveTab('dungeons');
+            }}
+            onOpenBuild={() => {
+              handleModeChange('expanded');
+              setStudioTab('meta');
+              setActiveTab('stuffs');
+            }}
+          />
+        )}
         <CinematicBurstOverlay />
       </>
     );
@@ -732,6 +755,22 @@ export function App() {
 
       {/* Floating Toast */}
       {toast && <Toast toast={toast} />}
+      {clipboardMatch && (
+        <SmartClipboardToast
+          match={clipboardMatch}
+          onDismiss={dismissClipboard}
+          onTravel={handleTravel}
+          onOpenQuest={(qid) => setLiveQuestModal({ id: qid })}
+          onOpenBoss={(bid) => {
+            setSelectedBossId(bid);
+            setActiveTab('dungeons');
+          }}
+          onOpenBuild={() => {
+            setStudioTab('meta');
+            setActiveTab('stuffs');
+          }}
+        />
+      )}
 
       {/* Higgsfield Cinematic Splash & Reward VFX Burst */}
       <CinematicSplash />

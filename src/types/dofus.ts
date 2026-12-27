@@ -364,6 +364,7 @@ export interface KrosmoAPI {
     chatKey?: string;
   }) => Promise<TravelResult>;
   copyText: (text: string) => Promise<boolean>;
+  readClipboardText?: () => Promise<string>;
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
   onHudShortcut?: (cb: (action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void) => () => void;
