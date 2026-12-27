@@ -1,0 +1,27 @@
+name: Contrôle avant PR
+on:
+  push:
+    branches: [controle/pr-amont]
+permissions:
+  contents: read
+jobs:
+  essai:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        ref: [fix/recompenses-kamas, fix/guide-nouvel-essai, fix/etapes-visibles, fix/export-carte-png, fix/mise-a-jour-incomplete, controle/pr-amont]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+      - run: npm ci
+      - run: node --test "scripts/*.test.cjs"
+      - run: npm run build
