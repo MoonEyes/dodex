@@ -9,6 +9,7 @@ import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { fetchQuestCategories, fetchQuestsByCategory } from '../services/dofusdb';
 import { sortCategoryQuests } from '../services/questGuideEngine';
 import { CoordChip } from './CoordChip';
+import { CinematicBackdrop } from './CinematicMedia';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { addItemsToShoppingList } from '../services/shoppingList';
 
@@ -464,6 +465,7 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
             background: `radial-gradient(ellipse 65% 115% at 88% 32%, color-mix(in srgb,var(--kg-accent) 14%,transparent) 0%, transparent 72%), linear-gradient(145deg, color-mix(in srgb, var(--kg-bg-elevated) 94%, var(--kg-accent) 6%) 0%, color-mix(in srgb, var(--kg-bg-base) 96%, transparent) 72%)`,
           }}
         >
+          <CinematicBackdrop scene={`banner-${selectedRoadmap.id}`} fallbackImage="banner-quests" className="scene-quests" />
           {/* Ambient watermark artwork */}
           <img
             src={selectedRoadmap.iconUrl}

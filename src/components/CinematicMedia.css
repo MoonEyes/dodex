@@ -1,0 +1,368 @@
+/* ==========================================
+   CINEMATIC ÉCLIPSE DORÉE BACKDROPS & HIGGSFIELD VIDEO UPGRADE LAYER
+   ========================================== */
+
+@keyframes cinemaDriftSlow {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.085) translate3d(-1.4%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+  }
+}
+
+@keyframes splashEggPushIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+}
+
+.cinema-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cinema-still-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: var(--cinema-still-opacity, 0.52);
+  animation: cinemaDriftSlow 26s ease-in-out infinite;
+  will-change: transform;
+  user-select: none;
+}
+
+.cinema-video-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.cinema-video-layer.ready {
+  opacity: var(--cinema-video-opacity, 0.62);
+}
+
+.cinema-video-layer.blend-screen {
+  mix-blend-mode: screen;
+}
+
+/* Tailored OLED Edge-Dissolve Masks per Screen (100% Crisp Text Readability!) */
+.cinema-stage.scene-hero {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.96) 82%, rgba(0, 0, 0, 0.45) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.96) 82%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+.cinema-stage.scene-hero .cinema-still-img {
+  opacity: 0.68;
+  object-position: 82% 48%;
+}
+
+.cinema-stage.scene-quests {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.cinema-stage.scene-quests .cinema-still-img {
+  opacity: 0.56;
+  object-position: 78% 44%;
+}
+
+.cinema-stage.scene-dungeons {
+  height: 225px;
+  bottom: auto;
+  mask-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 68%, transparent 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.65) 48%, rgba(0, 0, 0, 0.98) 88%);
+  mask-composite: intersect;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.42) 66%, transparent 100%);
+}
+
+.cinema-stage.scene-dungeons .cinema-still-img {
+  opacity: 0.5;
+  object-position: 82% 38%;
+}
+
+.cinema-stage.scene-ambient {
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.3) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.3) 55%, transparent 100%);
+}
+
+/* Pause GPU motion automatically in Mode FX lite or reduced-motion */
+html.ec-lite .cinema-still-img,
+html.dodex-idle .cinema-still-img {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-still-img,
+  .dodex-splash-art {
+    animation: none !important;
+  }
+}
+
+/* ==========================================
+   CINEMATIC LAUNCH SPLASH (Obsidian Crystal Dofus Egg)
+   ========================================== */
+
+@keyframes splashFadeOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes splashCoreBloom {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splashLineSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+}
+
+.dodex-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 11vh;
+  background: #000000;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+}
+
+.dodex-splash-overlay.exiting {
+  animation: splashFadeOut 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.dodex-splash-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 44%;
+  animation: splashEggPushIn 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+.dodex-splash-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.dodex-splash-video.ready {
+  opacity: 1;
+}
+
+.dodex-splash-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 52% 52% at 50% 44%, transparent 28%, rgba(0, 0, 0, 0.84) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 25%, rgba(0, 0, 0, 0.55) 72%, rgba(0, 0, 0, 0.94) 100%);
+  pointer-events: none;
+}
+
+.dodex-splash-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: splashCoreBloom 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.dodex-splash-title {
+  font-size: 30px;
+  letter-spacing: 0.32em;
+  color: #faf9fd;
+  text-shadow: 0 0 28px color-mix(in srgb, var(--kg-accent) 55%, transparent);
+}
+
+.dodex-splash-line {
+  width: 190px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--kg-accent) 32%,
+    var(--kg-highlight, #ffffff) 50%,
+    var(--kg-secondary) 68%,
+    transparent 100%
+  );
+  animation: splashLineSweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.dodex-splash-sub {
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--kg-text-muted);
+}
+
+.dodex-splash-skip {
+  position: absolute;
+  bottom: 20px;
+  right: 24px;
+  z-index: 3;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.52);
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(8px);
+}
+
+/* ==========================================
+   QUEST / DOFUS REWARD VFX BURST OVERLAY
+   ========================================== */
+
+@keyframes burstShockwave {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.15);
+  }
+}
+
+@keyframes burstBadgePop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+}
+
+.dodex-burst-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.dodex-burst-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  opacity: 0.88;
+}
+
+.dodex-burst-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--kg-accent) 85%, var(--kg-highlight, #fff));
+  box-shadow:
+    0 0 36px color-mix(in srgb, var(--kg-accent) 65%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--kg-secondary) 45%, transparent);
+  animation: burstShockwave 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dodex-burst-ring.secondary {
+  width: 170px;
+  height: 170px;
+  border-width: 1px;
+  border-color: color-mix(in srgb, var(--kg-highlight, #fff) 85%, transparent);
+  animation-delay: 0.08s;
+}
+
+.dodex-burst-label {
+  position: relative;
+  z-index: 2;
+  padding: 7px 16px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, rgba(10, 10, 14, 0.9), rgba(4, 4, 7, 0.94));
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 65%, transparent);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.72), 0 0 24px color-mix(in srgb, var(--kg-accent) 32%, transparent);
+  color: var(--kg-highlight, #fff);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  animation: burstBadgePop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

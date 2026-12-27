@@ -38,6 +38,7 @@ import { Sidebar } from './components/app/Sidebar';
 import { ContextBar } from './components/app/ContextBar';
 import { PageView } from './components/app/PageView';
 import { Toast, HudToast } from './components/app/Toast';
+import { CinematicBurstOverlay, CinematicSplash } from './components/CinematicMedia';
 
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -750,6 +751,10 @@ export function App() {
 
       {/* Floating Toast */}
       {toast && <Toast toast={toast} />}
+
+      {/* Higgsfield Cinematic Splash & Reward VFX Burst */}
+      <CinematicSplash />
+      <CinematicBurstOverlay />
 
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>

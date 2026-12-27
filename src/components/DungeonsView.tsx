@@ -14,6 +14,7 @@ import {
   LiveDungeonSummary,
 } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
+import { CinematicBackdrop } from './CinematicMedia';
 import { CraftOverlayModal } from './CraftOverlayModal';
 
 interface DungeonsViewProps {
@@ -317,6 +318,7 @@ export const DungeonsView: React.FC<DungeonsViewProps> = ({
         {/* Right Detailed Live Boss Sheet with Cinematic Open Boss Banner */}
         {activeItem && (
           <div className="dofus-panel anim-fade-up boss-sheet" key={activeItem.key} style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 15, position: 'relative', overflow: 'hidden' }}>
+            <CinematicBackdrop scene="banner-dungeons" fallbackImage="banner-dungeons" className="scene-dungeons" />
             {/* Cinematic Radial Boss Watermark Backdrop */}
             <img
               src={bossArtwork}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { progress } from '../components/progress';
+import { triggerCinematicBurst } from '../services/higgsfieldMedia';
 import type { CharacterProfile } from '../types/dofus';
 import type { ToastState } from '../app/types';
 
@@ -18,6 +19,9 @@ export function useRewardToasts(
     const eggs=data.eggs.filter(r=>r.owned&&!before.data.eggs.find(x=>x.id===r.id)?.owned);
     const rewards=[...eggs.map(e=>e.name),...fresh.map(b=>b.title)];
     if(data.rank>before.data.rank)rewards.push('Rang '+data.rank);
-    if(rewards.length)showToast(eggs.length?'Collection enrichie':fresh.length?'Badge débloqué':'Nouveau rang',rewards.join(' · '),'success');
+    if(rewards.length){
+      showToast(eggs.length?'Collection enrichie':fresh.length?'Badge débloqué':'Nouveau rang',rewards.join(' · '),'success');
+      triggerCinematicBurst(rewards[0]);
+    }
   },[activeProfile,showToast]);
 }

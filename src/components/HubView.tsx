@@ -4,6 +4,7 @@ import { getWearableUnitySkins } from './CosmeticShowroom';
 import { SectionNav } from './EclipseNav';
 import './HubView.css';
 import { EnergyField } from './LivingFx';
+import { CinematicBackdrop } from './CinematicMedia';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Calendar, Pin, Egg, ScrollText, Shield } from 'lucide-react';
 import { CheckCircle2, Circle, Compass, Flame, PanelRight, Sparkles, Swords } from './DofusGlyphs';
@@ -142,6 +143,7 @@ export const HubView: React.FC<HubViewProps> = ({
         }}
       >
         <section className="ec-hero">
+          <CinematicBackdrop scene="hero-eclipse" fallbackImage="hero-eclipse" className="scene-hero" />
           <EnergyField variant="hero"/>
           <div className="ec-orbit">
             <div className="ec-disc" aria-hidden="true"/>

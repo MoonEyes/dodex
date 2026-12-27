@@ -1,10 +1,12 @@
 import type { AmbientMood } from '../../app/appView';
+import { CinematicBackdrop } from '../CinematicMedia';
 
-/** Atmosphère OLED : orbes d'ambiance + poussière animée + grain. */
+/** Atmosphère OLED : orbes d'ambiance + poussière animée + grain + VFX vidéo optionnel. */
 export function AmbientStage({ ambientMood }: { ambientMood: AmbientMood }) {
   return (
     <>
     <div className="dodex-ambient-stage" aria-hidden="true">
+      <CinematicBackdrop scene="ambient-vfx" className="scene-ambient" blendMode="screen" />
       <div
         className="dodex-ambient-orb-primary"
         style={{
