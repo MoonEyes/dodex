@@ -194,7 +194,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoTravelConfirm: true,
   chatOpenKey: ' ',
   aiProvider: 'local',
-  aiApiKey: '',
+  aiApiKeys: { gemini: '', openai: '' },
   aiModel: 'gemini-2.5-flash',
   ollamaUrl: 'http://localhost:11434',
 };

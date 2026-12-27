@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, desktopCapturer, nativeImage } = require('electron');
+const { captureSession, pickWindow, readWindow, stopCapture } = require('./capture.cjs');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -408,6 +409,8 @@ let activeRequest = null;
 
 const HELPER_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
+# Sans cela, les accents des titres (Crâ, Féca) sortent dans l'encodage de la console et la fenêtre n'est plus reconnue
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -472,6 +475,19 @@ public static class UnityInputBridge {
 
   [DllImport("user32.dll")]
   public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+  [DllImport("dwmapi.dll")]
+  private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT rect, int size);
+
+  // Taille visible en vrais pixels, quel que soit l'affichage de Windows (125 %, 150 %)
+  public static int[] VisibleSize(IntPtr hWnd) {
+    RECT r;
+    if (DwmGetWindowAttribute(hWnd, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) return new int[] { 0, 0 };
+    return new int[] { r.Right - r.Left, r.Bottom - r.Top };
+  }
 
   public static bool ForceFocus(IntPtr targetHwnd) {
     if (IsIconic(targetHwnd)) {
@@ -551,7 +567,7 @@ while ($true) {
     if ($req.cmd -eq "LIST") {
       $procs = @(Get-Process | Where-Object {
         $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and ($_.ProcessName -match '^Dofus')
-      } | Select-Object Id, ProcessName, MainWindowTitle)
+      } | Select-Object Id, ProcessName, MainWindowTitle, @{ n = "Handle"; e = { [int64]$_.MainWindowHandle } }, @{ n = "Width"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle)[0] } }, @{ n = "Height"; e = { [UnityInputBridge]::VisibleSize($_.MainWindowHandle)[1] } })
       $out = @{ id = $req.id; ok = $true; windows = $procs } | ConvertTo-Json -Compress -Depth 4
       [Console]::Out.WriteLine($out)
       [Console]::Out.Flush()
@@ -565,6 +581,11 @@ while ($true) {
       $target = $null
       if ($preferred -ne '') {
         $target = $candidates | Where-Object { $_.MainWindowTitle -like "*$preferred*" } | Select-Object -First 1
+        if (-not $target) {
+          # Titre enregistré avant une mise à jour du jeu, ou avec des accents abîmés : le pseudo suffit
+          $pseudo = ($preferred -split ' - ')[0]
+          $target = $candidates | Where-Object { $_.MainWindowTitle -like "$pseudo - *" } | Select-Object -First 1
+        }
       }
       if (-not $target) {
         $target = $candidates | Select-Object -First 1
@@ -639,13 +660,17 @@ function startInputHelper() {
     }
     if (activeRequest) {
       const req = activeRequest;
+      let answer;
+      try {
+        answer = JSON.parse(trimmed);
+      } catch {
+        answer = { status: 'error', error: 'Réponse helper invalide' };
+      }
+      // Réponse d'une demande déjà abandonnée : la donner à la suivante décalerait toutes les autres
+      if (answer.id && answer.id !== req.id) return;
       activeRequest = null;
       clearTimeout(req.timer);
-      try {
-        req.resolve(JSON.parse(trimmed));
-      } catch {
-        req.resolve({ status: 'error', error: 'Réponse helper invalide' });
-      }
+      req.resolve(answer);
       pumpHelperQueue();
     }
   });
@@ -683,7 +708,9 @@ function pumpHelperQueue() {
   }, next.timeoutMs);
   next.timer = timer;
   activeRequest = next;
-  helperProc.stdin.write(JSON.stringify(next.payload) + '\n');
+  // PowerShell lit son entrée dans l'encodage de la console : hors ASCII, tout passe en \uXXXX
+  const json = JSON.stringify(next.payload).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  helperProc.stdin.write(json + '\n');
 }
 
 async function listDofusWindows() {
@@ -1119,9 +1146,26 @@ app.whenReady().then(async () => {
     return isClickThrough;
   });
 
-  ipcMain.handle('window:list-dofus', async () => {
-    return await listDofusWindows();
+  ipcMain.handle('window:list-dofus', () => listDofusWindows());
+
+  let captureBusy = false;
+  ipcMain.handle('capture:read', async (_e, payload) => {
+    if (captureBusy) return { status: 'unchanged' };
+    captureBusy = true;
+    const session = captureSession();
+    try {
+      // Liste relue à chaque fois : seule la fenêtre du processus Dofus choisi est lue ; les vignettes des autres, fournies par Electron, sont jetées aussitôt
+      const target = pickWindow(await listDofusWindows(), { title: String(payload?.title || ''), id: payload?.id, handle: payload?.handle });
+      if (target.status) return target;
+      return await readWindow({ desktopCapturer, nativeImage, screen }, { ...target, session, fresh: payload?.fresh === true });
+    } catch (err) {
+      console.error('Lecture de la fenêtre Dofus impossible :', err?.message);
+      return { status: 'error' };
+    } finally {
+      captureBusy = false;
+    }
   });
+  ipcMain.handle('capture:stop', () => stopCapture());
 
   ipcMain.handle('travel:execute', async (_e, payload) => {
     const { x, y, autoSend = true, preferredTitle = '', autoConfirm = true, chatKey = ' ' } = payload || {};

@@ -221,6 +221,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
   const [importDetectedUrl, setImportDetectedUrl] = useState<string | null>(null);
   const [importSuccessMsg, setImportSuccessMsg] = useState<string | null>(null);
   const [exportingCard, setExportingCard] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [craftModal, setCraftModal] = useState<
     | { mode: 'single'; itemId: number; itemName: string }
     | { mode: 'full-build'; buildName: string; buildItemIds: number[] }
@@ -1581,7 +1582,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     onClick={async () => {
                       setExportingCard(true);
                       try {
-                        await exportCharacterShowcasePng({
+                        const exported = await exportCharacterShowcasePng({
                           characterName: profile.name,
                           className: displayCls.name,
                           classColor: displayCls.color,
@@ -1609,13 +1610,16 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                               iconUrl: itemDetailsMap.get(d.dofusdbId)?.iconUrl || d.iconUrl,
                             })),
                         });
+                        setExportFailed(!exported);
+                      } catch {
+                        setExportFailed(true);
                       } finally {
                         setExportingCard(false);
                       }
                     }}
                     title="Exporter une Carte Showcase PNG haute résolution (1200×675) pour Discord / Guilde"
                   >
-                    <Camera size={10} style={{ color: 'var(--kg-secondary)' }} /> {exportingCard ? 'Export...' : 'Carte PNG'}
+                    <Camera size={10} style={{ color: 'var(--kg-secondary)' }} /> {exportingCard ? 'Export...' : exportFailed ? 'Échec, réessayer' : 'Carte PNG'}
                   </button>
                   <button
                     type="button"

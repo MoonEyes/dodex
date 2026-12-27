@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   setClickThrough: (flag) => ipcRenderer.invoke('window:set-click-through', flag),
   setRespectReducedMotion: (flag) => ipcRenderer.invoke('window:set-respect-motion', flag),
   listDofusWindows: () => ipcRenderer.invoke('window:list-dofus'),
+  readDofusWindow: (payload) => ipcRenderer.invoke('capture:read', payload),
+  stopDofusReading: () => ipcRenderer.invoke('capture:stop'),
   travel: (payload) => ipcRenderer.invoke('travel:execute', payload),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),

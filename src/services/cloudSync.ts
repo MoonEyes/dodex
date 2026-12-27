@@ -1,5 +1,5 @@
-import { AppSettings, CharacterProfile } from '../types/dofus';
-import { collectData } from '../utils/backup';
+import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
+import { Backup, createBackup, parseBackup } from './backup';
 
 export interface CloudConfig {
   supabaseUrl: string;
@@ -39,7 +39,8 @@ async function sha256Hex(text: string): Promise<string> {
 export async function pushCloudBackup(
   cfg: CloudConfig,
   profiles: CharacterProfile[],
-  settings: AppSettings
+  settings: AppSettings,
+  customGuides: CustomGuide[]
 ): Promise<{ ok: boolean; error?: string }> {
   const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
   const anonKey = cfg.supabaseAnonKey.trim();
@@ -53,12 +54,7 @@ export async function pushCloudBackup(
     const payload = {
       sync_key: syncKey,
       updated_at: new Date().toISOString(),
-      data: {
-        version: 2,
-        profiles,
-        settings: { ...settings, aiApiKey: '' },
-        extras: collectData(),
-      },
+      data: createBackup(profiles, settings, customGuides),
     };
 
     const res = await fetch(`${baseUrl}/rest/v1/dodex_cloud_saves?on_conflict=sync_key`, {
@@ -84,13 +80,8 @@ export async function pushCloudBackup(
   }
 }
 
-export async function pullCloudBackup(cfg: CloudConfig): Promise<{
-  ok: boolean;
-  profiles?: CharacterProfile[];
-  settings?: Partial<AppSettings>;
-  extras?: Record<string, unknown>;
-  error?: string;
-}> {
+/** Télécharge la sauvegarde sans rien modifier : l'écriture attend la confirmation du joueur. */
+export async function pullCloudBackup(cfg: CloudConfig): Promise<{ ok: boolean; backup?: Backup; error?: string }> {
   const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
   const anonKey = cfg.supabaseAnonKey.trim();
   const pass = cfg.syncPassphrase.trim();
@@ -115,13 +106,11 @@ export async function pullCloudBackup(cfg: CloudConfig): Promise<{
     }
 
     const rows = (await res.json()) as { data?: any }[];
-    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]?.data?.profiles) {
+    const backup = Array.isArray(rows) ? parseBackup(rows[0]?.data) : null;
+    if (!backup) {
       return { ok: false, error: 'Aucune sauvegarde trouvée pour ce Code Sync.' };
     }
-
-    const { profiles, settings, extras } = rows[0].data;
-    saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
-    return { ok: true, profiles, settings, extras: extras && typeof extras === 'object' ? extras : {} };
+    return { ok: true, backup };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
   }

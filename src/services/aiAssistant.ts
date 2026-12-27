@@ -93,7 +93,7 @@ export async function askDofusAI(
 
   try {
     if (settings.aiProvider === 'gemini') {
-      if (!settings.aiApiKey.trim()) {
+      if (!settings.aiApiKeys.gemini.trim()) {
         return {
           content:
             '🔑 Aucune clé API Gemini configurée. Ajoute ta clé dans ⚙️ **Réglages → IA** ou bascule sur le **Moteur Local**.\n\n---\n' +
@@ -102,7 +102,7 @@ export async function askDofusAI(
         };
       }
       const model = settings.aiModel || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.aiApiKey.trim())}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const contents = [
         ...history.slice(-6).map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
@@ -112,7 +112,7 @@ export async function askDofusAI(
       ];
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.aiApiKeys.gemini.trim() },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
@@ -125,7 +125,7 @@ export async function askDofusAI(
     }
 
     if (settings.aiProvider === 'openai') {
-      if (!settings.aiApiKey.trim()) {
+      if (!settings.aiApiKeys.openai.trim()) {
         return {
           content:
             '🔑 Aucune clé API OpenAI configurée. Ajoute ta clé dans ⚙️ **Réglages → IA**.\n\n---\n' +
@@ -138,7 +138,7 @@ export async function askDofusAI(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${settings.aiApiKey.trim()}`,
+          Authorization: `Bearer ${settings.aiApiKeys.openai.trim()}`,
         },
         body: JSON.stringify({
           model,

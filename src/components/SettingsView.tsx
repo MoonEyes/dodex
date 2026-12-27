@@ -3,18 +3,22 @@ import './Companion.css';
 import React, { useState } from 'react';
 import { Bot, Cloud, CloudDownload, CloudUpload, Download, Monitor, Palette, RefreshCw, Rocket, Sliders, Upload } from 'lucide-react';
 import { AlertTriangle, CheckCircle2, Loader2, Navigation, Sparkles } from './DofusGlyphs';
-import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
+import { AppSettings, CharacterProfile, CustomGuide, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
-import { downloadBackup, restoreData, validProfiles } from '../utils/backup';
+import { Backup, createBackup, downloadBackup, parseBackup } from '../services/backup';
+import { ConfirmDialog } from './ConfirmDialog';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 import { DEFAULT_KEYBINDS, eventToAccelerator, KEYBIND_ACTIONS, loadKeybinds, pushKeybinds, saveKeybinds, type Keybinds } from '../lib/keybinds';
 
 interface SettingsViewProps {
   settings: AppSettings;
   profiles: CharacterProfile[];
+  customGuides: CustomGuide[];
   dofusWindows: DofusWindowInfo[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onRefreshWindows: () => void;
+  /** Lève une erreur si le stockage local refuse l'écriture. */
+  onRestoreBackup: (backup: Backup) => void;
   appVersion?: string;
   updateInfo?: UpdateInfo | null;
   updateProgress?: UpdateProgress;
@@ -28,9 +32,11 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   profiles,
+  customGuides,
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
+  onRestoreBackup,
   appVersion = '2.12.1',
   updateInfo,
   updateProgress,
@@ -70,6 +76,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [capturing, binds]);
   const [section, setSection] = useState('Interface');
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{ backup: Backup; from: 'cloud' | 'file' } | null>(null);
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
   const [cloudBusy, setCloudBusy] = useState<'push' | 'pull' | null>(null);
   const [cloudMsg, setCloudMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -85,11 +92,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleCloudPush = async () => {
     setCloudBusy('push');
     setCloudMsg(null);
-    const res = await pushCloudBackup(cloudCfg, profiles, settings);
+    const res = await pushCloudBackup(cloudCfg, profiles, settings, customGuides);
     setCloudBusy(null);
     if (res.ok) {
       setCloudCfg(loadCloudConfig());
-      setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} perso + Ocre + Avis + Panier HDV).` });
+      setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} personnage(s), guides et journal compris).` });
     } else {
       setCloudMsg({ ok: false, text: res.error || 'Échec de synchronisation.' });
     }
@@ -100,35 +107,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudMsg(null);
     const res = await pullCloudBackup(cloudCfg);
     setCloudBusy(null);
-    if (res.ok && validProfiles(res.profiles)) {
-      applyRestore(res.profiles, res.settings, res.extras || {});
+    if (res.ok && res.backup) {
+      setPendingRestore({ backup: res.backup, from: 'cloud' });
     } else {
       setCloudMsg({ ok: false, text: res.error || 'Restauration impossible.' });
     }
   };
 
-  const applyRestore = (profiles: CharacterProfile[], settings: Partial<AppSettings> | undefined, data: Record<string, unknown>) => {
-    restoreData({
-      ...data,
-      krosmoguide_profiles_v1: JSON.stringify(profiles),
-      ...(settings ? { krosmoguide_settings_v1: JSON.stringify(settings) } : {}),
-    });
-    // Rechargement immédiat : l'interface en cours réécrirait ses anciennes valeurs.
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    const { backup, from } = pendingRestore;
+    setPendingRestore(null);
+    try {
+      onRestoreBackup(backup);
+    } catch {
+      const text = 'Restauration annulée : le stockage local est plein ou indisponible.';
+      if (from === 'cloud') setCloudMsg({ ok: false, text });
+      else setImportStatus(`⚠️ ${text}`);
+      return;
+    }
+    if (from === 'cloud') {
+      try {
+        saveCloudConfig({ ...cloudCfg, lastSyncedAt: Date.now() });
+      } catch {
+        // La restauration a réussi ; seule la date de synchronisation manque.
+      }
+    }
+    // Immédiat : l'interface en cours réécrirait ses anciennes valeurs. App annonce le succès au retour.
     window.location.reload();
   };
 
+  const exportBackup = () => downloadBackup(createBackup(profiles, settings, customGuides));
+
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // Permet de choisir à nouveau le même fichier après une annulation.
     if (!file) return;
+    setImportStatus(null);
     const reader = new FileReader();
+    reader.onerror = () => setImportStatus('⚠️ Impossible de lire ce fichier JSON.');
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        if (!validProfiles(parsed.profiles)) {
-          setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
-        } else if (window.confirm('Remplacer tes données actuelles par celles de ce fichier ?')) {
-          applyRestore(parsed.profiles, parsed.settings, parsed.data && typeof parsed.data === 'object' ? parsed.data : {});
-        }
+        const backup = parseBackup(JSON.parse(String(reader.result || '{}')));
+        if (backup) setPendingRestore({ backup, from: 'file' });
+        else setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
       } catch {
         setImportStatus('⚠️ Impossible de restaurer ce fichier.');
       }
@@ -138,6 +160,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="dd-settings anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+      {pendingRestore && (
+        <ConfirmDialog
+          title="Restaurer cette sauvegarde ?"
+          confirmLabel="Remplacer et restaurer"
+          onConfirm={confirmRestore}
+          onCancel={() => setPendingRestore(null)}
+        >
+          <p>
+            Personnages actuels remplacés : <strong>{profiles.map((p) => p.name).join(', ')}</strong>
+          </p>
+          <p>
+            Personnages restaurés : <strong>{pendingRestore.backup.profiles.map((p) => p.name).join(', ')}</strong>
+          </p>
+          {(pendingRestore.backup.lostProfile || Object.keys(pendingRestore.backup.damagedFields).length > 0) && (
+            <p>Cette sauvegarde est incomplète ou abîmée : ce qui y est illisible restera comme sur ce PC.</p>
+          )}
+          <p>Leur journal, leur suivi (Ocre, avis, panier…) et tes réglages seront aussi remplacés. Tes autres guides perso et builds sont conservés, comme le choix de l'Oracle et ses clés sur ce PC.</p>
+        </ConfirmDialog>
+      )}
       <header className="dd-preferences">
         <h2><Sliders size={19}/> Paramètres</h2>
         <SectionNav variant="plain" label="Catégories de paramètres">
@@ -535,8 +576,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="password"
                 className="dofus-input"
                 placeholder="Colle ta clé API ici (stockée localement)"
-                value={settings.aiApiKey}
-                onChange={(e) => onUpdateSettings({ aiApiKey: e.target.value })}
+                value={settings.aiApiKeys[settings.aiProvider]}
+                onChange={(e) =>
+                  onUpdateSettings({ aiApiKeys: { ...settings.aiApiKeys, [settings.aiProvider]: e.target.value } })
+                }
               />
             </div>
           )}
@@ -568,7 +611,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Synchronisation Cloud (Supabase)
             </div>
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-              Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>).
+              Sauvegarde et synchronise tes personnages, quêtes, archimonstres, avis, panier HDV, guides perso, builds, journal et repères de carte entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>). Les clés API IA ne sont pas incluses.
             </div>
           </div>
           {cloudCfg.lastSyncedAt && (
@@ -637,14 +680,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Backup / Restore JSON */}
       <div className="dofus-panel" style={{ padding: 15, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde complète (JSON)</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Sauvegarde & Import (JSON)</div>
           <div style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-            Profils, avancée, guides perso, builds, Ocre, avis, prix… pour changer de PC. Les clés d’API et les identifiants Cloud n’y sont pas.
+            Transfère sur un autre PC l&apos;avancée de tes personnages, tes guides perso, tes builds, ton journal, tes repères de carte et ton affichage. Les clés API IA ne sont pas incluses.
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="dofus-btn" onClick={downloadBackup}>
+          <button type="button" className="dofus-btn" onClick={exportBackup}>
             <Download size={13} /> Exporter JSON
           </button>
           <label className="dofus-btn dofus-btn-primary" style={{ cursor: 'pointer' }}>
