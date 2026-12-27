@@ -117,7 +117,7 @@ export default function WorldAtlas({character,guide,consume,profile,target,onTra
  const pending=useMemo(()=>guide.phases.flatMap(phase=>phase.quests)
    .filter(q=>!character.completedQuestIds.includes(q.dofusdbId))
    .flatMap(q=>q.steps.filter(step=>!character.completedStepIds.includes(step.id))
-     .flatMap(step=>(step.coords??[]).map(c=>({...c,name:q.name,type:'Quêtes',quest:q.dofusdbId>0?q.dofusdbId:undefined,detail:step.title}))))
+     .flatMap(step=>(step.coords??[]).map(c=>({...c,name:q.name,type:'Quêtes',quest:q.dofusdbId>0?q.dofusdbId:undefined,detail:step.title}))).slice(0,1))
    .slice(0,3),[guide,character.completedQuestIds,character.completedStepIds]);
  const nearby=useMemo(()=>{
    const seen=new Set<string>();
