@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Navigation, Sparkles } from './Do
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { downloadBackup, restoreData, validProfiles } from '../utils/backup';
+import { OracleSettings } from './OracleSettings';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 import { DEFAULT_KEYBINDS, eventToAccelerator, KEYBIND_ACTIONS, loadKeybinds, pushKeybinds, saveKeybinds, type Keybinds } from '../lib/keybinds';
 
@@ -31,7 +32,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  appVersion = '2.12.1',
+  appVersion = '2.13.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -484,78 +485,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       </>}
       {section==='Oracle IA' && <>
-      {/* AI Engine Settings */}
-      <div className="dofus-panel" style={{ padding: 15 }}>
-        <h3 className="font-dofus" style={{ fontSize: 15, color: 'var(--kg-accent)', display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Bot size={16} /> Fournisseur et modèle
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginTop: 11 }}>
-          <div>
-            <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
-              Fournisseur IA
-            </label>
-            <select
-              className="dofus-select"
-              style={{ width: '100%' }}
-              value={settings.aiProvider}
-              onChange={(e) => {
-                const prov = e.target.value as AppSettings['aiProvider'];
-                const defaultModel =
-                  prov === 'gemini' ? 'gemini-2.5-flash' : prov === 'openai' ? 'gpt-4o-mini' : 'llama3.1';
-                onUpdateSettings({ aiProvider: prov, aiModel: defaultModel });
-              }}
-            >
-              <option value="local">Moteur Krosmoz Local (Gratuit, sans clé)</option>
-              <option value="gemini">Google Gemini API</option>
-              <option value="openai">OpenAI API</option>
-              <option value="ollama">Ollama Local (Hors-ligne)</option>
-            </select>
-          </div>
-
-          {settings.aiProvider !== 'local' && (
-            <div>
-              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
-                Modèle
-              </label>
-              <input
-                type="text"
-                className="dofus-input"
-                value={settings.aiModel}
-                onChange={(e) => onUpdateSettings({ aiModel: e.target.value })}
-              />
-            </div>
-          )}
-
-          {(settings.aiProvider === 'gemini' || settings.aiProvider === 'openai') && (
-            <div>
-              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
-                Clé API ({settings.aiProvider.toUpperCase()})
-              </label>
-              <input
-                type="password"
-                className="dofus-input"
-                placeholder="Colle ta clé API ici (stockée localement)"
-                value={settings.aiApiKey}
-                onChange={(e) => onUpdateSettings({ aiApiKey: e.target.value })}
-              />
-            </div>
-          )}
-
-          {settings.aiProvider === 'ollama' && (
-            <div>
-              <label style={{ fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 }}>
-                URL Ollama
-              </label>
-              <input
-                type="text"
-                className="dofus-input"
-                value={settings.ollamaUrl}
-                onChange={(e) => onUpdateSettings({ ollamaUrl: e.target.value })}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <OracleSettings settings={settings} onUpdateSettings={onUpdateSettings} />
 
       </>}
       {section==='Sauvegardes' && <>

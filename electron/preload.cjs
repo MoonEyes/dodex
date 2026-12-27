@@ -37,6 +37,23 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   travel: (payload) => ipcRenderer.invoke('travel:execute', payload),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
+  ai: {
+    status: () => ipcRenderer.invoke('ai:status'),
+    signIn: (options) => ipcRenderer.invoke('ai:sign-in', options),
+    cancelSignIn: () => ipcRenderer.invoke('ai:cancel-sign-in'),
+    signOut: () => ipcRenderer.invoke('ai:sign-out'),
+    useAccount: (clientId) => ipcRenderer.invoke('ai:use-account', clientId),
+    ackWelcome: () => ipcRenderer.invoke('ai:ack-welcome'),
+    setKey: (provider, key) => ipcRenderer.invoke('ai:set-key', { provider, key }),
+    models: (query) => ipcRenderer.invoke('ai:models', query),
+    chat: (payload) => ipcRenderer.invoke('ai:chat', payload),
+    cancel: (requestId) => ipcRenderer.invoke('ai:cancel', requestId),
+    onDelta: (cb) => {
+      const listener = (_e, data) => cb(data);
+      ipcRenderer.on('ai:delta', listener);
+      return () => ipcRenderer.removeListener('ai:delta', listener);
+    },
+  },
   fetchDplnGuide: (payload) => ipcRenderer.invoke('dpln:fetch-quest', payload),
   openHintBubble: (payload) => ipcRenderer.invoke('hint:open-bubble', payload),
   closeHintBubble: () => ipcRenderer.invoke('hint:close-bubble'),

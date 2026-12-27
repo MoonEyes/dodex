@@ -739,20 +739,22 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                             <span className="dofus-badge">~{quest.estimatedMinutes} min</span>
                           </div>
                           <p style={{ fontSize: 11.5, color: 'var(--kg-text-muted)', marginTop: 3 }}>
-                            {quest.zone} — {quest.summary}
+                            {quest.zone ? `${quest.zone} — ` : ''}{quest.summary}
                           </p>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className={`dofus-btn-icon ${isPinned ? 'active' : ''}`}
-                          onClick={() => onTogglePin(quest.dofusdbId)}
-                          title="Épingler"
-                        >
-                          <Pin size={13} />
-                        </button>
+                        {quest.dofusdbId > 0 && (
+                          <button
+                            type="button"
+                            className={`dofus-btn-icon ${isPinned ? 'active' : ''}`}
+                            onClick={() => onTogglePin(quest.dofusdbId)}
+                            title="Épingler"
+                          >
+                            <Pin size={13} />
+                          </button>
+                        )}
                         {onFollowInHud && (
                           <button
                             type="button"
@@ -770,17 +772,19 @@ export const DofusRoadmapsView: React.FC<DofusRoadmapsViewProps> = ({
                             <PanelRight size={12} /> HUD
                           </button>
                         )}
-                        <button
-                          type="button"
-                          className={`dofus-btn ${isLiveExpanded ? 'dofus-btn-primary' : ''}`}
-                          style={{ padding: '5px 9px', fontSize: 11 }}
-                          onClick={() =>
-                            setExpandedLiveQuestId(isLiveExpanded ? null : quest.dofusdbId)
-                          }
-                        >
-                          <Layers size={12} />
-                          {isLiveExpanded ? 'Masquer Guide Live' : 'Guide Pas-à-Pas Live'}
-                        </button>
+                        {quest.dofusdbId > 0 && (
+                          <button
+                            type="button"
+                            className={`dofus-btn ${isLiveExpanded ? 'dofus-btn-primary' : ''}`}
+                            style={{ padding: '5px 9px', fontSize: 11 }}
+                            onClick={() =>
+                              setExpandedLiveQuestId(isLiveExpanded ? null : quest.dofusdbId)
+                            }
+                          >
+                            <Layers size={12} />
+                            {isLiveExpanded ? 'Masquer Guide Live' : 'Guide Pas-à-Pas Live'}
+                          </button>
+                        )}
                       </div>
                     </div>
 

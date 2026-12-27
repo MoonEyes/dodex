@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Send } from 'lucide-react';
-import { Loader2, Sparkles, Trash2 } from './DofusGlyphs';
+import { Bot, ExternalLink, Loader2, Send, Square, Trash2 } from 'lucide-react';
 import { AppSettings, CharacterProfile, ChatMessage, DofusRoadmap, LiveQuestDetail } from '../types/dofus';
-import { askDofusAI } from '../services/aiAssistant';
+import { askDofusAI, CHATGPT_USAGE_URL, PROVIDER_LABELS } from '../services/aiAssistant';
 import { getClassById } from '../data/classes';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
@@ -25,6 +24,17 @@ const QUICK_PROMPTS = [
   'Meilleurs boss Free Loot et bonus en Songes Infinis 200',
 ];
 
+/** Le texte vient d'une IA : tout HTML est neutralisé avant la mise en forme. */
+function formatSegment(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff">$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em style="color:var(--kg-accent)">$1</em>');
+}
+
 function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) => void) {
   const regex = /\[(-?\d+)\s*,\s*(-?\d+)\]/g;
   const lines = text.split('\n');
@@ -39,12 +49,7 @@ function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) 
         parts.push(
           <span
             key={`t-${lIdx}-${lastIndex}`}
-            dangerouslySetInnerHTML={{
-              __html: line
-                .slice(lastIndex, match.index)
-                .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff">$1</strong>')
-                .replace(/\*([^*]+)\*/g, '<em style="color:var(--kg-accent)">$1</em>'),
-            }}
+            dangerouslySetInnerHTML={{ __html: formatSegment(line.slice(lastIndex, match.index)) }}
           />
         );
       }
@@ -62,12 +67,7 @@ function renderMessageWithCoords(text: string, onTravel: (x: number, y: number) 
       parts.push(
         <span
           key={`e-${lIdx}-${lastIndex}`}
-          dangerouslySetInnerHTML={{
-            __html: line
-              .slice(lastIndex)
-              .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff">$1</strong>')
-              .replace(/\*([^*]+)\*/g, '<em style="color:var(--kg-accent)">$1</em>'),
-          }}
+          dangerouslySetInnerHTML={{ __html: formatSegment(line.slice(lastIndex)) }}
         />
       );
     }
@@ -101,7 +101,18 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   ]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [streaming, setStreaming] = useState('');
+  const [planActive, setPlanActive] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Quitter la page arrête la réponse en cours.
+  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    setPlanActive(false);
+    if (settings.aiProvider !== 'chatgpt') return;
+    window.krosmoAPI?.ai?.status().then((r) => r.ok && setPlanActive(r.data.chatgpt.planEnabled));
+  }, [settings.aiProvider]);
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -113,16 +124,25 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       content: trimmed,
       timestamp: Date.now(),
     };
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+    const history = messages;
+    setMessages([...history, userMsg]);
     setInput('');
     setBusy(true);
+    setStreaming('');
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    const res = await askDofusAI(trimmed, nextHistory, settings, {
-      profile,
-      activeRoadmap,
-      activeQuest,
-    });
+    const res = await askDofusAI(
+      trimmed,
+      history,
+      settings,
+      { profile, activeRoadmap, activeQuest },
+      { signal: controller.signal, onDelta: (piece) => setStreaming((current) => current + piece) }
+    );
+    // Conversation vidée ou page quittée entre-temps : la réponse n'a plus sa place.
+    if (abortRef.current !== controller) return;
+    abortRef.current = null;
+    setStreaming('');
 
     setMessages((prev) => [
       ...prev,
@@ -131,6 +151,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         role: 'assistant',
         content: res.content,
         provider: res.provider,
+        failed: res.failed,
+        code: res.code,
         timestamp: Date.now(),
       },
     ]);
@@ -147,7 +169,15 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, busy]);
+  }, [messages, busy, streaming]);
+
+  const clear = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming('');
+    setBusy(false);
+    setMessages(messages.slice(0, 1));
+  };
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
@@ -175,7 +205,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
               <span className="dofus-badge dofus-badge-gold">
-                Moteur : {settings.aiProvider === 'local' ? 'Local Intégré' : settings.aiProvider.toUpperCase()}
+                Moteur : {PROVIDER_LABELS[settings.aiProvider]}
               </span>
               <span className="dofus-badge">
                 Contexte : {profile.name} ({cls.name} {profile.level})
@@ -187,7 +217,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           type="button"
           className="dofus-btn"
           style={{ padding: '5px 9px', fontSize: 11 }}
-          onClick={() => setMessages(messages.slice(0, 1))}
+          onClick={clear}
         >
           <Trash2 size={12} /> Vider
         </button>
@@ -247,10 +277,20 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
               </div>
             )}
             {renderMessageWithCoords(m.content, onTravel)}
+            {m.code === 'usage_limit' && (
+              <button type="button" className="dofus-btn dofus-btn-primary" style={{ marginTop: 8 }} onClick={() => window.krosmoAPI?.openExternal(CHATGPT_USAGE_URL)}>
+                <ExternalLink size={12} /> Gérer l’utilisation
+              </button>
+            )}
           </div>
         ))}
 
-        {busy && (
+        {busy && streaming && (
+          <div style={{ alignSelf: 'flex-start', maxWidth: '88%', padding: '10px 13px', borderRadius: '12px 12px 12px 2px', background: 'rgba(10, 12, 18, 0.72)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 12.5, color: 'var(--kg-text)' }}>
+            {renderMessageWithCoords(streaming, onTravel)}
+          </div>
+        )}
+        {busy && !streaming && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--kg-text-muted)' }}>
             <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
             L'Esprit du Krosmoz consulte les archives d'Amakna...
@@ -274,10 +314,24 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
-        <button type="submit" className="dofus-btn dofus-btn-primary" disabled={busy || !input.trim()}>
-          <Send size={14} /> Envoyer
-        </button>
+        {busy && settings.aiProvider !== 'local' ? (
+          <button type="button" className="dofus-btn" onClick={() => abortRef.current?.abort()}>
+            <Square size={13} /> Arrêter
+          </button>
+        ) : (
+          <button type="submit" className="dofus-btn dofus-btn-primary" disabled={busy || !input.trim()}>
+            <Send size={14} /> Envoyer
+          </button>
+        )}
       </form>
+      {planActive && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 11, color: 'var(--kg-text-muted)' }}>
+          Using ChatGPT plan
+          <button type="button" className="dofus-btn" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => window.krosmoAPI?.openExternal(CHATGPT_USAGE_URL)}>
+            Manage usage
+          </button>
+        </div>
+      )}
     </div>
   );
 };

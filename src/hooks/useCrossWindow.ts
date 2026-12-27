@@ -3,6 +3,7 @@ const channel: BroadcastChannel | null = typeof BroadcastChannel !== 'undefined'
 
 export type WindowMessage =
   | { type: 'guide-focus'; focus: unknown }
+  | { type: 'need-focus' }
   | { type: 'open-guide'; focus: unknown }
   | { type: 'ask-ai'; prompt: string }
   | { type: 'atlas'; detail: { x: number; y: number; label?: string } };

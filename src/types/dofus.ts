@@ -200,7 +200,7 @@ export interface AppSettings {
   autoTravelSend: boolean;
   autoTravelConfirm: boolean;
   chatOpenKey: ' ' | 'Enter';
-  aiProvider: 'local' | 'gemini' | 'openai' | 'ollama';
+  aiProvider: 'local' | 'chatgpt' | 'gemini' | 'openai' | 'ollama';
   aiApiKey: string;
   aiModel: string;
   ollamaUrl: string;
@@ -225,6 +225,9 @@ export interface ChatMessage {
   content: string;
   timestamp: number;
   provider?: string;
+  /** Réponse en erreur ou arrêtée : elle n'est pas renvoyée à l'IA. */
+  failed?: boolean;
+  code?: string;
 }
 
 export interface CustomGuide {
@@ -290,7 +293,50 @@ export interface DplnQuestGuide {
   totalImages: number;
 }
 
+export interface AiStatus {
+  chatgpt: {
+    connected: boolean;
+    planEnabled: boolean;
+    email: string;
+    accounts: { clientId: string; email: string; active: boolean; signedIn: boolean }[];
+    welcomePending: boolean;
+  };
+  keys: { openai: boolean; gemini: boolean };
+}
+
+export interface AiModel {
+  id: string;
+  label: string;
+}
+
+export type AiResult<T> = { ok: true; data: T } | { ok: false; code: string; error: string; partial?: string };
+
+export interface AiChatRequest {
+  requestId: string;
+  provider: AppSettings['aiProvider'];
+  model: string;
+  instructions: string;
+  messages: { role: 'user' | 'assistant'; content: string }[];
+  ollamaUrl?: string;
+}
+
+/** Les clés et les jetons restent dans le processus principal : la page ne les relit jamais. */
+export interface AiBridge {
+  status: () => Promise<AiResult<AiStatus>>;
+  signIn: (options?: { another?: boolean; consent?: boolean }) => Promise<AiResult<AiStatus>>;
+  cancelSignIn: () => Promise<AiResult<void>>;
+  signOut: () => Promise<AiResult<{ revoked: boolean; status: AiStatus }>>;
+  useAccount: (clientId: string) => Promise<AiResult<AiStatus>>;
+  ackWelcome: () => Promise<AiResult<AiStatus>>;
+  setKey: (provider: 'openai' | 'gemini', key: string) => Promise<AiResult<AiStatus>>;
+  models: (query: { provider: AppSettings['aiProvider']; ollamaUrl?: string }) => Promise<AiResult<AiModel[]>>;
+  chat: (request: AiChatRequest) => Promise<AiResult<{ text: string; model: string }>>;
+  cancel: (requestId: string) => Promise<AiResult<void>>;
+  onDelta: (cb: (delta: { requestId: string; text: string }) => void) => () => void;
+}
+
 export interface KrosmoAPI {
+  ai?: AiBridge;
   isElectron: boolean;
   appVersion?: string;
   unityAssetsBaseUrl?: string;

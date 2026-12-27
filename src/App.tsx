@@ -90,6 +90,15 @@ export function App() {
   useRewardToasts(activeProfile, showToast);
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+
+  // Les anciennes versions gardaient la clé API en clair dans les réglages : on la confie à Windows.
+  useEffect(() => {
+    const key = settings.aiApiKey?.trim();
+    const ai = window.krosmoAPI?.ai;
+    if (!key || !ai) return;
+    const provider = settings.aiProvider === 'openai' || (settings.aiProvider !== 'gemini' && key.startsWith('sk-')) ? 'openai' : 'gemini';
+    ai.setKey(provider, key).then((r) => r.ok && updateSettings({ aiApiKey: '' }));
+  }, [settings.aiApiKey]);
   const [mapTarget,setMapTarget]=useState<import('./components/atlasTerrain').Spot>();
   const [activeTab, setActiveTab] = useState<TabId>(()=>initialPage(activeProfile.id));
   const [studioTab, setStudioTab] = useState<StudioTab>('browse');
@@ -233,6 +242,8 @@ export function App() {
     }
     postToOtherWindow({ type: 'guide-focus', focus: guideFocus });
   }, [guideFocus]);
+  const currentFocus = useRef(guideFocus);
+  currentFocus.current = guideFocus;
   useEffect(
     () =>
       onWindowMessage((m) => {
@@ -243,6 +254,8 @@ export function App() {
           if (focus.kind === 'roadmap') setSelectedRoadmapId(focus.roadmapId);
         } else if (IS_HUD_WINDOW) {
           return;
+        } else if (m.type === 'need-focus') {
+          postToOtherWindow({ type: 'guide-focus', focus: currentFocus.current });
         } else if (m.type === 'open-guide') {
           void handleOpenInGuidesFromHud(m.focus as ActiveGuideFocus);
         } else if (m.type === 'ask-ai') {
@@ -254,6 +267,10 @@ export function App() {
       }),
     [handleOpenInGuidesFromHud]
   );
+  // Le HUD qui s'ouvre a manqué le message envoyé au clic : il demande la quête à suivre (après s'être mis à l'écoute).
+  useEffect(() => {
+    if (IS_HUD_WINDOW) postToOtherWindow({ type: 'need-focus' });
+  }, []);
   const handleTravel = useCallback(
     async (x: number, y: number, label?: string) => {
       const cmd = `/travel ${x} ${y}`;

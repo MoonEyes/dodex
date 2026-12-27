@@ -428,13 +428,11 @@ export const BEGINNER_ROADMAP_STAGES: BeginnerStage[] = [
         id: 'st1-m2',
         label: 'Compléter la Crypte de Kardorim (1er Donjon)',
         detail: 'Premier donjon du jeu ! Profites-en pour réussir les succès Premier / Blitzkrieg.',
-        coord: { x: 4, y: 0, label: 'Crypte de Kardorim' },
       },
       {
         id: 'st1-m3',
         label: 'Descendre vers Astrub par le portail céleste',
         detail: 'Une fois les succès d’Incarnam bouclés, parle à Maître Anemo pour rejoindre le Monde des Douze.',
-        coord: { x: 4, y: -3, label: 'Portail Astrub' },
       },
     ],
   },
@@ -452,8 +450,7 @@ export const BEGINNER_ROADMAP_STAGES: BeginnerStage[] = [
       {
         id: 'st2-m1',
         label: 'Sauvegarder le Zaap Astrub & lancer « Le Tour du Monde »',
-        detail: 'Va voir Metag Robill en [1,-15] : cette série te récompense en XP et Kamas sur TOUS les donjons du jeu !',
-        coord: { x: 1, y: -15, label: 'Metag Robill' },
+        detail: 'Va voir Metag Robill : cette série te récompense en XP et Kamas sur TOUS les donjons du jeu !',
       },
       {
         id: 'st2-m2',
@@ -619,7 +616,6 @@ export const BEGINNER_ROADMAP_STAGES: BeginnerStage[] = [
         id: 'st8-m2',
         label: 'Lancer Vulbis (Parangon) + Ivoire + Ébène en parallèle',
         detail: 'Rentabilise chaque donjon 200 en cumulant tes objectifs de Dofus endgame dans DODEX.',
-        coord: { x: -2, y: -24, label: 'Archipel des Écailles' },
       },
       {
         id: 'st8-m3',

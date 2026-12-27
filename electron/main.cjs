@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, net, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -7,6 +7,7 @@ const https = require('https');
 const { spawn } = require('child_process');
 const readline = require('readline');
 const { fetchDplnQuestGuide } = require('./dplnScraper.cjs');
+const { createAiBridge, registerAiIpc } = require('./ai-bridge.cjs');
 
 const GITHUB_REPO = 'haylowof-pixel/dodex';
 const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -1274,6 +1275,39 @@ app.whenReady().then(async () => {
       hintBubbleWindow = null;
     }
     return true;
+  });
+
+  registerAiIpc({
+    ipcMain,
+    bridge: createAiBridge({
+      dir: app.getPath('userData'),
+      encrypt: (text) => {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error('Chiffrement Windows indisponible');
+        return safeStorage.encryptString(text);
+      },
+      decrypt: (buffer) => safeStorage.decryptString(buffer),
+      fetch: (url, init) => net.fetch(url, init),
+      openBrowser: (url) => shell.openExternal(url),
+    }),
+    isTrusted: (event) => {
+      const url = event.senderFrame?.url || '';
+      const devUrl = process.env.VITE_DEV_SERVER_URL;
+      return url.startsWith('file:') || Boolean(devUrl && url.startsWith(devUrl));
+    },
+    // La fenêtre « toujours devant » cacherait la page de connexion du navigateur.
+    around: async (run) => {
+      const onTop = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isAlwaysOnTop());
+      if (onTop) mainWindow.setAlwaysOnTop(false);
+      try {
+        return await run();
+      } finally {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (onTop && mainPinned) mainWindow.setAlwaysOnTop(true, 'screen-saver');
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      }
+    },
   });
 
   ipcMain.handle('shell:open-external', (_e, url) => {
