@@ -455,13 +455,8 @@ export function buildUnifiedWalkthrough(
     let usedProTip = false;
 
     liveDetail.steps.forEach((st, sIdx) => {
-      if (st.rewards.kamas) totalKamas += st.rewards.kamas;
-      for (const rit of st.rewards.items) {
-        if (!seenRewardIds.has(rit.id)) {
-          seenRewardIds.add(rit.id);
-          rewardItems.push(rit);
-        }
-      }
+      // Les récompenses officielles sont déjà agrégées plus haut, avant le
+      // choix du mode d'affichage. Ne pas les recompter dans la branche live.
 
       const parentStepKey = `live-${liveDetail.id}-${st.id}`;
       const objs = st.objectives || [];
