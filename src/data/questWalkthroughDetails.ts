@@ -323,15 +323,20 @@ function matchTier(fields: Array<string | undefined>, questRules: LandmarkRule[]
 
 // Analyser d'abord les propositions et leurs rôles, puis seulement
 // consulter le catalogue. Une mention faible n'est pas une destination.
-type ObjectiveSlot = { text: string; kind: 'destination' | 'mention' | 'ambiguous' };
-const TRANSFER = /^(?:montrer|montrez|pr[ée]senter|pr[ée]sentez|ramener|ramenez|rapporter|rapportez|apporter|apportez|donner|donnez|remettre|remettez|livrer|livrez|offrir|offrez|rendre|rendez|confier|confiez)\s+/iu;
-const NARRATE = /^(?:raconter|racontez|annoncer|annoncez|expliquer|expliquez|demander|demandez|signaler|signalez|[ée]voquer|[ée]voquez|mentionner|mentionnez)\s+/iu;
+type ObjectiveSlot = { text: string; kind: 'destination' | 'named' | 'mention' | 'ambiguous' };
+const TRANSFER = /^(?:montrer|montrez|pr[ée]senter|pr[ée]sentez|ramener|ramenez|rapporter|rapportez|apporter|apportez|donner|donnez|remettre|remettez|livrer|livrez|transmettre|transmettez|restituer|restituez|envoyer|envoyez|vendre|vendez|offrir|offrez|rendre|rendez|confier|confiez)\s+/iu;
+const NARRATE = /^(?:raconter|racontez|annoncer|annoncez|expliquer|expliquez|demander|demandez|signaler|signalez|dire|dites|r[ée]pondre|r[ée]pondez|ob[ée]ir|ob[ée]issez|[ée]voquer|[ée]voquez|mentionner|mentionnez)\s+/iu;
 const DIALOGUE = /^(?:parler|parlez|discuter|discutez|s['’]entretenir|s['’]entretenez|[ée]changer|[ée]changez|converser|conversez)\s+/iu;
 const DIRECT = /^(?:interroger|interrogez|questionner|questionnez|revoir|revoyez|consulter|consultez|rencontrer|rencontrez|retrouver|retrouvez)\s+/iu;
 const SPATIAL = /^(?:vaincre|combattre|combattez|affronter|affrontez|battre|tuer|explorer|explorez|rejoindre|rejoignez|aller|allez|atteindre|atteignez|se rendre|rendez-vous|d[ée]couvrir|d[ée]couvrez|entrer|entrez|sortir|sortez|visiter|visitez|retourner|retournez|se diriger|traverser|traversez|d[ée]barquer|d[ée]barquez|arriver|arrivez|acc[ée]der|acc[ée]dez|terminer|terminez)\s+/iu;
 const NOMINAL_LOCATION = /^(?:(?:le|la|les|un|une)\s+|l['’])?(?:zaap|port|sanctuaire|village|milice|tour|château|maison|temple|laboratoire|taverne|bourgade|crypte|île|forêt|donjon)\b/iu;
 const MENTION_ACTION = /^(?:(?:re)?lire|(?:re)?lisez|v[ée]rifier|v[ée]rifiez|examiner|examinez|observer|observez|inspecter|inspectez|fouiller|fouillez|obtenir|obtenez|r[ée]cup[ée]rer|r[ée]cup[ée]rez|r[ée]colter|r[ée]coltez|acheter|achetez|fabriquer|fabriquez|confectionner|confectionnez|utiliser|utilisez|activer|activez|identifier|identifiez)\s+/iu;
 const RECIPIENT_PREPOSITION = /(?:^|\s)(?:à|au|aux)\s+/giu;
+// Suite d'une même action dont le verbe n'est pas dans les cadres
+// ci-dessus (« et lui remettre… », « puis revenir »). Un pronom renvoie
+// au destinataire déjà nommé. Les noms propres gardent leur majuscule.
+const PRONOUN_ACTION = /^(?:(?:lui|leur|y|en)\s+|l['’](?:aider|aidez|accompagner|accompagnez|[ée]couter|[ée]coutez|escorter|escortez|suivre|suivez|affronter|affrontez)(?=[\s,.!?]|$))/u;
+const OTHER_ACTION = /^(?:s['’]|se\s+)?[\p{Ll}-]{2,}(?:er|ir|ez|ttre|dre|vre|ire)(?=[\s,.!?]|$)/u;
 const startsAction = (text: string) => [TRANSFER, NARRATE, DIALOGUE, DIRECT, SPATIAL, MENTION_ACTION].some(pattern => pattern.test(text));
 
 
@@ -388,7 +393,7 @@ function materializeRecipient(text: string, quoted: string[], questRules: Landma
   return ''; // forme non prouvée, pas de choix arbitraire
 }
 function afterAction(text: string, length: number): string {
-  return text.slice(length).replace(/^(?:(?:ensuite|alors|puis|finalement|de nouveau|à nouveau)(?:\s*,\s*|\s+))+/iu, '').trim();
+  return text.slice(length).replace(/^(?:(?:ensuite|alors|puis|finalement|de nouveau|à nouveau|encore une fois|encore)(?:\s*,\s*|\s+))+/iu, '').trim();
 }
 
 function patternsOf(rule: LandmarkRule): RegExp[] {
@@ -460,7 +465,24 @@ function exactNominal(text: string, questRules: LandmarkRule[]): boolean {
     }));
 }
 
-function parseProposal(text: string, questRules: LandmarkRule[], quoted: string[], knownNpc: boolean): ObjectiveSlot {
+// « Prévenir Kerubim », « Boss : Crocabulia », « Fouiller la Crypte… » :
+// le lieu ou le PNJ est l'objet direct de l'action, quel que soit le verbe.
+// Un nom plus loin dans la phrase (« un carnet de Kerubim ») reste faible.
+function namedTarget(text: string, questRules: LandmarkRule[], quoted: string[]): string | undefined {
+  const frame = /^(?:[\p{L}’'-]+(?:er|ir|re|ez)\s+|[^:\uE000]{1,20}\s*:\s*)/iu.exec(text);
+  if (!frame) return undefined;
+  const target = text.slice(frame[0].length);
+  if (NOMINAL_LOCATION.test(target)) return target;
+  const bare = target.replace(/^(?:(?:le|la|les)\s+|l['’])/iu, '');
+  const direct = [...questRules, ...KNOWN_DOFUS_LANDMARKS].some(rule =>
+    patternsOf(rule).some(pattern => pattern.exec(bare)?.index === 0));
+  if (!direct) return undefined;
+  return recipientHead(target, questRules, 'dialogue', quoted) ?? target;
+}
+
+function parseProposal(proposal: string, questRules: LandmarkRule[], quoted: string[], knownNpc: boolean): ObjectiveSlot {
+  // « après avoir vaincu Y » rappelle une étape passée, pas la destination.
+  const text = proposal.split(/\s+(?:après (?:avoir|être)|avant (?:de|d['’]))/iu)[0] || proposal;
   const destination = (value: string | null): ObjectiveSlot => value === null
     ? { text: '', kind: 'ambiguous' } : { text: value, kind: 'destination' };
   const mention = (value: string): ObjectiveSlot => ({ text: value, kind: 'mention' });
@@ -500,6 +522,17 @@ function parseProposal(text: string, questRules: LandmarkRule[], quoted: string[
   const spatial = SPATIAL.exec(text);
   if (spatial) {
     const rest = afterAction(text, spatial[0].length);
+    // « Aller parler à X », « Aller voir X avec… » : même découpage que
+    // l'action seule, pour ne pas confondre X avec l'objet ou le sujet.
+    if (startsAction(rest)) return parseProposal(rest, questRules, quoted, knownNpc);
+    const visit = /^voir\s+/iu.exec(rest);
+    if (visit && !NOMINAL_LOCATION.test(rest.slice(visit[0].length))) {
+      return destination(recipientHead(rest.slice(visit[0].length).split(/\s+avec\s+/iu)[0], questRules, 'dialogue', quoted));
+    }
+    // « la Crypte de X à Y » : Y situe la crypte, ce n'est pas un second but.
+    const located = /^(.+?)\s+(?:à|au|aux|dans|en)\s+\S/iu.exec(rest);
+    if (located && NOMINAL_LOCATION.test(rest) && !/\s(?:et|ou|puis)(?:\s|$)|,/iu.test(rest)
+        && matchText(located[1], questRules)) return destination(located[1]);
     const prep = /^(?:à|au|aux|chez|dans|vers|sur)\s+/iu.exec(rest);
     const target = prep ? rest.slice(prep[0].length) : rest;
     if (/^\uE000/u.test(target)) return destination(materializeRecipient(target, quoted, questRules));
@@ -507,6 +540,12 @@ function parseProposal(text: string, questRules: LandmarkRule[], quoted: string[
   }
   if (NOMINAL_LOCATION.test(text) || exactNominal(text, questRules)
       || questRules.some(rule => hasPattern(rule, text))) return destination(text);
+  // « Libérer l'âme de X chez Y », « Prendre le bateau vers Y » : Y est l'endroit où aller.
+  const home = /\s(?:chez|vers|auprès d(?:e|u|es)|jusqu['’](?:à|au|aux))\s+(.+)$/iu.exec(text)
+    ?? /^part(?:ir|ez)\s+(?:pour|à|au|aux)\s+(.+)$/iu.exec(text);
+  if (home) return destination(recipientHead(home[1], questRules, 'dialogue', quoted));
+  const named = namedTarget(text, questRules, quoted);
+  if (named !== undefined) return { text: named, kind: 'named' };
   // Les objets, sujets et actions sans destinataire/lieu explicite
   // peuvent servir d'indice faible, mais ne contredisent pas un PNJ
   // structuré ni une destination réelle. Pas besoin d'une liste
@@ -520,25 +559,42 @@ function parseProposal(text: string, questRules: LandmarkRule[], quoted: string[
 function objectiveSlots(text: string, questRules: LandmarkRule[], knownNpc: boolean): ObjectiveSlot[] {
   const lexed = lexQuoted(text.normalize('NFC').trim());
   const normalized = lexed.text;
-  const clauses: string[] = [];
+  const clauses: Array<{ text: string; follow: 'action' | 'pronoun' | 'other' }> = [];
+  let follow: 'action' | 'pronoun' | 'other' = 'action';
   let start = 0;
   // Les connecteurs composés sont consommés en une fois. Un simple
   // « et/ou » entre noms ne sépare jamais les deux destinataires.
   for (const boundary of normalized.matchAll(/(?:\s*;\s*|(?:\s*,\s*|\s+)(?:et|ou|puis|ensuite)(?:(?:\s*,\s*|\s+)(?:et|ou|puis|ensuite|alors))*(?:\s*,\s*|\s+))/giu)) {
     const next = boundary.index! + boundary[0].length;
-    if (!startsAction(normalized.slice(next))) continue;
-    clauses.push(normalized.slice(start, boundary.index));
+    const tail = normalized.slice(next);
+    const kind = startsAction(tail) ? 'action' : PRONOUN_ACTION.test(tail) ? 'pronoun' : OTHER_ACTION.test(tail) ? 'other' : null;
+    if (!kind) continue;
+    clauses.push({ text: normalized.slice(start, boundary.index), follow });
+    follow = kind;
     start = next;
   }
-  clauses.push(normalized.slice(start));
-  return clauses.map(clause => parseProposal(clause, questRules, lexed.quoted, knownNpc));
+  clauses.push({ text: normalized.slice(start), follow });
+  const slots: ObjectiveSlot[] = [];
+  for (const clause of clauses) {
+    const reached = slots.some(slot => slot.kind === 'destination' && matchText(slot.text, questRules));
+    if (reached && clause.follow === 'pronoun') continue;
+    // Après une destination connue, un autre lieu nommé reste une seconde
+    // cible possible : ne pas choisir entre les deux.
+    if (reached && clause.follow === 'other') {
+      if (matchText(clause.text, questRules) !== undefined) slots.push({ text: '', kind: 'ambiguous' });
+      continue;
+    }
+    slots.push(parseProposal(clause.text, questRules, lexed.quoted, knownNpc));
+  }
+  return slots;
 }
 
 function resolveObjective(slots: ObjectiveSlot[], npcName: string | undefined, subAreaName: string | undefined,
   stageTitle: string | undefined, questRules: LandmarkRule[]): HintMatch | null | undefined {
   if (slots.some(slot => slot.kind === 'ambiguous')) return null;
   const destinations = slots.filter(slot => slot.kind === 'destination');
-  const mentions = slots.filter(slot => slot.kind === 'mention').map(slot => slot.text);
+  const named = slots.filter(slot => slot.kind === 'named').map(slot => slot.text);
+  const mentions = slots.filter(slot => slot.kind === 'mention' || slot.kind === 'named').map(slot => slot.text);
   const explicit = matchTier([...destinations.map(slot => slot.text), npcName], questRules);
   if (explicit !== undefined) return explicit;
   // Les seuls motifs composés entre champs faibles et PNJ structurés
@@ -547,6 +603,12 @@ function resolveObjective(slots: ObjectiveSlot[], npcName: string | undefined, s
   if (!destinations.length && npcName?.trim() && matchTier(mentions, questRules) === undefined) {
     const composed = matchTier([...mentions, npcName], questRules);
     if (composed !== undefined) return composed;
+  }
+  // Un lieu ou un PNJ visé par l'objectif passe avant la zone et l'étape,
+  // qui restent souvent celles d'un autre moment de la quête.
+  if (!destinations.length && named.length) {
+    const target = matchTier(named, questRules);
+    if (target !== undefined) return target;
   }
   const context = matchTier([subAreaName, stageTitle], questRules);
   if (context !== undefined) return context;

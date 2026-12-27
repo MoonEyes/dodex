@@ -189,6 +189,41 @@ const roleCases = [
   ["citation locative contradictoire",987654,"Parler à « Mériana » au sanctuaire de Crocabulia.",null,null,"Mériana",null],
   ["coordination inachevée",987654,"Parler à Mériana et",null,null,"Mériana",null],
 ];
+// Verbes hors liste, suites « et / puis » et lieu nommé contre un contexte différent.
+const KER=[[6,-16]],MER=[[-6,-3]],BONTA=[[-33,-56]],CROCA=[[-81,-17]],KARD=[[4,0]];
+roleCases.push(
+  ["verbe hors liste contre étape",900000,"Prévenir Kerubim",null,null,"Expédition à Frigost",KER],
+  ["verbe hors liste avec sujet",900000,"Prévenir Kerubim du retour de Moon",null,null,"Expédition à Frigost",KER],
+  ["trouver un PNJ contre étape",900000,"Trouver Mériana",null,null,"Expédition à Frigost",MER],
+  ["transmettre contre étape",900000,"Transmettre le message de Kerubim à Amayiro",null,null,"Voyage à Pandala",BONTA],
+  ["éliminer contre étape",900000,"Éliminer Crocabulia",null,null,"Voyage à Pandala",CROCA],
+  ["fouiller un lieu contre étape",900000,"Fouiller la Crypte de Kardorim",null,null,"Voyage à Pandala",KARD],
+  ["libellé contre zone",900000,"Boss : Crocabulia",null,"Archipel des Écailles",null,CROCA],
+  ["nettoyer contre zone",900000,"Nettoyer la Crypte de Kardorim",null,"Incarnam",null,KARD],
+  ["objet d'un PNJ reste faible",900000,"Ramasser un carnet de Kerubim",null,"Frigost",null,[[-78,-41],[-77,-42]]],
+  ["verbe hors liste et PNJ fourni",900000,"Éliminer Crocabulia","Mériana",null,null,MER],
+  ["suite avec pronom",900000,"Parler à Kerubim et lui remettre la lettre","Kerubim Crépin",null,null,KER],
+  ["suite avec pronom et objet connu",900000,"Parler à Kerubim et lui remettre la lettre du Dark Vlad",null,null,null,KER],
+  ["suite élidée",900000,"Parler à Fallanster et l’aider",null,null,null,[[4,-19]]],
+  ["suite sans lieu",900000,"Parler à Amayiro puis revenir",null,null,null,BONTA],
+  ["suite à l'impératif",900000,"Parlez à Mériana et suivez ses conseils",null,null,null,MER],
+  ["suite vers un autre lieu",900000,"Parler à Kerubim puis éliminer Crocabulia",null,null,null,null],
+  ["suite vers un autre PNJ",900000,"Parler à Kerubim puis revenir voir Mériana",null,null,null,null],
+  ["métier après et",900000,"Parler à Mériana et le boucher",null,null,"Mériana",null],
+  ["aller voir avec objet",900000,"Aller voir Kerubim avec la lettre du Dark Vlad",null,null,null,KER],
+  ["aller voir pour parler",900000,"Aller voir Amayiro pour lui parler de la Foire du Trool",null,null,null,BONTA],
+  ["aller parler",900000,"Aller parler à Mériana des cawottes",null,null,null,MER],
+  ["aller voir un lieu",900000,"Aller voir le sanctuaire de Crocabulia",null,null,null,CROCA],
+  ["aller voir deux PNJ",900000,"Aller voir Kerubim et Mériana",null,null,null,null],
+  ["chez",900000,"Libérer l’âme de Bolgrot chez Mériana",null,null,null,MER],
+  ["étape passée",900000,"Parler à Mériana après avoir vaincu Moon",null,"Village de Pandala",null,MER],
+  ["vendre un objet",900000,"Vendre une carte du Dark Vlad à Mériana",null,"Village de Pandala",null,MER],
+  ["répondre",900000,"Répondre à Mériana",null,"Village de Pandala",null,MER],
+  ["encore une fois",900000,"Parler encore une fois à Mériana",null,"Village de Pandala",null,MER],
+  ["auprès de",900000,"Récupérer la récompense auprès de Mériana",null,"Village de Pandala",null,MER],
+  ["bateau vers",900000,"Prendre le bateau vers Crocuzko",null,"Village de Pandala",null,[[-83,-15],[-84,-14]]],
+  ["lieu situé",900000,"Découvrir la Crypte de Kardorim à Incarnam",null,null,null,KARD],
+);
 for (const [label, questId, text, npc, zone, stage, expected] of roleCases) {
   test('rôle : ' + label, () => assert.deepEqual(coords(hint(questId,text,npc ?? undefined,zone ?? undefined,stage ?? undefined)), expected));
 }
