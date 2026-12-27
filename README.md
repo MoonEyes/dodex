@@ -287,6 +287,7 @@ L'installeur autonome est généré dans `release/DODEX-Setup-2.8.1.exe` et le p
 - **Desktop & Overlay :** Electron 33, Win32 PowerShell Auto-Travel bridge, `electron-builder` (NSIS x64)
 - **Rendu Dofus 3 Unity :** `d3-ts-renderer` (WebGL) + serveur d'assets local embarqué
 - **Données Live :** APIs [DofusDB](https://dofusdb.fr) & [Dofusdu](https://dofusdu.de)
+- Données issues de DofusDB. Utilisation soumise à la [LPNC-IA 1.0](https://api.dofusdb.fr/).
 
 ---
 
