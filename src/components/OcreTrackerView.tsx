@@ -7,6 +7,7 @@ import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { findNearestZaap } from '../data/zaaps';
 import { fetchOcreMonsters, fetchSubareaCoord, OcreMonsterEntry } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
+import { CinematicBackdrop } from './CinematicMedia';
 
 interface OcreTrackerViewProps {
   profile: CharacterProfile;
@@ -190,8 +191,9 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
-      {/* OPEN EDITORIAL OCRE HEADER */}
-      <div className="dodex-page-header" style={{ gap: 14 }}>
+      {/* OPEN EDITORIAL OCRE HEADER WITH LIVING SOUL-CRYSTAL SANCTUARY */}
+      <div className="dodex-page-header dodex-living-banner" style={{ gap: 14, padding: '16px 18px' }}>
+        <CinematicBackdrop scene="banner-ocre" fallbackImage="banner-ocre" className="scene-ocre" embers={20} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img
@@ -266,6 +268,8 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                background: 'rgba(5, 5, 8, 0.74)',
+                backdropFilter: 'blur(8px)',
               }}
             >
               <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>{k.label}</span>

@@ -1,0 +1,77 @@
+/* The rail inherits its light and contrast from the selected theme. */
+.dodex-sidebar .ec-main {
+  --rail-glint: color-mix(in srgb, var(--kg-accent) 42%, transparent);
+  --rail-wash: color-mix(in srgb, var(--kg-accent) 9%, transparent);
+}
+.dodex-sidebar .ec-main .account-divider {
+  position: relative;
+  height: 1px;
+  flex: none;
+  margin: 10px 12px;
+  background: linear-gradient(90deg, transparent, var(--rail-glint), transparent);
+}
+.account-divider::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: var(--kg-accent);
+  box-shadow: 0 0 9px var(--rail-glint);
+}
+.dodex-sidebar .ec-main .account-portrait .nav-icon-wrap img {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  object-fit: cover;
+  outline: 1px solid var(--rail-glint);
+  outline-offset: 1px;
+}
+.dodex-sidebar .ec-main .nav-item:focus-visible,
+.workshop-modes button:focus-visible {
+  outline: 2px solid var(--kg-accent);
+  outline-offset: -2px;
+}
+.dodex-sidebar .ec-main .nav-item:is(:hover,:focus-visible) .nav-icon-wrap {
+  filter: drop-shadow(0 0 6px var(--rail-glint));
+}
+.workshop-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 10px;
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb,var(--kg-accent) 18%,transparent);
+}
+.workshop-modes > span {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--kg-accent);
+  flex: 1 1 130px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workshop-modes > span::before { content: "◆"; font-size: 8px; margin-right: 7px; }
+@media (min-width:861px) {
+  .dodex-sidebar:not(.collapsed) .ec-main .sidebar-section-title {
+    color: color-mix(in srgb, var(--kg-accent) 55%, var(--kg-text-muted));
+    letter-spacing: .12em;
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dodex-sidebar .ec-main .nav-icon-wrap,
+  .workshop-modes button svg { transition: translate .22s ease, filter .22s ease, scale .22s ease; }
+  .dodex-sidebar .ec-main .nav-item:is(:hover,:focus-visible) .nav-icon-wrap,
+  .workshop-modes button:is(:hover,:focus-visible) svg { translate: 0 -1px; scale: 1.08; }
+  .workshop-modes { animation: workshop-enter .25s cubic-bezier(.2,.8,.2,1) both; }
+  .dodex-sidebar .ec-main .nav-item:active .nav-icon-wrap { scale: .96; }
+}
+@keyframes workshop-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

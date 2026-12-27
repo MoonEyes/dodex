@@ -30,7 +30,7 @@
 .dd-settings .theme-pill-card {min-height:44px}
 .dd-settings button:hover:enabled,.dd-hud button:hover:enabled {box-shadow:0 0 14px var(--mist),inset 0 0 12px var(--mist);color:var(--sun);border-color:var(--line)}
 .dd-hud .dofus-titlebar,.dd-hud .dd-hud-footer {background:var(--kg-bg-panel)!important;border-color:var(--line)!important;flex-shrink:0}
-.dd-hud .hud-tab-strip {background:var(--kg-bg-panel);border-color:var(--line);padding:4px 4px 5px;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.dd-hud .hud-tab-strip {background:var(--kg-bg-panel);border-color:var(--line);padding:4px 4px 5px;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
 .dd-hud .hud-tab-btn {min-width:0;border-radius:7px;border:1px solid transparent;padding:5px 0}
 .dd-hud .hud-tab-label {font-size:clamp(8px,2.95vw,11px);letter-spacing:0;text-transform:none}
 .dd-hud .hud-quest-hero {border-radius:11px}
@@ -130,7 +130,6 @@ button.dd-card {cursor:pointer}
 .dd-places>div {display:flex;align-items:flex-start;flex-direction:column;gap:5px;background:#0003;border:1px solid var(--line);border-radius:9px;padding:6px}
 .dd-places strong {font-size:10.5px;color:var(--kg-highlight)}
 .dd-hud .dd-places .coord-chip {padding:3px 4px!important}
-.dd-hud .dd-places .atlas-open {color:var(--sun);border-color:var(--line);background:var(--mist)}
 .dd-zaap .font-mono-coord {white-space:nowrap;padding:4px 6px;border-radius:6px;background:var(--mist)}
 .dd-hud .dd-build {padding:11px!important}
 .dd-build strong {display:block;font-size:13px;margin:7px 0 10px;line-height:1.35}
@@ -211,10 +210,8 @@ button.dd-card {cursor:pointer}
 .xs-links:empty {display:none}
 .xs-links button {height:22px}
 .xs-links>button:not(.coord-chip) {flex:1 0 auto}
-.xs-links .atlas-link {gap:4px}
 .xs-links img {width:12px;height:12px}
 .xs-links .coord-chip {padding:2px 5px!important;border-radius:7px;color:var(--sun)}
-.xs-links .atlas-open {padding:3px!important}
 .xs-actions {gap:5px}
 .xs-actions button {height:29px;width:32px}
 .xs-actions button.xs-confirm {position:relative;overflow:hidden;flex:1;background:var(--kg-fill);color:var(--kg-on-accent);border-color:var(--kg-highlight);font-size:11.5px;font-weight:800;box-shadow:0 2px 10px color-mix(in srgb,var(--kg-accent) 16%,transparent),inset 0 1px #fff9}
@@ -231,13 +228,191 @@ button.dd-card {cursor:pointer}
 }
 
 /* Les outils restent accessibles pendant le défilement. */
-.dd-hud .hud-tab-strip {flex:none;gap:3px;padding:4px 6px 6px;background:linear-gradient(var(--kg-bg-panel),var(--kg-bg-base))}
-.dd-hud .hud-tab-btn {color:var(--kg-text-muted);padding:5px 0 6px}
-.dd-hud .hud-tab-btn.active {color:var(--kg-highlight);background:linear-gradient(var(--mist),var(--line))}
-.dd-hud .hud-tab-btn.active img {filter:drop-shadow(0 0 5px var(--kg-border-accent))}
+.dd-hud .hud-tab-strip {flex:none;gap:3px;padding:4px 6px 7px;background:linear-gradient(var(--kg-bg-panel),var(--kg-bg-base));position:relative}
+.dd-hud .hud-tab-btn {color:var(--kg-text-muted);padding:5px 0 6px;border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+.dd-hud .hud-tab-btn.active {color:var(--kg-highlight);background:radial-gradient(ellipse 90% 95% at 50% 100%,color-mix(in srgb,var(--kg-accent) 18%,transparent) 0%,transparent 75%)!important;box-shadow:none!important}
+.dd-hud .hud-tab-btn.active img {filter:drop-shadow(0 0 7px color-mix(in srgb,var(--kg-accent) 72%,transparent))}
+.dd-hud .hud-tab-btn:hover {background:rgba(255,255,255,0.035)!important;color:#fff}
+.dd-hud .hud-tab-label {font-size:clamp(9px,2.95vw,11px);font-weight:700}
 
-.dd-hud .hud-tab-btn:hover {background-color:var(--mist)}
-.dd-hud .hud-tab-label {font-size:clamp(9px,2.95vw,11px);font-weight:600}
+/* Surgical Tactical Step Focus Card inside HUD S & M */
+.dd-hud .xs-step--wide {
+ padding:10px 10px 11px!important;
+ border-radius:13px;
+ border:1px solid color-mix(in srgb,var(--kg-accent) 26%,rgba(255,255,255,0.07));
+ background:
+  radial-gradient(ellipse 95% 42% at 50% 0%,color-mix(in srgb,var(--kg-accent) 12%,transparent) 0%,transparent 72%),
+  linear-gradient(180deg,color-mix(in srgb,var(--kg-bg-elevated) 84%,var(--kg-bg-base)) 0%,var(--kg-bg-panel) 100%);
+ box-shadow:0 10px 28px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.08);
+}
+
+.dd-hud .xs-step--wide .xs-status {
+ padding-bottom:4px;
+ border-bottom:1px solid rgba(255,255,255,0.055);
+}
+
+.dd-hud .xs-track {
+ height:3px;
+ border-radius:99px;
+ margin:2px 2px 4px;
+ background:
+  repeating-linear-gradient(90deg,transparent 0%,transparent calc(20% - 1px),rgba(255,255,255,0.16) calc(20% - 1px),rgba(255,255,255,0.16) 20%),
+  rgba(255,255,255,0.07);
+}
+
+.dd-hud .xs-links {
+ gap:5px;
+ padding-top:4px;
+}
+
+.dd-hud .xs-links .coord-chip {
+ background:linear-gradient(180deg,color-mix(in srgb,var(--kg-accent) 16%,var(--kg-bg-elevated)),var(--kg-bg-base))!important;
+ border:1px solid color-mix(in srgb,var(--kg-accent) 44%,transparent)!important;
+ box-shadow:0 3px 10px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.1)!important;
+ font-weight:800;
+}
+
+.dd-hud .xs-links .coord-chip:hover {
+ border-color:var(--kg-highlight)!important;
+ box-shadow:0 0 14px color-mix(in srgb,var(--kg-accent) 45%,transparent)!important;
+ translate:0 -1px;
+}
+
+.dd-hud .hud-series-icon-well {
+ transition:transform 0.22s cubic-bezier(0.22,1,0.36,1),box-shadow 0.22s ease;
+}
+
+.dd-hud .hud-series-icon-well:hover {
+ transform:scale(1.07);
+ box-shadow:0 0 16px color-mix(in srgb,var(--kg-accent) 48%,transparent)!important;
+}
+
+.dd-hud .fx-fire-host {
+ border-radius:10px!important;
+ border:1px solid color-mix(in srgb,var(--kg-accent) 68%,rgba(255,255,255,0.16))!important;
+ box-shadow:0 6px 20px color-mix(in srgb,var(--kg-accent) 26%,transparent),inset 0 1px 0 rgba(255,255,255,0.22)!important;
+ transition:transform 0.16s ease,box-shadow 0.2s ease,border-color 0.2s ease;
+}
+
+.dd-hud .fx-fire-host:hover {
+ transform:translateY(-1px);
+ border-color:var(--kg-highlight)!important;
+ box-shadow:0 8px 26px color-mix(in srgb,var(--kg-accent) 46%,transparent),0 0 16px color-mix(in srgb,var(--kg-highlight) 24%,transparent)!important;
+}
+
+@keyframes xsStepGlide {
+ from {opacity:0;transform:translateY(5px)}
+ to {opacity:1;transform:none}
+}
+
+@media(prefers-reduced-motion:no-preference) {
+ html:not(.ec-lite) .dd-hud .xs-text {animation:xsStepGlide 0.22s cubic-bezier(0.22,1,0.36,1)}
+}
+
+/* Inline Quest Items Row & Smart "À suivre" Next-Step Peek inside HUD S/M */
+.xs-items-row {
+ display:flex;
+ flex-wrap:wrap;
+ gap:4px;
+ margin-top:7px;
+}
+
+.xs-item-pill {
+ display:inline-flex;
+ align-items:center;
+ padding:2px 7px;
+ border-radius:6px;
+ font-size:10px;
+ font-weight:700;
+ color:var(--kg-highlight);
+ background:color-mix(in srgb,var(--kg-accent) 14%,rgba(0,0,0,0.45));
+ border:1px solid color-mix(in srgb,var(--kg-accent) 34%,transparent);
+}
+
+.xs-step button.xs-hdv-add {
+ height:20px!important;
+ padding:0 7px!important;
+ border-radius:6px!important;
+ font-size:9.5px!important;
+ font-weight:800!important;
+ color:var(--kg-on-accent)!important;
+ background:var(--kg-fill)!important;
+ border:1px solid var(--kg-highlight)!important;
+ box-shadow:0 2px 8px color-mix(in srgb,var(--kg-accent) 28%,transparent)!important;
+}
+
+.xs-step button.xs-hdv-add.added {
+ background:#143026!important;
+ border-color:#6ebe90!important;
+ color:#aeefc9!important;
+}
+
+/* Precision Polish for XS Micro GPS Mode (264x228 tactical overlay) */
+.dd-hud[data-size=micro] .xs-step {
+ padding:6px 7px 7px!important;
+ border-radius:10px;
+ border:1px solid color-mix(in srgb,var(--kg-accent) 22%,rgba(255,255,255,0.06));
+ background:linear-gradient(175deg,color-mix(in srgb,var(--kg-bg-elevated) 82%,var(--kg-bg-base)),var(--kg-bg-panel));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,0.07);
+}
+
+.dd-hud[data-size=micro] .xs-text {
+ font-size:12px!important;
+ line-height:1.32!important;
+}
+
+.dd-hud[data-size=micro] .xs-actions button {
+ height:31px!important;
+}
+
+.xs-step button.xs-next-peek {
+ display:flex!important;
+ align-items:center;
+ justify-content:flex-start!important;
+ gap:6px;
+ width:100%;
+ margin-top:9px;
+ padding:6px 8px!important;
+ border-radius:8px;
+ border:1px solid rgba(255,255,255,0.06)!important;
+ background:rgba(0,0,0,0.34)!important;
+ box-shadow:none!important;
+ text-align:left;
+ color:var(--kg-text-muted)!important;
+ font-weight:500!important;
+ font-size:10.5px!important;
+}
+
+.xs-step button.xs-next-peek:hover {
+ border-color:color-mix(in srgb,var(--kg-accent) 36%,transparent)!important;
+ background:rgba(255,255,255,0.04)!important;
+ color:#fff!important;
+}
+
+.xs-next-kicker {
+ font-size:8.5px;
+ font-weight:800;
+ text-transform:uppercase;
+ letter-spacing:0.08em;
+ color:var(--kg-accent);
+ flex-shrink:0;
+}
+
+.xs-next-title {
+ flex:1;
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+
+.xs-next-coord {
+ font-size:9.5px;
+ font-weight:700;
+ color:var(--kg-highlight);
+ flex-shrink:0;
+ opacity:0.85;
+}
 .dd-hud .dd-hud-footer {display:grid!important;grid-template-columns:2fr 1fr}
 .dd-hud .dd-hud-footer>div {display:grid!important;grid-template-columns:auto 1fr}
 .dd-hud .dd-hud-footer button {display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;font-size:10px!important}
@@ -253,7 +428,6 @@ button.dd-card {cursor:pointer}
 .dd-hud .dd-series-head {background:var(--kg-raised)}
 .dd-hud .dd-series-track span {background:linear-gradient(90deg,var(--kg-secondary),var(--kg-accent));position:relative}
 .dd-hud .dd-series-track span:after {content:"";position:absolute;right:-2px;top:-1px;width:4px;height:4px;rotate:45deg;background:var(--kg-highlight);box-shadow:0 0 5px var(--sun)}
-.dd-hud .dd-locations .atlas-open {background:var(--mist);border-color:var(--line);color:var(--sun)}
 .dd-hud .dd-locations .dofus-btn {padding:4px 6px!important}
 .dd-hud .dd-guide-layout .hud-step-focus-card {background:var(--kg-raised)}
 .dd-hud[data-size=compact] .dd-hud-body {padding:6px!important}

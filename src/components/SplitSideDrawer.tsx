@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Columns2, Search, X } from 'lucide-react';
+import { Columns2, X } from 'lucide-react';
 import { ChevronLeft, ChevronRight, PanelRight, ShoppingBag } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
-import { DOFUS_ZAAPS } from '../data/zaaps';
 import { fetchQuestsByCategory } from '../services/dofusdb';
 import { buildSeriesQuestsFromRoadmap, sortCategoryQuests } from '../services/questGuideEngine';
 import { useShoppingList } from '../services/shoppingList';
@@ -11,7 +10,7 @@ import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 
-export type SplitToolTab = 'hunt' | 'quest' | 'cart' | 'zaaps';
+export type SplitToolTab = 'hunt' | 'quest' | 'cart';
 
 interface SplitSideDrawerProps {
   activeTool: SplitToolTab;
@@ -43,7 +42,6 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   onFollowInHud,
   onTravel,
 }) => {
-  const [zaapQuery, setZaapQuery] = useState('');
   const [catQuests, setCatQuests] = useState<LiveQuestSummary[]>([]);
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
@@ -119,17 +117,6 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
     }
   };
 
-  const filteredZaaps = useMemo(() => {
-    const q = zaapQuery.trim().toLowerCase();
-    if (!q) return DOFUS_ZAAPS;
-    return DOFUS_ZAAPS.filter(
-      (z) =>
-        z.name.toLowerCase().includes(q) ||
-        z.region.toLowerCase().includes(q) ||
-        `${z.x},${z.y}`.includes(q)
-    );
-  }, [zaapQuery]);
-
   return (
     <aside className="dodex-split-dock">
       {/* Split Dock Header */}
@@ -175,7 +162,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
+          gridTemplateColumns: 'repeat(3, 1fr)',
           gap: 3,
           padding: '6px 8px',
           borderBottom: '1px solid rgba(255,255,255,0.055)',
@@ -187,7 +174,6 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
             { id: 'quest' as SplitToolTab, label: 'Guide', img: DOFUS_UI_ICONS.guidesDofus },
             { id: 'hunt' as SplitToolTab, label: 'Chasse', img: DOFUS_UI_ICONS.treasureChest },
             { id: 'cart' as SplitToolTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount },
-            { id: 'zaaps' as SplitToolTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal },
           ] as { id: SplitToolTab; label: string; img: string; badge?: number }[]
         ).map((t) => {
           const active = activeTool === t.id;
@@ -300,55 +286,6 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
               hasNextQuestInSeries={activeIdx < seriesMeta.quests.length - 1}
               onNextQuestInSeries={() => selectQuestAt(activeIdx + 1)}
             />
-          </div>
-        )}
-
-        {activeTool === 'zaaps' && (
-          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ position: 'relative' }}>
-              <Search
-                size={12}
-                style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--kg-text-dim)' }}
-              />
-              <input
-                type="text"
-                className="dofus-input"
-                style={{ paddingLeft: 28, paddingTop: 6, paddingBottom: 6, fontSize: 11.5 }}
-                placeholder="Filtrer un Zaap..."
-                value={zaapQuery}
-                onChange={(e) => setZaapQuery(e.target.value)}
-              />
-            </div>
-
-            {filteredZaaps.map((z) => (
-              <button
-                key={`${z.x},${z.y}`}
-                type="button"
-                onClick={() => onTravel(z.x, z.y, `Zaap ${z.name}`)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 6,
-                  padding: '6px 9px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.065)',
-                  background: 'rgba(255,255,255,0.03)',
-                  color: '#fff',
-                  fontSize: 11,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <strong>{z.name}</strong>{' '}
-                  <span style={{ color: 'var(--kg-text-muted)', fontSize: 10 }}>({z.region})</span>
-                </span>
-                <span className="font-mono-coord" style={{ color: 'var(--kg-accent)', fontWeight: 700, fontSize: 10.5, flexShrink: 0 }}>
-                  [{z.x},{z.y}]
-                </span>
-              </button>
-            ))}
           </div>
         )}
       </div>

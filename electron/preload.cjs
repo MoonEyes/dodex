@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   listDofusWindows: () => ipcRenderer.invoke('window:list-dofus'),
   travel: (payload) => ipcRenderer.invoke('travel:execute', payload),
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
+  readClipboardText: () => ipcRenderer.invoke('clipboard:read'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   ai: {
     status: () => ipcRenderer.invoke('ai:status'),

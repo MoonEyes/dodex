@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DODEX — Compagnon & Overlay Ultime pour Dofus 3 Unity</title>
-  <meta name="description" content="DODEX v2.12 : le compagnon desktop et overlay HUD séparé nouvelle génération pour Dofus 3 Unity. Auto-Travel 1-clic, Carte du monde interactive, Studio 3D WebGL (20 classes), 1 998 quêtes, 147 donjons, 1 899 cosmétiques, Poutch DPS, Songes 200 et 11 thèmes OLED." />
+  <meta name="description" content="DODEX v2.13 : le compagnon desktop et overlay HUD séparé nouvelle génération pour Dofus 3 Unity. Portail WebGL Éclipse Dorée, Auto-Travel 1-clic, détecteur de presse-papier intelligent, Oracle IA (ChatGPT & local), Studio 3D (20 classes), 1 998 quêtes, 147 donjons et 11 thèmes OLED." />
   <meta property="og:title" content="DODEX — Compagnon & Overlay Dofus 3 Unity" />
-  <meta property="og:description" content="Auto-Travel 1-clic (~0,3 s), fenêtre HUD séparée XS/S/M, Atlas du Monde des Douze, Studio 3D Unity, 14 Guides Dofus et 11 thèmes cinéma OLED." />
-  <meta property="og:image" content="https://haylowof-pixel.github.io/dodex/screenshots/v212-hub.png" />
+  <meta property="og:description" content="Portail WebGL Éclipse Dorée, HUD séparé 6 onglets (XS/S/M) avec aperçu À suivre & Panier HDV, détecteur intelligent de presse-papier, Oracle IA et Studio 3D Unity." />
+  <meta property="og:image" content="https://haylowof-pixel.github.io/dodex/screenshots/v213-hub.png" />
   <link rel="icon" type="image/png" href="./dodex-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -880,7 +880,7 @@
           <path d="M32 28 L35.5 33 L32 38 L28.5 33 Z" fill="#fff" fill-opacity="0.95"/>
         </svg>
         <span class="brand-wordmark">DODEX</span>
-        <span class="brand-badge" id="nav-version">v2.12.0</span>
+        <span class="brand-badge" id="nav-version">v2.13.0</span>
       </a>
 
       <nav class="nav-links">
@@ -907,18 +907,18 @@
       <div class="container">
         <div class="hero-eyebrow">
           <span class="pulse-dot"></span>
-          <span id="hero-release-label">DODEX v2.12.0 · Éclipse Or Violet & HUD Séparé XS/S/M</span>
+          <span id="hero-release-label">DODEX v2.13.0 · Scènes Éclipse Dorée, Portail WebGL, Oracle IA &amp; Presse-papier intelligent</span>
         </div>
 
         <h1>Ton compagnon d'élite<br/>taillé pour Dofus 3 Unity</h1>
         <p class="hero-lead">
-          Auto-Travel 1-clic en ~0,3 s, fenêtre HUD détachée avec jauges en lave et récompenses de quête,
-          Atlas interactif du Monde des Douze, Studio 3D WebGL des 20 classes et 1 998 quêtes synchronisées.
+          Auto-Travel 1-clic en ~0,3 s, détecteur intelligent de presse-papier, fenêtre HUD 6 onglets avec aperçu « À suivre » et Panier HDV,
+          Portail WebGL Éclipse Dorée, Oracle IA (ChatGPT &amp; local) et 1 998 quêtes vérifiées DofusDB.
         </p>
 
         <div class="hero-actions">
           <a href="https://github.com/haylowof-pixel/dodex/releases/latest" class="btn btn-primary btn-lg" id="hero-download">
-            Télécharger DODEX v2.12.0 (.exe)
+            Télécharger DODEX v2.13.0 (.exe)
           </a>
           <a href="#trailer" class="btn btn-ghost-accent btn-lg">
             ▶ Voir la vidéo de présentation
@@ -938,16 +938,16 @@
 
         <!-- Quick Live Hero Screen Switcher -->
         <div class="hero-stage-pills" id="hero-stage-pills">
-          <button type="button" class="stage-pill active" data-src="./screenshots/v212-hub.png">Accueil Éclipse</button>
-          <button type="button" class="stage-pill" data-src="./screenshots/v212-stuffs.png">Studio 3D Unity</button>
-          <button type="button" class="stage-pill" data-src="./screenshots/v212-guides.png">Guides Pas-à-Pas</button>
-          <button type="button" class="stage-pill" data-src="./screenshots/v212-atlas.png">Carte du monde</button>
-          <button type="button" class="stage-pill" data-src="./screenshots/v212-progress.png">Progression 14 Dofus</button>
+          <button type="button" class="stage-pill active" data-src="./screenshots/v213-hub.png">Accueil Éclipse WebGL</button>
+          <button type="button" class="stage-pill" data-src="./screenshots/v213-progress.png">Progression 14 Dofus</button>
+          <button type="button" class="stage-pill" data-src="./screenshots/v213-oracle.png">Oracle IA</button>
+          <button type="button" class="stage-pill" data-src="./screenshots/v213-guides.png">Guides 14 Dofus</button>
+          <button type="button" class="stage-pill" data-src="./screenshots/v213-hud.png">HUD 6 Onglets</button>
         </div>
 
         <div class="eclipse-frame">
           <div class="eclipse-frame-inner">
-            <img id="hero-stage-img" src="./screenshots/v212-hub.png" alt="DODEX v2.12.0 Interface Éclipse Or Violet" class="zoomable" />
+            <img id="hero-stage-img" src="./screenshots/v213-hub.png" alt="DODEX v2.13.0 Interface Éclipse Dorée & Portail WebGL" class="zoomable" />
           </div>
         </div>
 
@@ -987,31 +987,31 @@
 
         <div class="cinema-stage">
           <div class="cinema-viewport" id="cinema-viewport">
-            <video id="trailer-video" playsinline muted loop preload="auto" poster="./screenshots/v212-hub.png" controls>
+            <video id="trailer-video" playsinline muted loop preload="auto" poster="./screenshots/v213-hub.png" controls>
               <source src="./media/dodex-trailer.mp4" type="video/mp4" />
             </video>
             <div class="cinema-poster-overlay" id="cinema-overlay">
               <button type="button" class="play-orb" id="cinema-play-btn" aria-label="Lire la vidéo de présentation">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
               </button>
-              <span class="cinema-caption" id="cinema-caption">Trailer officiel DODEX v2.12 · 1080p (Higgsfield × Kling 4.5)</span>
+              <span class="cinema-caption" id="cinema-caption">Trailer officiel DODEX v2.13 · 1080p (Higgsfield × Seedance 2.6)</span>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- INTERACTIVE LIVE HUD SANDBOX (v2.12) -->
+    <!-- INTERACTIVE LIVE HUD SANDBOX (v2.13) -->
     <section id="hud-demo">
       <div class="container">
         <div class="hud-sandbox-grid">
           <div>
-            <div class="sec-tag">✦ Nouveauté v2.12 — Fenêtre HUD Séparée</div>
+            <div class="sec-tag">✦ Nouveauté v2.13 — HUD 6 Onglets &amp; Presse-papier Intelligent</div>
             <h2 style="font-size: clamp(26px, 3.4vw, 40px); font-weight: 800; line-height: 1.08; margin-bottom: 14px;">
               Teste le HUD compact directement ici
             </h2>
             <p style="font-size: 15px; color: var(--muted); margin-bottom: 20px;">
-              Dans DODEX v2.12, le HUD tourne dans sa propre fenêtre détachée au premier plan avec trois formats épurés (<strong style="color:#fff">XS</strong>, <strong style="color:#fff">S</strong>, <strong style="color:#fff">M</strong>), des <strong style="color:#fff">jauges en lave animées</strong>, un bouton <strong style="color:#fff">Valider</strong> lumineux et la carte <strong style="color:#fff">« Quête terminée »</strong> affichant tes récompenses.
+              Dans DODEX v2.13, le HUD tourne dans sa propre fenêtre détachée (<strong style="color:#fff">XS</strong>, <strong style="color:#fff">S</strong>, <strong style="color:#fff">M</strong>) avec l'aperçu <strong style="color:#fff">« À suivre »</strong> de l'étape suivante, le bouton <strong style="color:#fff">+ Panier HDV</strong> en 1 clic, un <strong style="color:#fff">Chrono Farm</strong> intégré, des <strong style="color:#fff">micro-sons cristallins</strong> et un <strong style="color:#fff">détecteur intelligent de presse-papier</strong>.
             </p>
             <ul class="tour-bullets" style="margin-top: 0; margin-bottom: 22px;">
               <li><span>Clique sur <strong>Valider → Étape suivante</strong> pour simuler le flux en jeu et débloquer la carte récompenses.</span></li>
@@ -1088,32 +1088,32 @@
     <section id="architecture">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-tag">✦ Architecture DODEX v2.12</div>
-          <h2>Conçu comme un cockpit, pas comme un site web</h2>
-          <p>Chaque pixel a été pensé pour rester rapide, lisible et utilisable en plein combat ou en session de farm.</p>
+          <div class="sec-tag">✦ Architecture DODEX v2.13</div>
+          <h2>Conçu comme un cockpit AAA, pas comme un site web</h2>
+          <p>Scènes Éclipse Dorée vivantes, parallaxe 3D, braises temps réel, micro-sons cristallins et détection intelligente du presse-papier.</p>
         </div>
 
         <div class="bento">
           <div class="bento-card span-7">
-            <span class="bento-tag">Atlas Interactif</span>
-            <h3>Carte du monde des Douze intégrée</h3>
-            <p>Visualise tes Zaaps, tes donjons, tes objectifs de quête actifs et tes points d'intérêt sur un atlas interactif haute précision — clique n'importe quel repère pour lancer l'Auto-Travel.</p>
+            <span class="bento-tag">Oracle IA · ChatGPT &amp; Local</span>
+            <h3>Stratège IA intégré avec connexion ChatGPT chiffrée</h3>
+            <p>Pose n'importe quelle question sur un Dofus, un délock de boss, un exo PA ou un itinéraire — tes clés sont chiffrées via Windows DPAPI et chaque coordonnée répondue est cliquable pour l'Auto-Travel.</p>
             <div class="bento-media">
-              <img src="./screenshots/v212-atlas.png" alt="Atlas interactif Carte du monde DODEX" class="zoomable" />
+              <img src="./screenshots/v213-oracle.png" alt="Oracle IA DODEX v2.13 et planétarium Éclipse" class="zoomable" />
             </div>
           </div>
 
           <div class="bento-card span-5">
-            <span class="bento-tag">Collection & Rang</span>
-            <h3>Progression & Vitrine des 14 Dofus</h3>
-            <p>Suis ton Rang DODEX, tes 14 Dofus en médaillons vitrés, tes succès Boss et tes badges débloqués avec une fiche détaillée sur chaque objectif.</p>
+            <span class="bento-tag">Collection &amp; Rang · Auras Élémentaires</span>
+            <h3>Progression &amp; Vitrine des 14 Dofus</h3>
+            <p>Suis ton Rang DODEX, tes 14 Dofus avec leurs auras élémentaires rotatives et tilt 3D tactile, tes succès Boss et tes 16 badges débloquables.</p>
             <div class="bento-media">
-              <img src="./screenshots/v212-progress.png" alt="Progression et collection des 14 Dofus" class="zoomable" />
+              <img src="./screenshots/v213-progress.png" alt="Progression et collection des 14 Dofus v2.13" class="zoomable" />
             </div>
           </div>
 
           <div class="bento-card span-5">
-            <span class="bento-tag">Atelier & Partage</span>
+            <span class="bento-tag">Atelier &amp; Partage</span>
             <h3>Carte PNG Officielle (1200×675)</h3>
             <p>Exporte ton personnage Unity WebGL avec ses vrais équipements, les icônes officielles PA/PM/PO/Crit, les 5 résistances élémentaires et les badges Exo colorés en 1 clic pour Discord.</p>
             <div class="bento-media">
@@ -1123,7 +1123,7 @@
 
           <div class="bento-card span-7">
             <span class="bento-tag">Studio 3D WebGL · 20 Classes</span>
-            <h3>Vrais modèles Dofus 3 Unity & Stuffs vérifiés</h3>
+            <h3>Vrais modèles Dofus 3 Unity &amp; Stuffs vérifiés</h3>
             <p>Pivote ton personnage à 360° en WebGL, compare Opti ↔ Low-Cost, importe tes builds DofusBook ou Huzounet, calcule tes vraies stats DofusDB et projette ton stuff ou tes 1 899 cosmétiques en direct.</p>
             <div class="bento-media">
               <img src="./screenshots/v212-stuffs.png" alt="Studio 3D Unity et Atelier Équipements" class="zoomable" />
@@ -1138,7 +1138,7 @@
       <div class="container">
         <div class="sec-head">
           <div class="sec-tag">✦ Visite guidée</div>
-          <h2>Inspecte chaque écran de DODEX v2.12</h2>
+          <h2>Inspecte chaque écran de DODEX v2.13</h2>
           <p>Clique sur un module pour explorer son interface réelle — clique sur l'image pour zoomer en plein écran.</p>
         </div>
 
@@ -1147,7 +1147,7 @@
         <div class="tour-panel">
           <div class="eclipse-frame" style="padding: 5px; box-shadow: 0 18px 48px rgba(0,0,0,0.65);">
             <div class="eclipse-frame-inner">
-              <img id="tour-img" src="./screenshots/v212-guides.png" alt="Aperçu module DODEX" />
+              <img id="tour-img" src="./screenshots/v213-guides.png" alt="Aperçu module DODEX" />
             </div>
           </div>
           <div>
@@ -1294,7 +1294,7 @@
           </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
             <a href="https://github.com/haylowof-pixel/dodex/releases/latest" class="btn btn-primary btn-lg" id="cta-download">
-              Télécharger DODEX v2.12.0 (.exe)
+              Télécharger DODEX v2.13.0 (.exe)
             </a>
             <a href="https://github.com/haylowof-pixel/dodex/releases" target="_blank" rel="noopener" class="btn" style="font-size:12.5px;">
               Notes de version & historique des releases
@@ -1504,25 +1504,25 @@
     // Interactive 9-Screen Product Tour
     const TOUR_ITEMS = [
       {
-        id: 'guides', label: 'Guides & Suivi', badge: 'Suivi Actif v2.12',
-        icon: 'https://api.dofusdb.fr/img/items/23004.png', img: './screenshots/v212-guides.png',
+        id: 'guides', label: 'Guides & Suivi', badge: 'Suivi Actif v2.13',
+        icon: 'https://api.dofusdb.fr/img/items/23004.png', img: './screenshots/v213-guides.png',
         title: 'Guides Pas-à-Pas & Synchronisation HUD',
-        desc: 'Enchaîne les 14 Dofus, 44 séries par zone et 1 998 quêtes DofusDB avec un guidage ultra-lisible étape par étape.',
+        desc: 'Enchaîne les 14 Dofus, 44 séries par zone et 1 998 quêtes DofusDB vérifiées avec guidage étape par étape et foil holographique.',
         bullets: [
-          'Bouton « Valider → Étape suivante » synchronisé avec la fenêtre HUD',
-          'Liens directs DofusDB, DPLN, Astuce IA et coordonnées Auto-Travel',
-          'Académie Débutant 1 → 200 et créateur de guides personnalisés inclus',
+          'Aperçu « À suivre » et bouton + Panier HDV en 1 clic dans le HUD',
+          'Détecteur intelligent de presse-papier ([x,y], noms de quêtes, boss, codes stuff)',
+          'Bulle d\'Indice flottante DPLN et coordonnées Auto-Travel directes',
         ],
       },
       {
-        id: 'atlas', label: 'Carte du monde', badge: 'Atlas Interactif',
-        icon: 'https://api.dofusdb.fr/img/items/126014.png', img: './screenshots/v212-atlas.png',
-        title: 'Atlas Interactif du Monde des Douze',
-        desc: 'Explore les régions, repère les Zaaps, donjons et positions de quêtes directement sur la carte intégrée.',
+        id: 'oracle', label: 'Oracle IA', badge: 'ChatGPT & Local',
+        icon: 'https://api.dofusdb.fr/img/items/23020.png', img: './screenshots/v213-oracle.png',
+        title: 'Oracle DODEX — Assistant IA Connecté',
+        desc: 'Connecte ton compte ChatGPT ou utilise le moteur intégré pour optimiser tes quêtes, délocks de boss et équipements.',
         bullets: [
-          'Zoom fluide et filtres par type de repère',
-          'Clic direct sur un point d\'intérêt pour envoyer /travel en jeu',
-          'Synchronisé avec l\'étape active de ton guide',
+          'Connexion sécurisée & clés API chiffrées via Windows DPAPI',
+          'Orbe arcanique animé et planétarium Éclipse Dorée en arrière-plan',
+          'Coordonnées [x, y] cliquables directement dans les réponses',
         ],
       },
       {
@@ -1537,19 +1537,19 @@
         ],
       },
       {
-        id: 'hud', label: 'HUD Séparé', badge: 'Fenêtre Dédiée',
-        icon: 'https://api.dofusdb.fr/img/items/13025.png', img: './screenshots/v212-hud.png',
-        title: 'Fenêtre HUD Séparée (Formats XS / S / M)',
-        desc: 'Une deuxième fenêtre ultra-légère dédiée au jeu, avec carte épurée, jauge en lave et carte récompenses en fin de quête.',
+        id: 'hud', label: 'HUD 6 Onglets', badge: 'Fenêtre Dédiée',
+        icon: 'https://api.dofusdb.fr/img/items/13025.png', img: './screenshots/v213-hud.png',
+        title: 'Fenêtre HUD 6 Onglets (Formats XS / S / M)',
+        desc: 'Une fenêtre ultra-légère épurée dédiée au jeu, avec carte tactique obsidienne, aperçu À suivre, Chrono Farm et micro-sons cristallins.',
         bullets: [
-          'Reste au premier plan sans bloquer la grande fenêtre principale',
-          'Feuille de route dépliable à la demande selon ton besoin',
-          'Bouton Valider animé avec onde et étincelles',
+          'Onglets Guide, Séries, Chasse, Boss, HDV et Stuff + crête diamantée glissante',
+          'Bouton + Panier HDV direct sur les ressources requises et Chrono Farm Kamas/h',
+          'Bouton Valider animé avec onde, étincelles diamantées et carillon cristallin',
         ],
       },
       {
         id: 'dungeons', label: '147 Donjons', badge: 'Stratégies Boss',
-        icon: 'https://api.dofusdb.fr/img/items/84751.png', img: './screenshots/v212-dungeons.png',
+        icon: 'https://api.dofusdb.fr/img/items/84751.png', img: './screenshots/v213-dungeons.png',
         title: '147 Donjons, Faiblesses & Clés Craftables',
         desc: 'Toutes les résistances, PV/PA/PM, mécaniques d\'invulnérabilité, pièges et quêtes liées avant d\'entrer en salle du boss.',
         bullets: [
@@ -1560,12 +1560,12 @@
       },
       {
         id: 'progress', label: 'Progression', badge: 'Collection 14 Dofus',
-        icon: 'https://api.dofusdb.fr/img/items/23012.png', img: './screenshots/v212-progress.png',
-        title: 'Rang DODEX, Succès & Vitrine des Dofus',
-        desc: 'Observe ta montée en puissance sur un mur de collection dédié à chacun de tes personnages.',
+        icon: 'https://api.dofusdb.fr/img/items/23012.png', img: './screenshots/v213-progress.png',
+        title: 'Rang DODEX, Succès & Vitrine des 14 Dofus',
+        desc: 'Observe ta montée en puissance sur un sanctuaire vitré avec auras élémentaires rotatives et tilt 3D tactile.',
         bullets: [
-          'Système de Rang DODEX, Succès et 16 Badges débloquables',
-          'Vue filtrable (Tout / À obtenir / Obtenus) des 14 Dofus',
+          'Système de Rang DODEX avec sceau orbital rotatif, Succès et 16 Badges',
+          'Vue filtrable (Tout / À obtenir / Obtenus) des 14 Dofus aux couleurs élémentaires',
           'Accès direct au guide de chaque Dofus en un clic',
         ],
       },

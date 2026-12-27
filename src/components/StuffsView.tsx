@@ -33,13 +33,13 @@ import { activeBonuses, computeBuildStats } from '../utils/buildStats';
 import { CharacterColors } from '../services/characterRenderer';
 import { DofusPicker, PickerOption } from './DofusPicker';
 import { DofusTooltip } from './DofusTooltip';
+import { CinematicBackdrop } from './CinematicMedia';
 import { CraftOverlayModal } from './CraftOverlayModal';
 import { DofusUnityCanvas, getOfficialUnityColors } from './DofusUnityCanvas';
 import { ComparableBuild, StuffComparator } from './StuffComparator';
 import { CommunityBuild, CommunityCatalog, REMOVED_EXAMPLE_IDS } from './CommunityCatalog';
 import { CosmeticShowroom, EquippedCosmetics, getWearableUnitySkins } from './CosmeticShowroom';
 import { DamageSimulator } from './DamageSimulator';
-import { ForgemagieView } from './ForgemagieView';
 import { StuffCatalogBrowser } from './StuffCatalogBrowser';
 import { exportCharacterShowcasePng } from '../utils/exportShowcaseCard';
 import { resolveBuildUnityPreview } from '../utils/buildUnityPreview';
@@ -54,7 +54,7 @@ interface StuffsViewProps {
   onOpenExternal: (url: string) => void;
 }
 
-export type StudioTab = 'browse' | 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch' | 'fm';
+export type StudioTab = 'browse' | 'meta' | 'creator' | 'showroom' | 'catalog' | 'compare' | 'poutch';
 
 interface PersistedPlayerLook {
   classId: number;
@@ -195,7 +195,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
         const merged = [...prev];
         for (const r of rows) {
           if (r.payload && !existingIds.has(r.id)) {
-            merged.unshift({ ...r.payload, id: r.id, likes: r.likes ?? 0, isMine: false });
+            merged.unshift({ ...r.payload, id: r.id, isMine: false });
           }
         }
         return merged;
@@ -289,7 +289,13 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
 
   const lowCostVariant = useMemo(() => buildLowCostVariant(activeMetaStuff), [activeMetaStuff]);
 
-  const isCreatorMode = studioTab === 'creator';
+  const [lastBuild, setLastBuild] = useState<'meta' | 'creator'>('meta');
+  useEffect(() => {
+    if (studioTab === 'meta' || studioTab === 'creator') setLastBuild(studioTab);
+  }, [studioTab]);
+  const buildMode = studioTab === 'meta' || studioTab === 'creator' ? studioTab : lastBuild;
+  const isCreatorMode = buildMode === 'creator';
+  const inWorkshop = ['meta','creator','poutch','compare'].includes(studioTab);
   const activeLevel = isCreatorMode ? creatorLevel : requiredLevel(activeMetaStuff);
   const activeBuildTitle = isCreatorMode
     ? creatorName || 'Mon Build Perso'
@@ -545,8 +551,6 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                 ? 'Air / Distance'
                 : 'Tank / Placement',
       description: creatorDesc.trim() || `Build ${displayCls.name} niveau ${activeLevel} créé dans DODEX.`,
-      likes: 1,
-      likedByMe: true,
       createdAt: "À l'instant",
       items: itemsObj,
       dofus: dofArr,
@@ -894,7 +898,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
           >
             {item ? (
               <img
-                src={live?.iconUrl || item.iconUrl}
+                src={live?.iconUrl || item.iconUrl} data-icon-backup={item.iconUrl}
                 alt={item.name}
                 onError={(e) => {
                   const img = e.currentTarget;
@@ -974,8 +978,9 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
 
   return (
     <div data-workshop={studioTab} className="anim-fade-up equipment-view" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
-      {/* OPEN EDITORIAL STUDIO HEADER (Zero Heavy Box!) */}
-      <div className="dodex-page-header" style={{ gap: 10 }}>
+      {/* OPEN EDITORIAL STUDIO HEADER WITH LIVING OBSIDIAN FORGE SCENE */}
+      <div className="dodex-page-header dodex-living-banner" style={{ gap: 10, padding: '14px 16px' }}>
+        <CinematicBackdrop scene="banner-stuffs" fallbackImage="banner-stuffs" className="scene-stuffs" embers={18} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', maxWidth: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexShrink: 0 }}>
@@ -986,16 +991,14 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
             </div>
 
             <SectionNav label="Atelier Équipements">
-              {workshop.slice(0,4).map(tab => (
-                <button key={tab.id} type="button" aria-pressed={studioTab === tab.id}
-                  className={studioTab === tab.id ? 'active' : ''}
-                  onClick={() => {setStudioTab(tab.id); setShowActionsMenu(false);}}>
-                  {tab.icon}{tab.label}
+              {workshop.filter(tab => ['browse','meta','showroom','catalog'].includes(tab.id)).map(tab => {
+                const active = tab.id === 'meta' ? inWorkshop : studioTab === tab.id;
+                return <button key={tab.id} type="button" aria-pressed={active} className={active ? 'active' : ''}
+                  onClick={() => {setStudioTab(tab.id === 'meta' ? buildMode : tab.id); setShowActionsMenu(false);}}>
+                  {tab.icon}{tab.id === 'meta' ? 'Atelier 3D' : tab.label}
                   {tab.id === 'catalog' && <b>{communityBuilds.length}</b>}
-                </button>
-              ))}
-              <ChoicePanel label="Outils" value={studioTab} options={workshop.slice(4)} mode="tools"
-                onSelect={tab => {setStudioTab(tab); setShowActionsMenu(false);}} />
+                </button>;
+              })}
             </SectionNav>
           </div>
 
@@ -1095,6 +1098,16 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
         </div>
 
         {/* CONTEXTUAL SUB-BAR FOR META BUILDS (RESPONSIVE!) */}
+        {inWorkshop && <div className="workshop-modes">
+          <SectionNav label="Outils du build">
+            {workshop.filter(tab => ['meta','creator','compare','poutch'].includes(tab.id)).map(tab =>
+              <button type="button" key={tab.id} aria-pressed={studioTab===tab.id} className={studioTab===tab.id?'active':''}
+                onClick={()=>{setShowActionsMenu(false);setCompareTargetBId(null);setStudioTab(tab.id)}}>
+                {tab.icon}{tab.label}
+              </button>)}
+          </SectionNav>
+          <span title={activeBuildTitle}>{activeBuildTitle}</span>
+        </div>}
         {studioTab === 'meta' && (
           <div className="stuffs-meta-bar">
             <DofusPicker
@@ -1159,7 +1172,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                 type="button"
                 className="dofus-btn"
                 style={{ padding: '5px 8px', fontSize: 10.5 }}
-                title="Copier ce build dans l'onglet Créateur pour le personnaliser librement"
+                title="Copier ce build dans le créateur pour le personnaliser librement"
                 onClick={handleForkMetaToCreator}
               >
                 <Wand2 size={11} /> Éditer
@@ -1425,15 +1438,6 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       {studioTab === 'catalog' && (
         <CommunityCatalog
           builds={communityBuilds}
-          onToggleLike={(id) =>
-            setCommunityBuilds((prev) =>
-              prev.map((b) =>
-                b.id === id
-                  ? { ...b, likedByMe: !b.likedByMe, likes: b.likedByMe ? Math.max(0, b.likes - 1) : b.likes + 1 }
-                  : b
-              )
-            )
-          }
           onToggleVisibility={(id) =>
             setCommunityBuilds((prev) =>
               prev.map((b) =>
@@ -1468,8 +1472,13 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       {/* TAB: COMPARATEUR DE BUILDS */}
       {studioTab === 'compare' && (
         <StuffComparator
-          creatorBuild={creatorComparable}
-          savedBuilds={savedComparable}
+          creatorBuild={isCreatorMode ? creatorComparable : {
+            id: 'equipped:live', name: activeBuildTitle, group: 'Équipement actuel',
+            level: activeLevel, parcho, investElement,
+            items: Object.fromEntries(ALL_SLOTS.filter(slot=>getSlotItem(slot)).map(slot=>[slot,getSlotItem(slot)])),
+            dofus: Array.from({length:6},(_,i)=>getDofusItem(i))
+          }}
+          savedBuilds={isCreatorMode ? savedComparable : [creatorComparable,...savedComparable]}
           initialBuildBId={compareTargetBId}
         />
       )}
@@ -1488,8 +1497,6 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
         />
       )}
 
-      {/* TAB: ASSISTANT FORGEMAGIE & PUITS LIVE */}
-      {studioTab === 'fm' && <ForgemagieView />}
 
       {/* TABS: BUILDS MÉTA & CRÉATEUR DE STUFF */}
       {(studioTab === 'meta' || studioTab === 'creator') && (
@@ -1549,11 +1556,11 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     avatar={{classId,gender,faceIndex,direction,colors:charColors,extraSkins:extraUnitySkins,hasWings:paperdollLookMode==='apparat' && !!cosmetics.wing}}
                     turn={setDirection} paused={animPaused} pause={setAnimPaused}
                   />}
-                  {/* 3-Mode Unity Paperdoll Switcher: Stuff équipé / Apparat Showroom / Modèle Nu */}
+                  {/* 3-Mode Unity Paperdoll Switcher: Stuff équipé / Apparence / Modèle Nu */}
                   <FilterGroup label="Apparence du personnage" mini
                     className="titlebar-pill"
                     style={{ padding: 2, gap: 2 }}
-                    title="Basculer l'apparence Unity WebGL : Stuff du build actif, Apparat Showroom ou Modèle nu"
+                    title="Basculer l'apparence Unity WebGL : Stuff du build actif, Apparence ou Modèle nu"
                   >
                     {(
                       [
@@ -1622,9 +1629,9 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                     className="dofus-btn"
                     style={{ padding: '4px 9px', fontSize: 10.5 }}
                     onClick={() => setStudioTab('showroom')}
-                    title="Ouvrir le Showroom Cosmétique & Couleurs"
+                    title="Modifier les apparats et les couleurs"
                   >
-                    <Palette size={10} style={{ color: 'var(--kg-accent)' }} /> Showroom
+                    <Palette size={10} style={{ color: 'var(--kg-accent)' }} /> Apparence
                   </button>
                   <button
                     type="button"
@@ -1805,7 +1812,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
                           {d ? (
                             <>
                               <img
-                                src={itemDetailsMap.get(d.dofusdbId)?.iconUrl || d.iconUrl}
+                                src={itemDetailsMap.get(d.dofusdbId)?.iconUrl || d.iconUrl} data-icon-backup={d.iconUrl}
                                 alt={d.name}
                                 onError={(e) => {
                                   const img = e.currentTarget;

@@ -1,7 +1,7 @@
 import { DofusClass } from '../types/dofus';
 
 const U = (id: number) => `./unity-avatars/avatar_${id}.jpg`;
-const S = (id: number) => `https://api.dofusdb.fr/img/breeds/symbol_${id}.png`;
+const S = (id: number) => `./media/icons/breeds/symbol_${id}.png`;
 
 export const DOFUS_CLASSES: DofusClass[] = [
   { id: 1, name: 'Féca', title: 'Le Bouclier de Féca', roles: ['Protection', 'Entrave', 'Tank'], color: '#E5B454', symbolUrl: S(1), unityAvatarUrl: U(1), maleHeadUrl: U(1), femaleHeadUrl: U(1) },

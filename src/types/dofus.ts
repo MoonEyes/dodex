@@ -393,6 +393,7 @@ export interface KrosmoAPI {
     chatKey?: string;
   }) => Promise<TravelResult>;
   copyText: (text: string) => Promise<boolean>;
+  readClipboardText?: () => Promise<string>;
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
   fetchDungeonGuide?: (page: string) => Promise<DungeonGuide | null>;

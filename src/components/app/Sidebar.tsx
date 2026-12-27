@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Palette, PanelLeftClose, PanelLeftOpen, Settings, Users, X } from 'lucide-react';
+import { BookOpen, Trophy, Swords, Shield, Hammer, Compass, ScrollText, Sparkles, Palette, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
 import type { TabId } from '../../app/types';
 import type { AmbientMood } from '../../app/appView';
 import type { AppSettings, CharacterProfile } from '../../types/dofus';
 import { getClassById } from '../../data/classes';
 import { DOFUS_UI_ICONS } from '../../data/uiIcons';
 import { THEME_PRESETS } from '../../data/themes';
+import './WorkshopRail.css';
 import { NavRailCrest } from '../NavRailCrest';
 import { FilterGroup, ChoicePanel } from '../EclipseNav';
 import { guides, workshop } from '../NavigationItems';
@@ -13,6 +14,14 @@ import { DodexEggLogo } from '../DodexEggLogo';
 import { DofusPicker } from '../DofusPicker';
 import type { GuidesSubSection } from '../GuidesHubView';
 import type { StudioTab } from '../StuffsView';
+
+const localIcons = {dofus:BookOpen, progress:Trophy, dungeons:Swords, stuffs:Shield, fm:Hammer, hunt:Compass, wanted:ScrollText, ai:Sparkles};
+function RailIcon({id,src,fx}:{id:TabId;src:string;fx:string}) {
+  const [unavailable, setUnavailable] = useState(false);
+  const Fallback = localIcons[id as keyof typeof localIcons] ?? BookOpen;
+  return unavailable ? <Fallback aria-hidden size={17} className={fx}/> :
+    <img src={src} alt="" className={fx} onError={()=>setUnavailable(true)} style={{width:18,height:18,objectFit:'contain'}}/>;
+}
 
 interface SidebarProps {
   pageLink: (id: TabId) => Record<string, unknown>;
@@ -115,7 +124,6 @@ export function Sidebar({
           { id: 'hub' as TabId, label: 'Accueil', img: '', isEgg: true, kbd: 'Alt+1', fx: 'nav-fx-egg' },
           { id: 'dofus' as TabId, label: 'Guides & Quêtes', img: DOFUS_UI_ICONS.guidesDofus, kbd: 'Alt+2', fx: 'nav-fx-egg' },
           { id: 'progress' as TabId, label: 'Progression', img: DOFUS_UI_ICONS.trophyGold, kbd: 'Alt+0', fx: 'nav-fx-egg' },
-          { id: 'atlas' as TabId, label: 'Carte du monde', img: DOFUS_UI_ICONS.treasureCompass, kbd: 'Alt+9', fx: 'nav-fx-egg' },
         ].map((item) => {
           const active = activeTab === item.id;
           return (
@@ -135,7 +143,7 @@ export function Sidebar({
                     <DodexEggLogo size={19} />
                   </span>
                 ) : (
-                  <img src={item.img} alt="" className={item.fx} style={{ width: 18, height: 18, objectFit: 'contain', flexShrink: 0 }} />
+                  <RailIcon id={item.id} src={item.img} fx={item.fx}/>
                 )}
               </span>
               <span className="sidebar-label">{item.label}
@@ -155,14 +163,14 @@ export function Sidebar({
         })}
 
         <div className="sidebar-section-title" style={{ marginTop: 6 }}>
-          Combat & PvM
+          Combat & équipement
         </div>
         {(sidebarCollapsed || narrow) && <div className="sidebar-rail-divider" />}
 
         {[
           { id: 'dungeons' as TabId, label: 'Donjons & Boss', img: DOFUS_UI_ICONS.dungeonKey, kbd: 'Alt+3', fx: 'nav-fx-key' },
           { id: 'stuffs' as TabId, label: 'Équipements', img: DOFUS_UI_ICONS.equipmentShield, kbd: 'Alt+4', fx: 'nav-fx-shield' },
-          { id: 'dreams' as TabId, label: 'Songes 200', img: DOFUS_UI_ICONS.songesInfinis, kbd: '', fx: 'nav-fx-dream' },
+          { id: 'fm' as TabId, label: 'Forgemagie', img: DOFUS_UI_ICONS.runeGaPa, kbd: '', fx: 'nav-fx-gear' },
         ].map((item) => {
           const active = activeTab === item.id;
           return (
@@ -177,7 +185,7 @@ export function Sidebar({
             >
               {active && <NavRailCrest />}
               <span className="nav-icon-wrap">
-                <img src={item.img} alt="" className={item.fx} style={{ width: 18, height: 18, objectFit: 'contain', flexShrink: 0 }} />
+                <RailIcon id={item.id} src={item.img} fx={item.fx}/>
               </span>
               <span className="sidebar-label">{item.label}
                 {active && item.id === 'stuffs' && <small className="ec-current">{workshop.find(w => w.id === studioTab)?.label}</small>}
@@ -195,14 +203,13 @@ export function Sidebar({
         })}
 
         <div className="sidebar-section-title" style={{ marginTop: 6 }}>
-          Farm & Activités
+          Activités
         </div>
         {(sidebarCollapsed || narrow) && <div className="sidebar-rail-divider" />}
 
         {[
           { id: 'hunt' as TabId, label: 'Chasse au Trésor', img: DOFUS_UI_ICONS.treasureChest, kbd: 'Alt+6', fx: 'nav-fx-chest' },
-          { id: 'ocre' as TabId, label: 'Dofus Ocre', img: DOFUS_UI_ICONS.dofusOcre, kbd: 'Alt+7', fx: 'nav-fx-egg' },
-          { id: 'wanted' as TabId, label: 'Avis & Brisage', img: DOFUS_UI_ICONS.doplon, kbd: '', fx: 'nav-fx-coin' },
+          { id: 'wanted' as TabId, label: 'Avis de recherche', img: DOFUS_UI_ICONS.doplon, kbd: '', fx: 'nav-fx-coin' },
         ].map((item) => {
           const active = activeTab === item.id;
           return (
@@ -217,7 +224,7 @@ export function Sidebar({
             >
               {active && <NavRailCrest />}
               <span className="nav-icon-wrap">
-                <img src={item.img} alt="" className={item.fx} style={{ width: 18, height: 18, objectFit: 'contain', flexShrink: 0 }} />
+                <RailIcon id={item.id} src={item.img} fx={item.fx}/>
               </span>
               <span className="sidebar-label">{item.label}</span>
               {item.kbd && <span className="sidebar-label sidebar-kbd">{item.kbd.replace('Alt+', 'Alt ')}</span>}
@@ -227,7 +234,7 @@ export function Sidebar({
         })}
 
         <div className="sidebar-section-title" style={{ marginTop: 6 }}>
-          Assistant & Compte
+          Assistant
         </div>
         {(sidebarCollapsed || narrow) && <div className="sidebar-rail-divider" />}
 
@@ -240,25 +247,13 @@ export function Sidebar({
         >
           {activeTab === 'ai' && <NavRailCrest />}
           <span className="nav-icon-wrap">
-            <img src={DOFUS_UI_ICONS.oracleMagic} alt="" className="nav-fx-oracle" style={{ width: 18, height: 18, objectFit: 'contain', flexShrink: 0 }} />
+            <RailIcon id="ai" src={DOFUS_UI_ICONS.oracleMagic} fx="nav-fx-oracle"/>
           </span>
           <span className="sidebar-label">Oracle IA</span>
           <span className="sidebar-label sidebar-kbd">Alt 8</span>
         </button>
 
-        <button
-          type="button"
-          title="Personnages"
-          aria-current={activeTab === 'profiles' ? 'page' : undefined}
-          className={`nav-item ${activeTab === 'profiles' ? 'active' : ''}`}
-          {...pageLink('profiles')}
-        >
-          {activeTab === 'profiles' && <NavRailCrest />}
-          <span className="nav-icon-wrap">
-            <Users size={16} className="nav-fx-users" style={{ color: activeTab === 'profiles' ? 'var(--kg-accent)' : undefined }} />
-          </span>
-          <span className="sidebar-label">Personnages</span>
-        </button>
+        <div className="account-divider" />
         <button
           type="button"
           title="Paramètres"
@@ -271,6 +266,15 @@ export function Sidebar({
             <Settings size={16} className="nav-fx-gear" style={{ color: activeTab === 'settings' ? 'var(--kg-accent)' : undefined }} />
           </span>
           <span className="sidebar-label">Paramètres</span>
+        </button>
+        <button type="button" title="Gérer mes personnages" aria-label="Mon personnage"
+          className={`nav-item account-portrait ${activeTab === 'profiles' ? 'active' : ''}`}
+          aria-current={activeTab === 'profiles' ? 'page' : undefined} {...pageLink('profiles')}>
+          {activeTab === 'profiles' && <NavRailCrest />}
+          <span className="nav-icon-wrap">
+            <img src={getClassById(activeProfile.classId)[activeProfile.gender === 'male' ? 'maleHeadUrl' : 'femaleHeadUrl']} alt="" />
+          </span>
+          <span className="sidebar-label">Mon personnage</span>
         </button>
       </nav>
 

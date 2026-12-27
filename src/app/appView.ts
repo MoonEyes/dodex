@@ -9,20 +9,19 @@ export function getNavBreadcrumb(activeTab: TabId, guidesSection: GuidesSubSecti
     series: 'Séries par Zone',
     'all-quests': 'Base 1 998 Quêtes',
     beginner: 'Débutant 1→200',
+    ocre: 'Dofus Ocre',
     custom: 'Mes Guides',
   };
   const map: Record<TabId, { group: string; label: string }> = {
     progress: { group: 'Essentiel',label:'Progression' },
-    atlas: { group: 'Essentiel', label:'Monde des Douze' },
     hub: { group: 'Essentiel', label: 'Accueil' },
     dofus: { group: 'Essentiel', label: `Guides & Quêtes › ${guidesSubLabels[guidesSection]}` },
-    dungeons: { group: 'Combat & PvM', label: 'Donjons & Boss' },
-    stuffs: { group: 'Combat & PvM', label: 'Équipements' },
-    dreams: { group: 'Combat & PvM', label: 'Songes 200' },
-    hunt: { group: 'Farm & Activités', label: 'Chasse au Trésor' },
-    ocre: { group: 'Farm & Activités', label: 'Dofus Ocre' },
-    wanted: { group: 'Farm & Activités', label: 'Avis & Brisage' },
-    ai: { group: 'Assistant & Compte', label: 'Oracle IA' },
+    dungeons: { group: 'Combat & équipement', label: 'Donjons & Boss' },
+    stuffs: { group: 'Combat & équipement', label: 'Équipements' },
+    fm: { group: 'Combat & équipement', label: 'Forgemagie' },
+    hunt: { group: 'Activités', label: 'Chasse au Trésor' },
+    wanted: { group: 'Activités', label: 'Avis de recherche' },
+    ai: { group: 'Assistant', label: 'Oracle IA' },
     profiles: { group: 'Assistant & Compte', label: 'Personnages' },
     settings: { group: 'Assistant & Compte', label: 'Paramètres' },
   };
@@ -56,13 +55,6 @@ export function getAmbientMood(
       label: activeRoadmap.name,
     };
   }
-  if (activeTab === 'ocre') {
-    return {
-      primary: '#F59E0B',
-      secondary: '#EA580C',
-      label: 'Dofus Ocre',
-    };
-  }
   if (activeTab === 'hunt') {
     return {
       primary: '#D97706',
@@ -81,14 +73,14 @@ export function getAmbientMood(
     return {
       primary: '#F59E0B',
       secondary: '#10B981',
-      label: 'Avis & Brisage',
+      label: 'Avis de recherche',
     };
   }
-  if (activeTab === 'dreams') {
+  if (activeTab === 'fm') {
     return {
       primary: '#C026D3',
       secondary: '#A855F7',
-      label: 'Songes Infinis',
+      label: 'Forgemagie',
     };
   }
   if (activeTab === 'hub' || activeTab === 'stuffs' || activeTab === 'profiles') {

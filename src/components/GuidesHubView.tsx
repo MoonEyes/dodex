@@ -1,3 +1,4 @@
+import { OcreTrackerView } from './OcreTrackerView';
 import { SectionNav } from './EclipseNav';
 import { guides } from './NavigationItems';
 import './GuidesHubView.css';
@@ -23,7 +24,7 @@ import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { DofusPicker, PickerOption } from './DofusPicker';
 import { CoordChip } from './CoordChip';
 
-export type GuidesSubSection = 'active' | 'dofus' | 'series' | 'all-quests' | 'beginner' | 'custom';
+export type GuidesSubSection = 'active' | 'dofus' | 'series' | 'all-quests' | 'beginner' | 'custom' | 'ocre';
 
 const ALL_CURATED = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -387,6 +388,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
       {/* =====================================================================
           RUBRIQUE 1: SUIVI ACTIF (2-COLUMN LIVE WALKTHROUGH COCKPIT!)
           ===================================================================== */}
+      {activeSection === 'ocre' && <OcreTrackerView key={profile.id} profile={profile} onTravel={onTravel}/> }
       {activeSection === 'active' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Active Series Top Selector Bar */}

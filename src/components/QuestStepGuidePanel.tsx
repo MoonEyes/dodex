@@ -82,6 +82,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     coords: WalkthroughObjectiveNode['coords'];
   } | null>(null);
   const [sentCart, setSentCart] = useState(false);
+  const [stepCartKey, setStepCartKey] = useState<string | null>(null);
   const [shortcutNote, setShortcutNote] = useState('');
   // Compte les validations : chaque nouvelle valeur rejoue la gerbe de cristaux.
   const [burst, setBurst] = useState(0);
@@ -371,11 +372,10 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   if (mode === 'micro' || (mode === 'hud' && !showRoute)) {
     if (!activeObj) return <div className="xs-empty">{loading || loadingDpln ? 'Chargement des étapes…' : 'Aucune étape disponible.'}</div>;
     const open = microDetail === activeObj.stepKey;
-    const zaap = activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0
-      ? activeObj.route.nearestZaap : undefined;
     const hints = getObjImages(activeObj);
     const finish = allStepsDone && !isQuestDone;
     const count = walkthrough.objectives.length;
+    const nextObj = safeObjIdx + 1 < count ? walkthrough.objectives[safeObjIdx + 1] : undefined;
     return (
       <section className={mode === 'hud' ? 'xs-step xs-step--wide' : 'xs-step'}>
         {burstFx}{doneCardFx}
@@ -393,6 +393,49 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         <div className="xs-text" key={activeObj.stepKey+String(open)} tabIndex={0} aria-live="polite">
           {open && activeObj.subAreaName && <small>{activeObj.subAreaName}</small>}
           <strong>{open ? activeObj.title : splitStep(activeObj.title).head}</strong>
+          {!open && mode === 'hud' && activeObj.items.length > 0 && (
+            <div className="xs-items-row">
+              {activeObj.items.map((it, i) => (
+                <span key={i} className="xs-item-pill">{it.qty}× {it.name}</span>
+              ))}
+              <button
+                type="button"
+                className={`xs-hdv-add ${stepCartKey === activeObj.stepKey ? 'added' : ''}`}
+                title="Ajouter ces objets à ton Panier HDV"
+                onClick={() => {
+                  addItemsToShoppingList(
+                    profile.id,
+                    activeObj.items.map((it) => ({
+                      itemId: it.id,
+                      name: it.name,
+                      qty: it.qty,
+                      iconUrl: it.iconUrl,
+                    })),
+                    `Quête : ${walkthrough.name}`
+                  );
+                  setStepCartKey(activeObj.stepKey);
+                  window.setTimeout(() => setStepCartKey((cur) => (cur === activeObj.stepKey ? null : cur)), 2000);
+                }}
+              >
+                {stepCartKey === activeObj.stepKey ? <Check size={10} /> : <ShoppingBag size={10} />}
+                {stepCartKey === activeObj.stepKey ? 'Ajouté HDV' : '+ Panier HDV'}
+              </button>
+            </div>
+          )}
+          {!open && mode === 'hud' && nextObj && (
+            <button
+              type="button"
+              className="xs-next-peek"
+              onClick={() => { setMicroDetail(undefined); setFocusedObjIdx(safeObjIdx + 1); }}
+              title="Aperçu de l'étape suivante — cliquer pour y aller"
+            >
+              <span className="xs-next-kicker">À suivre</span>
+              <span className="xs-next-title">{splitStep(nextObj.title).head}</span>
+              {nextObj.coords[0] && (
+                <span className="xs-next-coord font-mono-coord">[{nextObj.coords[0].x},{nextObj.coords[0].y}]</span>
+              )}
+            </button>
+          )}
           {open && <>
             {activeObj.items.map((it,i)=><div key={i}>{it.qty} × {it.name}</div>)}
             {activeObj.guidanceTips.map((tip,i)=><p key={i}>{tip.text}</p>)}
@@ -401,8 +444,6 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
         {!open && <div className="xs-links">
           {activeObj.coords.map((c,i)=><CoordChip key={i} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact/>)}
-          {zaap && <button type="button" title={'Zaap '+zaap.name+' ['+zaap.x+', '+zaap.y+']'} onClick={()=>onTravel(zaap.x,zaap.y,'Zaap '+zaap.name)}>
-            <img src={DOFUS_UI_ICONS.zaapPortal} alt=""/>Zaap</button>}
           {hints.length>0 && <button type="button" title="Afficher les indices (Alt+I)" onClick={()=>openHintBubbleForObj(activeObj,0)}><Eye size={12}/>Indice</button>}
         </div>}
         <div className="xs-actions">
@@ -658,24 +699,6 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
 
               {(activeObj.coords.length > 0 || getObjImages(activeObj).length > 0) && (
                 <div className="dd-locations" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  {activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0 && (
-                    <button
-                      type="button"
-                      className="dofus-btn"
-                      style={{ padding: '4px 8px', fontSize: 10.5, gap: 4 }}
-                      onClick={() =>
-                        onTravel(
-                          activeObj.route!.nearestZaap.x,
-                          activeObj.route!.nearestZaap.y,
-                          `Zaap ${activeObj.route!.nearestZaap.name}`
-                        )
-                      }
-                      title={`Zaap ${activeObj.route.nearestZaap.name} (${activeObj.route.zaapDistance} maps)`}
-                    >
-                      <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
-                      Zaap
-                    </button>
-                  )}
                   {activeObj.coords.map((c, ci) => (
                     <CoordChip key={ci} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact />
                   ))}
@@ -1261,24 +1284,6 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                     const hintOpen = bubbleState?.stepKey === obj.stepKey;
                     return (
                       <div className="guide-actions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flexShrink: 0, maxWidth: '100%' }}>
-                        {obj.route && !obj.route.preferWalkFromPrev && obj.route.zaapDistance > 0 && (
-                          <button
-                            type="button"
-                            className="dofus-btn"
-                            style={{ padding: '4px 8px', fontSize: 10.5, gap: 4 }}
-                            onClick={() =>
-                              onTravel(
-                                obj.route!.nearestZaap.x,
-                                obj.route!.nearestZaap.y,
-                                `Zaap ${obj.route!.nearestZaap.name}`
-                              )
-                            }
-                            title={`Aller au Zaap ${obj.route.nearestZaap.name}`}
-                          >
-                            <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
-                            Zaap
-                          </button>
-                        )}
                         {obj.coords.map((c, cIdx) => (
                           <CoordChip key={cIdx} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact />
                         ))}

@@ -4,7 +4,17 @@
 .ec-orbit{height:218px;position:relative;display:grid;place-items:center}
 .ec-orbit>div:nth-child(2){min-height:0!important;position:absolute!important;inset:0;pointer-events:none}
 .ec-orbit canvas{max-height:184px!important;margin:0!important}
-.ec-disc{width:168px;aspect-ratio:1;border-radius:50%;background:var(--kg-bg-base);box-shadow:-3px 2px 2px var(--kg-highlight),-6px 4px 16px color-mix(in srgb,var(--kg-accent) 64%,transparent),0 0 64px color-mix(in srgb,var(--kg-accent) 30%,transparent),inset 0 0 22px color-mix(in srgb,var(--kg-accent) 26%,transparent);outline:1px solid color-mix(in srgb,var(--kg-accent) 25%,transparent);outline-offset:13px}
+@keyframes ecPortalSpinCw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ecPortalSpinCcw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes ecPortalPulse {
+  0%, 100% { box-shadow: -3px 2px 2px var(--kg-highlight), -6px 4px 16px color-mix(in srgb, var(--kg-accent) 60%, transparent), 0 0 58px color-mix(in srgb, var(--kg-accent) 26%, transparent), inset 0 0 22px color-mix(in srgb, var(--kg-accent) 24%, transparent); }
+  50% { box-shadow: -3px 2px 4px var(--kg-highlight), -6px 4px 24px color-mix(in srgb, var(--kg-accent) 82%, transparent), 0 0 78px color-mix(in srgb, var(--kg-accent) 42%, transparent), inset 0 0 30px color-mix(in srgb, var(--kg-secondary) 32%, transparent); }
+}
+
+.ec-disc{position:relative;width:168px;aspect-ratio:1;border-radius:50%;background:var(--kg-bg-base);box-shadow:-3px 2px 2px var(--kg-highlight),-6px 4px 16px color-mix(in srgb,var(--kg-accent) 64%,transparent),0 0 64px color-mix(in srgb,var(--kg-accent) 30%,transparent),inset 0 0 22px color-mix(in srgb,var(--kg-accent) 26%,transparent);outline:1px solid color-mix(in srgb,var(--kg-accent) 25%,transparent);outline-offset:13px;animation:ecPortalPulse 4.2s ease-in-out infinite}
+.ec-disc::before,.ec-disc::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.ec-disc::before{inset:-14px;border:1.5px solid transparent;border-top-color:color-mix(in srgb,var(--kg-accent) 85%,transparent);border-right-color:color-mix(in srgb,var(--kg-highlight) 55%,transparent);border-bottom-color:color-mix(in srgb,var(--kg-secondary) 55%,transparent);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--kg-accent) 55%,transparent));animation:ecPortalSpinCw 16s linear infinite}
+.ec-disc::after{inset:-22px;border:1px dashed color-mix(in srgb,var(--kg-accent) 32%,transparent);animation:ecPortalSpinCcw 28s linear infinite}
 .ec-orbit button{position:absolute;left:5%;top:44%;border-radius:50%;width:28px;height:28px;background:var(--kg-bg-panel);border:1px solid color-mix(in srgb,var(--kg-accent) 32%,transparent);color:var(--kg-highlight);font-size:19px;cursor:pointer;z-index:3}
 .ec-orbit button:last-child{left:auto;right:5%}
 .ec-intro{padding:18px}
@@ -12,7 +22,7 @@
 .ec-intro h1{font-size:clamp(22px,2.1vw,38px);letter-spacing:-.04em;color:var(--kg-text);line-height:1.15;margin:9px 0;overflow-wrap:anywhere}
 .ec-intro p{font-size:12px;color:var(--kg-text-muted);margin:0 0 19px}
 .ec-intro>div{display:flex;gap:8px;flex-wrap:wrap}
-.ec-agenda{padding:17px;margin:15px 20px 15px 0;border-radius:14px;border:1px solid color-mix(in srgb,var(--kg-accent) 16%,transparent);background:color-mix(in srgb,var(--kg-bg-base) 70%,transparent)}
+.ec-agenda{position:relative;z-index:2;padding:17px;margin:15px 20px 15px 0;border-radius:14px;border:1px solid color-mix(in srgb,var(--kg-accent) 26%,rgba(255,255,255,0.08));background:color-mix(in srgb,var(--kg-bg-base) 82%,rgba(4,4,8,0.86));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 12px 28px rgba(0,0,0,0.58),inset 0 1px 0 rgba(255,255,255,0.08)}
 .ec-agenda button{display:flex;width:100%;text-align:left;align-items:center;gap:12px;padding:12px 0 5px;color:var(--kg-text-muted);font-size:11px;cursor:pointer;background:none;border:0}
 .ec-agenda button+button{border-top:1px solid #fff1;margin-top:8px}
 .ec-agenda span{flex:1;min-width:0}
@@ -29,7 +39,9 @@ html:not(.ec-lite) main :is(.card-lift,.dofus-btn:not(.dofus-btn-primary),.hub-s
 }
 .ec-lite *, .ec-lite *:after,.ec-lite *:before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;animation-delay:0s!important}
 
+.hub{container-type:inline-size}
 @media(max-width:980px){.ec-hero{grid-template-columns:210px 1fr}.ec-agenda{grid-column:1/-1;margin:0 12px 12px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.ec-agenda small{display:none}.ec-agenda button+button{border:none;margin:0}.ec-agenda button{padding:0}}
+@container(max-width:800px){.ec-hero{grid-template-columns:205px 1fr}.ec-agenda{grid-column:1/-1;margin:0 12px 12px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.ec-agenda small{display:none}.ec-agenda button+button{border:none;margin:0}.ec-agenda button{padding:0}}
 .ec-inspect[open]{margin:auto;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;display:grid;grid-template-columns:1fr clamp(300px,27%,410px);grid-template-rows:auto minmax(0,1fr) auto;background:var(--kg-bg-base);color:var(--kg-text);border:0;font:inherit;overflow:hidden}
 .ec-inspect header,.ec-inspect footer,.ec-inspect aside>div{display:flex;align-items:center;gap:7px}
 .ec-inspect header{grid-column:1/-1;padding:13px 22px;border-bottom:1px solid var(--kg-border-accent)}

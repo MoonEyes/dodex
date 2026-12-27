@@ -10,6 +10,10 @@ import { useUiPrefs } from './hooks/useUiPrefs';
 import { useAppUpdates } from './hooks/useAppUpdates';
 import { useOverlayWindow } from './hooks/useOverlayWindow';
 import { useCursorSpotlight } from './hooks/useCursorSpotlight';
+import { useCardTilt } from './hooks/useCardTilt';
+import { useClickSparkBurst } from './components/UiMicroFx';
+import { markClipboardSelfWrite, useSmartClipboard } from './hooks/useSmartClipboard';
+import { SmartClipboardToast } from './components/SmartClipboardToast';
 import { useIdlePause } from './hooks/useIdlePause';
 import { IS_HUD_WINDOW } from './hooks/useOverlayWindow';
 import { onWindowMessage, postToOtherWindow } from './hooks/useCrossWindow';
@@ -85,6 +89,9 @@ export function App() {
     setAdaptiveAmbiance,
   } = useUiPrefs();
   useCursorSpotlight();
+  useCardTilt();
+  useClickSparkBurst();
+  const { match: clipboardMatch, dismiss: dismissClipboard } = useSmartClipboard();
   useIdlePause();
   useClickRipple();
   useLavaGauges();
@@ -100,7 +107,6 @@ export function App() {
     const provider = settings.aiProvider === 'openai' || (settings.aiProvider !== 'gemini' && key.startsWith('sk-')) ? 'openai' : 'gemini';
     ai.setKey(provider, key).then((r) => r.ok && updateSettings({ aiApiKey: '' }));
   }, [settings.aiApiKey]);
-  const [mapTarget,setMapTarget]=useState<import('./components/atlasTerrain').Spot>();
   const [activeTab, setActiveTab] = useState<TabId>(()=>initialPage(activeProfile.id));
   const [studioTab, setStudioTab] = useState<StudioTab>('browse');
   const [guidesSection, setGuidesSection] = useState<GuidesSubSection>('active');
@@ -114,6 +120,7 @@ export function App() {
   });
 
   const navigateTo = useCallback((target: AnyNavTarget) => {
+    if (target === 'ocre') { setGuidesSection('ocre'); setActiveTab('dofus'); return; }
     if (target === 'quests') {
       setGuidesSection('all-quests');
       setActiveTab('dofus');
@@ -211,25 +218,7 @@ export function App() {
     [activeProfile.id, updateProfile]
   );
 
-  useEffect(()=>{
-    const showMap=(event:Event)=>{
-      const {x,y,label}=(event as CustomEvent).detail;
-      if (IS_HUD_WINDOW) {
-        postToOtherWindow({ type: 'atlas', detail: { x, y, label } });
-        void handleModeChange('expanded');
-        return;
-      }
-      setMapTarget({x,y,name:label || 'Destination',type:'Lieu'});
-      setLiveQuestModal(null);
-      setPaletteOpen(false);
-      if(overlayMode!=='expanded')void handleModeChange('expanded');
-      setActiveTab('atlas');
-    };
-    window.addEventListener('dodex-atlas',showMap);
-    return ()=>window.removeEventListener('dodex-atlas',showMap);
-  },[overlayMode]);
-
-  // Les deux fenêtres (grande fenêtre + HUD) se suivent : guide actif, ouverture d'un guide, question IA, carte.
+  // Les deux fenêtres (grande fenêtre + HUD) se suivent : guide actif, ouverture d'un guide, question IA.
   const remoteFocus = useRef(false);
   const firstFocusSync = useRef(true);
   useEffect(() => {
@@ -262,8 +251,6 @@ export function App() {
         } else if (m.type === 'ask-ai') {
           setPendingAiPrompt(m.prompt);
           setActiveTab('ai');
-        } else if (m.type === 'atlas') {
-          window.dispatchEvent(new CustomEvent('dodex-atlas', { detail: m.detail }));
         }
       }),
     [handleOpenInGuidesFromHud]
@@ -275,6 +262,7 @@ export function App() {
   const handleTravel = useCallback(
     async (x: number, y: number, label?: string) => {
       const cmd = `/travel ${x} ${y}`;
+      markClipboardSelfWrite(cmd);
       if (window.krosmoAPI) {
         const preferredTitle = activeProfile.dofusWindowTitle || activeProfile.name;
         const res = await window.krosmoAPI.travel({
@@ -426,7 +414,6 @@ export function App() {
             if(tool==='hunt')setActiveTab('hunt');
             if(tool==='boss'){if(boss)setSelectedBossId(boss);setActiveTab('dungeons')}
             if(tool==='stuff'){setStudioTab('meta');setActiveTab('stuffs')}
-            if(tool==='zaaps')setActiveTab('atlas');
             if(tool==='search'){setGuidesSection('all-quests');setActiveTab('dofus')}
             handleModeChange('expanded');
           }}
@@ -436,6 +423,26 @@ export function App() {
         </ErrorBoundary>
 
         {toast && <HudToast toast={toast} />}
+        {clipboardMatch && (
+          <SmartClipboardToast
+            match={clipboardMatch}
+            compact
+            onDismiss={dismissClipboard}
+            onTravel={handleTravel}
+            onOpenQuest={(qid) => setLiveQuestModal({ id: qid })}
+            onOpenBoss={(bid) => {
+              setSelectedBossId(bid);
+              handleModeChange('expanded');
+              setActiveTab('dungeons');
+            }}
+            onOpenBuild={() => {
+              handleModeChange('expanded');
+              setStudioTab('meta');
+              setActiveTab('stuffs');
+            }}
+          />
+        )}
+        <CinematicBurstOverlay />
       </>
     );
   }
@@ -563,8 +570,6 @@ export function App() {
               selectedBossId={selectedBossId}
               setSelectedBossId={setSelectedBossId}
               selectedStuffId={selectedStuffId}
-              mapTarget={mapTarget}
-              setMapTarget={setMapTarget}
               lastLoadedQuest={lastLoadedQuest}
               pendingAiPrompt={pendingAiPrompt}
               setPendingAiPrompt={setPendingAiPrompt}
@@ -641,9 +646,8 @@ export function App() {
           setActiveTab('stuffs');
         }}
         onOpenHunt={() => setActiveTab('hunt')}
-        onOpenOcre={() => setActiveTab('ocre')}
+        onOpenOcre={() => navigateTo('ocre')}
         onOpenWanted={() => setActiveTab('wanted')}
-        onOpenDreams={() => setActiveTab('dreams')}
         onOpenBeginner={() => navigateTo('beginner')}
         onOpenCart={() => {
           setSplitTool('cart');
@@ -751,6 +755,22 @@ export function App() {
 
       {/* Floating Toast */}
       {toast && <Toast toast={toast} />}
+      {clipboardMatch && (
+        <SmartClipboardToast
+          match={clipboardMatch}
+          onDismiss={dismissClipboard}
+          onTravel={handleTravel}
+          onOpenQuest={(qid) => setLiveQuestModal({ id: qid })}
+          onOpenBoss={(bid) => {
+            setSelectedBossId(bid);
+            setActiveTab('dungeons');
+          }}
+          onOpenBuild={() => {
+            setStudioTab('meta');
+            setActiveTab('stuffs');
+          }}
+        />
+      )}
 
       {/* Higgsfield Cinematic Splash & Reward VFX Burst */}
       <CinematicSplash />

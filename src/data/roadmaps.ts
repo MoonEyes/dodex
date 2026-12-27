@@ -9,7 +9,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 5,
     estimatedHours: '18 – 35 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23004.png',
+    iconUrl: './media/icons/items/23004.png',
     bannerAccent: '#E86C2C',
     bonusText: '+1 PM • Si le porteur n\'a pas subi de dégâts depuis son tour précédent, +10% dommages infligés pendant 1 tour.',
     prerequisites: [
@@ -89,7 +89,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             dplnSlug: 'elle-na-pas-fini-daimer-la-viande',
             zone: 'Crocuzko',
             summary: '8 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Arakne Écrabouillée', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/164055.png' }, { name: 'Sourcil de Moskito', qty: 20, iconUrl: 'https://api.dofusdb.fr/img/items/15044.png' }],
+            itemsToPrepare: [{ name: 'Arakne Écrabouillée', qty: 5, iconUrl: './media/icons/items/164055.png' }, { name: 'Sourcil de Moskito', qty: 20, iconUrl: './media/icons/items/15044.png' }],
             steps: [{ id: 'q2089-lancement', title: 'Parler à Crocuzkienne affamée', description: 'Lance la quête.', npcName: 'Crocuzkienne affamée', coords: [{ x: -86, y: -14, label: 'Crocuzko' }] }, { id: 'q2089-objectif-1', title: 'Trouver un artisan boucher à Crocuzko', description: 'Premier objectif. La suite est dans le guide pas-à-pas.' }],
           },
           {
@@ -120,7 +120,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             dplnSlug: 'amaknanomalie',
             zone: 'Village d\'Amakna',
             summary: '13 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Dofus Vulbis', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/23004.png' }],
+            itemsToPrepare: [{ name: 'Dofus Vulbis', qty: 1, iconUrl: './media/icons/items/23004.png' }],
             steps: [{ id: 'q2078-lancement', title: 'Parler à Envoyée de Xélor', description: 'Lance la quête.', npcName: 'Envoyée de Xélor', coords: [{ x: 2, y: 1, label: 'Village d\'Amakna' }] }, { id: 'q2078-objectif-1', title: 'Entrer dans l\'anomalie signalée par l\'Envoyée de Xélor', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: -1, y: 24, label: 'Plaine des Scarafeuilles' }] }],
           },
           {
@@ -192,7 +192,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             dplnSlug: 'le-temps-des-secrets',
             zone: 'Village d\'Amakna',
             summary: '19 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Corne brisée de Crocabulia', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/47652.png' }, { name: 'Binocles du Grand Chronomaître', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/164022.png' }],
+            itemsToPrepare: [{ name: 'Corne brisée de Crocabulia', qty: 1, iconUrl: './media/icons/items/47652.png' }, { name: 'Binocles du Grand Chronomaître', qty: 1, iconUrl: './media/icons/items/164022.png' }],
             steps: [{ id: 'q2083-objectif-1', title: 'Aller voir Envoyée de Xélor', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: 2, y: 1, label: 'Village d\'Amakna' }] }],
           },
         ],
@@ -208,7 +208,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 100,
     difficulty: 3,
     estimatedHours: '6 – 10 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23002.png',
+    iconUrl: './media/icons/items/23002.png',
     bannerAccent: '#2ECC71',
     bonusText: '+200 Vitalité • À la fin du tour, confère 100% du niveau en bouclier par ennemi adjacent (hors invocations).',
     prerequisites: [
@@ -286,7 +286,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 45,
             zone: 'Cœur immaculé',
             summary: '18 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Dragodinde Rousse', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/97010.png' }, { name: 'Dragodinde Amande', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/97020.png' }, { name: 'Dragodinde Dorée', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/97018.png' }],
+            itemsToPrepare: [{ name: 'Dragodinde Rousse', qty: 1, iconUrl: './media/icons/items/97010.png' }, { name: 'Dragodinde Amande', qty: 1, iconUrl: './media/icons/items/97020.png' }, { name: 'Dragodinde Dorée', qty: 1, iconUrl: './media/icons/items/97018.png' }],
             steps: [{ id: 'q1467-objectif-1', title: 'Localiser les responsables de la profanation', description: 'Premier objectif. La suite est dans le guide pas-à-pas.' }, { id: 'q1467-repere', title: 'Battre Profana Tryss et Nikono Klaste', description: 'Objectif 2 sur 18, le premier dont la position est connue.', coords: [{ x: -32, y: -56, label: 'Cœur immaculé' }] }],
           },
           {
@@ -322,7 +322,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 110,
     difficulty: 3,
     estimatedHours: '5 – 9 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23001.png',
+    iconUrl: './media/icons/items/23001.png',
     bannerAccent: '#E74C3C',
     bonusText: '+80 Puissance • Chaque attaque à distance subie augmente vos dommages finaux de 1% (cumulable 10x, 1 tour).',
     prerequisites: [
@@ -372,7 +372,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 60,
             zone: 'Centre du labyrinthe du Minotoror',
             summary: '10 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Tablette de Totankama', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/126026.png' }],
+            itemsToPrepare: [{ name: 'Tablette de Totankama', qty: 1, iconUrl: './media/icons/items/126026.png' }],
             steps: [{ id: 'q1523-lancement', title: 'Parler à Minotot', description: 'Lance la quête.', npcName: 'Minotot', coords: [{ x: -39, y: -11, label: 'Centre du labyrinthe du Minotoror' }] }, { id: 'q1523-objectif-1', title: 'Aller voir Mériana', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: -6, y: -3, label: 'Marécages nauséabonds' }] }],
           },
           {
@@ -398,7 +398,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 160,
     difficulty: 4,
     estimatedHours: '8 – 14 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23003.png',
+    iconUrl: './media/icons/items/23003.png',
     bannerAccent: '#1ABC9C',
     bonusText: '+10% Critique • Chaque coup critique augmente vos dommages finaux de 1% pendant 3 tours (cumulable 10x).',
     prerequisites: [
@@ -438,7 +438,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 40,
             zone: 'Marécages nauséabonds',
             summary: '19 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Pierre de Topaze', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/51076.png' }, { name: 'Étoffe de Kaniglou', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/55730.png' }, { name: 'Os de Sramouraï', qty: 15, iconUrl: 'https://api.dofusdb.fr/img/items/47841.png' }, { name: 'Oreille du Fu Mansot', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/106625.png' }, { name: 'Talon d\'achille de l\'Abrakleur sombre', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/15019.png' }, { name: 'Pelle du Clan Terra', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/8001.png' }],
+            itemsToPrepare: [{ name: 'Pierre de Topaze', qty: 5, iconUrl: './media/icons/items/51076.png' }, { name: 'Étoffe de Kaniglou', qty: 1, iconUrl: './media/icons/items/55730.png' }, { name: 'Os de Sramouraï', qty: 15, iconUrl: './media/icons/items/47841.png' }, { name: 'Oreille du Fu Mansot', qty: 1, iconUrl: './media/icons/items/106625.png' }, { name: 'Talon d\'achille de l\'Abrakleur sombre', qty: 1, iconUrl: './media/icons/items/15019.png' }, { name: 'Pelle du Clan Terra', qty: 1, iconUrl: './media/icons/items/8001.png' }],
             steps: [{ id: 'q1656-lancement', title: 'Parler à Mériana', description: 'Lance la quête.', npcName: 'Mériana', coords: [{ x: -6, y: -3, label: 'Marécages nauséabonds' }] }, { id: 'q1656-objectif-1', title: 'Trouver Riome à Bonta', description: 'Premier objectif. La suite est dans le guide pas-à-pas.' }],
           },
           {
@@ -464,7 +464,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 160,
     difficulty: 5,
     estimatedHours: '30 – 80 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23012.png',
+    iconUrl: './media/icons/items/23012.png',
     bannerAccent: '#F39C12',
     bonusText: '+1 PA • Si aucun dégât subi depuis le tour précédent, confère +1 PA supplémentaire pour le tour.',
     prerequisites: [
@@ -509,7 +509,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 5,
     estimatedHours: '25 – 45 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23011.png',
+    iconUrl: './media/icons/items/23011.png',
     bannerAccent: '#ECEFF4',
     bonusText: '+40 Résistances Fixes dans tous les éléments • Réduit de 50% les dégâts de la 1re attaque subie par tour.',
     prerequisites: [
@@ -538,7 +538,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 35,
             zone: 'Marécages nauséabonds',
             summary: '16 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Graisse Gélatineuse', qty: 50, iconUrl: 'https://api.dofusdb.fr/img/items/15379.png' }, { name: 'Obsidienne', qty: 15, iconUrl: 'https://api.dofusdb.fr/img/items/39112.png' }, { name: 'Pic du Nocturlabe', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/47823.png' }, { name: 'Peau de Crocabulia', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/59612.png' }, { name: 'Corde du Fancrôme', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/15779.png' }, { name: 'Moustache de Rilur', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/54708.png' }, { name: 'Perce-Neige', qty: 15, iconUrl: 'https://api.dofusdb.fr/img/items/35635.png' }, { name: 'Blague de Soufre', qty: 20, iconUrl: 'https://api.dofusdb.fr/img/items/48051.png' }],
+            itemsToPrepare: [{ name: 'Graisse Gélatineuse', qty: 50, iconUrl: './media/icons/items/15379.png' }, { name: 'Obsidienne', qty: 15, iconUrl: './media/icons/items/39112.png' }, { name: 'Pic du Nocturlabe', qty: 1, iconUrl: './media/icons/items/47823.png' }, { name: 'Peau de Crocabulia', qty: 1, iconUrl: './media/icons/items/59612.png' }, { name: 'Corde du Fancrôme', qty: 1, iconUrl: './media/icons/items/15779.png' }, { name: 'Moustache de Rilur', qty: 5, iconUrl: './media/icons/items/54708.png' }, { name: 'Perce-Neige', qty: 15, iconUrl: './media/icons/items/35635.png' }, { name: 'Blague de Soufre', qty: 20, iconUrl: './media/icons/items/48051.png' }],
             steps: [{ id: 'q1905-lancement', title: 'Parler à Mériana', description: 'Lance la quête.', npcName: 'Mériana', coords: [{ x: -6, y: -3, label: 'Marécages nauséabonds' }] }, { id: 'q1905-objectif-1', title: 'Aller voir Joris', description: 'Premier objectif. La suite est dans le guide pas-à-pas.' }],
           },
           {
@@ -574,7 +574,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 5,
     estimatedHours: '15 – 25 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23007.png',
+    iconUrl: './media/icons/items/23007.png',
     bannerAccent: '#8E44AD',
     bonusText: '+40 Fuite • Génère des charges en attaquant à distance et en mêlée ; à 5 charges, pose un puissant poison.',
     prerequisites: [
@@ -612,7 +612,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 45,
             zone: 'Marécages nauséabonds',
             summary: '19 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Saucisse Fumée', qty: 10, iconUrl: 'https://api.dofusdb.fr/img/items/69820.png' }, { name: 'Barbarbe', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/37004.png' }],
+            itemsToPrepare: [{ name: 'Saucisse Fumée', qty: 10, iconUrl: './media/icons/items/69820.png' }, { name: 'Barbarbe', qty: 5, iconUrl: './media/icons/items/37004.png' }],
             steps: [{ id: 'q2041-lancement', title: 'Parler à Mériana', description: 'Lance la quête.', npcName: 'Mériana', coords: [{ x: -6, y: -3, label: 'Marécages nauséabonds' }, { x: -25, y: -52, label: 'Rives iridescentes' }] }, { id: 'q2041-objectif-1', title: 'Passer la porte du royaume des Nimbos de Frigost', description: 'Premier objectif. La suite est dans le guide pas-à-pas.' }],
           },
           {
@@ -638,7 +638,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 4,
     estimatedHours: '10 – 18 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23023.png',
+    iconUrl: './media/icons/items/23023.png',
     bannerAccent: '#0EA5E9',
     bonusText: 'Début de tour : +1 PA si un ennemi est au corps-à-corps, sinon +1 PM.',
     prerequisites: [
@@ -666,7 +666,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 30,
             zone: 'Marécages nauséabonds',
             summary: '33 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Éklâme majestueuse', qty: 25, iconUrl: 'https://api.dofusdb.fr/img/items/74066.png' }, { name: 'Potion minérale', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/12727.png' }, { name: 'Potion d\'altération', qty: 5, iconUrl: 'https://api.dofusdb.fr/img/items/12725.png' }, { name: 'Pierre d\'âme élémentale', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/83023.png' }],
+            itemsToPrepare: [{ name: 'Éklâme majestueuse', qty: 25, iconUrl: './media/icons/items/74066.png' }, { name: 'Potion minérale', qty: 5, iconUrl: './media/icons/items/12727.png' }, { name: 'Potion d\'altération', qty: 5, iconUrl: './media/icons/items/12725.png' }, { name: 'Pierre d\'âme élémentale', qty: 1, iconUrl: './media/icons/items/83023.png' }],
             steps: [{ id: 'q1782-lancement', title: 'Parler à Mériana', description: 'Lance la quête.', npcName: 'Mériana', coords: [{ x: -6, y: -3, label: 'Marécages nauséabonds' }] }, { id: 'q1782-objectif-1', title: 'Aller voir Otomaï', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: -55, y: 15, label: 'Village de la Canopée' }] }],
           },
           {
@@ -692,7 +692,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 60,
     difficulty: 2,
     estimatedHours: '2 – 4 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23006.png',
+    iconUrl: './media/icons/items/23006.png',
     bannerAccent: '#FB923C',
     bonusText: '+60 Sagesse (idéal pour accélérer votre leveling et retrait/esquive PA-PM).',
     prerequisites: [
@@ -720,7 +720,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 15,
             zone: 'Village d\'Amakna',
             summary: '4 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Ailes de Scarafeuille Bleu', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/104212.png' }, { name: 'Ailes de Scarafeuille Blanc', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/104213.png' }, { name: 'Ailes de Scarafeuille Vert', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/104215.png' }, { name: 'Ailes de Scarafeuille Rouge', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/104214.png' }],
+            itemsToPrepare: [{ name: 'Ailes de Scarafeuille Bleu', qty: 1, iconUrl: './media/icons/items/104212.png' }, { name: 'Ailes de Scarafeuille Blanc', qty: 1, iconUrl: './media/icons/items/104213.png' }, { name: 'Ailes de Scarafeuille Vert', qty: 1, iconUrl: './media/icons/items/104215.png' }, { name: 'Ailes de Scarafeuille Rouge', qty: 1, iconUrl: './media/icons/items/104214.png' }],
             steps: [{ id: 'q827-lancement', title: 'Parler à Assistant d\'Otomaï', description: 'Lance la quête.', npcName: 'Assistant d\'Otomaï', coords: [{ x: -2, y: -4, label: 'Village d\'Amakna' }] }, { id: 'q827-objectif-1', title: 'Ramener à Assistant d\'Otomaï : x1 Ailes de Scarafeuille Bleu', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: -2, y: -4 }] }],
           },
           {
@@ -741,7 +741,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
             estimatedMinutes: 30,
             zone: 'Île de la Cawotte',
             summary: '5 objectifs d’après DofusDB.',
-            itemsToPrepare: [{ name: 'Couronne du Wa Wabbit', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/16021.png' }, { name: 'Bâton du Wa Wabbit', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/4021.png' }, { name: 'Cape du Wa Wabbit', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/17021.png' }, { name: 'Dofus Cawotte', qty: 1, iconUrl: 'https://api.dofusdb.fr/img/items/23006.png' }],
+            itemsToPrepare: [{ name: 'Couronne du Wa Wabbit', qty: 1, iconUrl: './media/icons/items/16021.png' }, { name: 'Bâton du Wa Wabbit', qty: 1, iconUrl: './media/icons/items/4021.png' }, { name: 'Cape du Wa Wabbit', qty: 1, iconUrl: './media/icons/items/17021.png' }, { name: 'Dofus Cawotte', qty: 1, iconUrl: './media/icons/items/23006.png' }],
             steps: [{ id: 'q835-lancement', title: 'Parler à Wanald le Sage Lenald', description: 'Lance la quête.', npcName: 'Wanald le Sage Lenald', coords: [{ x: 23, y: -4, label: 'Île de la Cawotte' }] }, { id: 'q835-objectif-1', title: 'Montrer à Gawde Wabbit : 1 Couronne du Wa Wabbit', description: 'Premier objectif. La suite est dans le guide pas-à-pas.', coords: [{ x: 28, y: -12, label: 'Îlot de Waldo' }] }],
           },
         ],
@@ -757,7 +757,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 80,
     difficulty: 2,
     estimatedHours: '3 – 5 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23022.png',
+    iconUrl: './media/icons/items/23022.png',
     bannerAccent: '#84CC16',
     bonusText: 'Rend 10% des PV max aux tours 4, 7, 10, etc. Un incontournable pour les combats de quêtes solo !',
     prerequisites: [
@@ -810,7 +810,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 20,
     difficulty: 1,
     estimatedHours: '2 – 4 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23025.png',
+    iconUrl: './media/icons/items/23025.png',
     bannerAccent: '#94A3B8',
     bonusText: 'Une fois par combat, si vos PV passent sous 20%, vous êtes soigné de 20% de vos PV max.',
     prerequisites: [
@@ -862,7 +862,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 100,
     difficulty: 3,
     estimatedHours: '6 – 10 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23020.png',
+    iconUrl: './media/icons/items/23020.png',
     bannerAccent: '#38BDF8',
     bonusText: 'À la fin de votre tour, rend 7% de PV aux alliés alignés (ou à vous-même en solo selon mécanique).',
     prerequisites: [
@@ -914,7 +914,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 5,
     estimatedHours: '12 – 22 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23036.png',
+    iconUrl: './media/icons/items/23036.png',
     bannerAccent: '#10B981',
     bonusText: 'Bonus de soins / régénération massif + immunité au retrait PA/PM selon le cycle des tours.',
     prerequisites: [
@@ -966,7 +966,7 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     level: 180,
     difficulty: 5,
     estimatedHours: '12 – 20 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23034.png',
+    iconUrl: './media/icons/items/23034.png',
     bannerAccent: '#C026D3',
     bonusText: 'Confère des boucliers et synergies puissantes lors des combats prolongés / Songes.',
     prerequisites: [

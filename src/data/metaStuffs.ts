@@ -115,7 +115,7 @@ export interface MetaStuff {
   dofusbookSearchUrl: string;
 }
 
-const I = (id: number) => `https://api.dofusdb.fr/img/items/${id}.png`;
+const I = (id: number) => `./media/icons/items/${id}.png`;
 
 const ALL_STUFFS: MetaStuff[] = [
   // ================ ENDGAME 200 (9 ARCHÉTYPES DISTINCTS) ================

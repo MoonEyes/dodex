@@ -1,5 +1,7 @@
-import { Columns2, Copy, Download, Expand, Lock, Minus, Monitor, Pin, PinOff, Search, Square, Unlock, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Columns2, Copy, Download, Expand, Lock, Minus, Monitor, Pin, PinOff, Search, Square, Unlock, Volume2, VolumeX, X } from 'lucide-react';
 import { PanelRight } from '../DofusGlyphs';
+import { isSfxEnabled, toggleSfx } from '../../services/uiSound';
 import type { TabId, ToastState } from '../../app/types';
 import type { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress, OverlayMode } from '../../types/dofus';
 import { DOFUS_UI_ICONS } from '../../data/uiIcons';
@@ -67,6 +69,13 @@ export function Titlebar({
   isLocked,
   isMaximized,
 }: TitlebarProps) {
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
+  useEffect(() => {
+    const onSfx = (e: Event) => setSfxOn(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('dodex:sfx-changed', onSfx);
+    return () => window.removeEventListener('dodex:sfx-changed', onSfx);
+  }, []);
+
   return (
     <header className="dofus-titlebar" onDoubleClick={handleToggleMaximize}>
       <button
@@ -135,7 +144,7 @@ export function Titlebar({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, overflow: 'hidden' }}>
             <Search size={12} style={{ color: 'var(--kg-accent)', flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span className="dodex-cmd-pill-text" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Rechercher quête, boss, stuff…
             </span>
           </span>
@@ -239,6 +248,16 @@ export function Titlebar({
         <button type="button" className="dofus-btn ec-fx" aria-pressed={!lite}
           title={lite ? 'Réactiver les effets' : 'Mode performances · réduire les animations'}
           onClick={() => setLite(v => !v)}>{lite ? 'FX off' : 'FX'}</button>
+        <button
+          type="button"
+          className="dofus-btn ec-fx"
+          aria-pressed={sfxOn}
+          title={sfxOn ? 'Couper les micro-sons cristallins UI' : 'Activer les micro-sons cristallins UI'}
+          onClick={() => setSfxOn(toggleSfx())}
+          style={{ padding: '4px 6px' }}
+        >
+          {sfxOn ? <Volume2 size={12} /> : <VolumeX size={12} />}
+        </button>
         <div className="titlebar-pill">
           <DofusTooltip position="bottom" content={focusMode ? 'Quitter Mode Focus (Alt+F)' : 'Mode Focus plein cadre (Alt+F)'}>
             <button

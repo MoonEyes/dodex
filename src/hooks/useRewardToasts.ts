@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { progress } from '../components/progress';
 import { triggerCinematicBurst } from '../services/higgsfieldMedia';
+import { playRewardFanfare } from '../services/uiSound';
 import type { CharacterProfile } from '../types/dofus';
 import type { ToastState } from '../app/types';
 
@@ -22,6 +23,7 @@ export function useRewardToasts(
     if(rewards.length){
       showToast(eggs.length?'Collection enrichie':fresh.length?'Badge débloqué':'Nouveau rang',rewards.join(' · '),'success');
       triggerCinematicBurst(rewards[0]);
+      playRewardFanfare();
     }
   },[activeProfile,showToast]);
 }
