@@ -5,6 +5,7 @@ import { askDofusAI, CHATGPT_USAGE_URL, PROVIDER_LABELS } from '../services/aiAs
 import { getClassById } from '../data/classes';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
+import { LocalAiCard } from './LocalAiCard';
 
 interface AiAssistantViewProps {
   profile: CharacterProfile;
@@ -17,11 +18,11 @@ interface AiAssistantViewProps {
 }
 
 const QUICK_PROMPTS = [
-  'Comment optimiser le Dofus Vulbis rapidement ?',
-  "Quel est l'ordre optimal pour faire tous les Dofus en monocompte ?",
-  'Quels avis de recherche rapporteront le plus de Doplons ?',
-  'Comment gérer le puits pour un Over Vita ou Exo PA ?',
-  'Meilleurs boss Free Loot et bonus en Songes Infinis 200',
+  'Comment battre le Comte Harebourg ?',
+  'Par quoi commencer pour le Dofus Vulbis ?',
+  'Dans quel ordre faire tous les Dofus ?',
+  'Quels avis de recherche rapportent le plus d’Avitons ?',
+  'Quels donjons faire à mon niveau ?',
 ];
 
 /** Le texte vient d'une IA : tout HTML est neutralisé avant la mise en forme. */
@@ -96,7 +97,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       role: 'assistant',
       provider: 'Oracle DODEX',
       timestamp: Date.now(),
-      content: `Salut **${profile.name}** (${cls.name} · ${profile.server}) ! Je suis l'**Oracle DODEX**, ton stratège IA intégré.\n\nPose-moi n'importe quelle question sur le **Dofus Vulbis**, un **délock de Boss**, un **stuff ATM** ou un **Zaap**. Chaque coordonnée comme [-83,-15] ou [-6,-3] est cliquable pour l'auto-travel !`,
+      content: `Salut **${profile.name}** (${cls.name} · ${profile.server}) ! Je suis l'**Oracle DODEX**, ton assistant.\n\nDemande-moi un **boss**, une **quête**, un **Dofus**, un **avis de recherche** ou un **Zaap** : je cherche dans les données du jeu avant de répondre. Les positions comme [-83,-15] sont cliquables pour l'auto-travel.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -152,6 +153,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         content: res.content,
         provider: res.provider,
         failed: res.failed,
+        sources: res.sources,
         code: res.code,
         timestamp: Date.now(),
       },
@@ -238,6 +240,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         ))}
       </div>
 
+      {settings.aiProvider === 'local' && <LocalAiCard />}
+
       {/* Chat Messages */}
       <div
         className="dofus-panel selectable"
@@ -273,10 +277,19 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           >
             {m.role === 'assistant' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5, fontSize: 10.5, color: 'var(--kg-accent)', fontWeight: 700 }}>
-                <Bot size={12} /> {m.provider || 'Esprit du Krosmoz'}
+                <Bot size={12} /> {m.provider || 'Oracle DODEX'}
               </div>
             )}
             {renderMessageWithCoords(m.content, onTravel)}
+            {Boolean(m.sources?.length) && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                {m.sources!.map((s) => (
+                  <button key={s.url} type="button" className="dofus-btn" style={{ padding: '2px 8px', fontSize: 10.5 }} title={s.url} onClick={() => window.krosmoAPI?.openExternal(s.url)}>
+                    <ExternalLink size={11} /> Source : {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {m.code === 'usage_limit' && (
               <button type="button" className="dofus-btn dofus-btn-primary" style={{ marginTop: 8 }} onClick={() => window.krosmoAPI?.openExternal(CHATGPT_USAGE_URL)}>
                 <ExternalLink size={12} /> Gérer l’utilisation
@@ -293,7 +306,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
         {busy && !streaming && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--kg-text-muted)' }}>
             <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-            L'Esprit du Krosmoz consulte les archives d'Amakna...
+            L’Oracle cherche dans les données du jeu…
           </div>
         )}
         <div ref={bottomRef} />
@@ -314,7 +327,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
-        {busy && settings.aiProvider !== 'local' ? (
+        {busy ? (
           <button type="button" className="dofus-btn" onClick={() => abortRef.current?.abort()}>
             <Square size={13} /> Arrêter
           </button>

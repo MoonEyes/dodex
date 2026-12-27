@@ -53,6 +53,17 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
       ipcRenderer.on('ai:delta', listener);
       return () => ipcRenderer.removeListener('ai:delta', listener);
     },
+    local: {
+      status: () => ipcRenderer.invoke('ai:local-status'),
+      install: () => ipcRenderer.invoke('ai:local-install'),
+      cancel: () => ipcRenderer.invoke('ai:local-cancel'),
+      remove: () => ipcRenderer.invoke('ai:local-remove'),
+      onChange: (cb) => {
+        const listener = (_e, status) => cb(status);
+        ipcRenderer.on('ai:local', listener);
+        return () => ipcRenderer.removeListener('ai:local', listener);
+      },
+    },
   },
   fetchDplnGuide: (payload) => ipcRenderer.invoke('dpln:fetch-quest', payload),
   fetchDungeonGuide: (page) => ipcRenderer.invoke('dpln:fetch-dungeon', page),

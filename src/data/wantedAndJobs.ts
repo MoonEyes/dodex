@@ -35,6 +35,10 @@ export interface DofusJobGuide {
 
 export const WANTED_MONSTERS: WantedMonster[] = facts;
 
+/** « 5 Kamas de glace + 2 040 Avitons » */
+export const rewardText = (w: WantedMonster): string =>
+  w.rewards.map((r) => `${r.count.toLocaleString('fr-FR')} ${r.name}${r.count > 1 ? 's' : ''}`.replace('Kama de glaces', 'Kamas de glace')).join(' + ');
+
 const OLD_WANTED: Record<string, number> = {
   'w-fouduglen': 34, 'w-frako': 30, 'w-ogivol': 35, 'w-brumen': 33, 'w-qilbil': 32, 'w-marzwel': 117, 'w-aermyne': 119,
   'w-musha': 116, 'w-rok': 115, 'w-padgref': 29, 'w-katigrou': 546, 'w-predagob': 1857, 'w-katrepat': 548, 'w-yechti': 549,

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MapPin, Search, TrendingUp } from 'lucide-react';
 import { CheckCircle2, Circle, Coins, Flame, Loader2, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
-import { currentWantedIds, RUNE_WEIGHT_MAP, WANTED_MONSTERS } from '../data/wantedAndJobs';
+import { currentWantedIds, RUNE_WEIGHT_MAP, WANTED_MONSTERS, rewardText } from '../data/wantedAndJobs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { LiveItemDetail, searchEquipmentItems } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
@@ -317,7 +317,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                       {w.questCoord && <CoordChip x={w.questCoord.x} y={w.questCoord.y} label="Milice" onTravel={onTravel} compact />}
                     </div>
                     <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: '#fbbf24', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      {w.rewards.map((r) => `${r.count.toLocaleString('fr-FR')} ${r.name}${r.count > 1 ? 's' : ''}`.replace('Kama de glaces', 'Kamas de glace')).join(' + ')}
+                      {rewardText(w)}
                     </span>
                   </div>
                 </div>

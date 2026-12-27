@@ -8,6 +8,8 @@ const { spawn } = require('child_process');
 const readline = require('readline');
 const { fetchDplnQuestGuide, fetchDplnDungeonGuide } = require('./dplnScraper.cjs');
 const { createAiBridge, registerAiIpc } = require('./ai-bridge.cjs');
+const { createLocalAi } = require('./local-ai.cjs');
+const localAiCatalog = require('./local-ai-catalog.json');
 
 const GITHUB_REPO = 'haylowof-pixel/dodex';
 const GITHUB_LATEST_RELEASE_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -403,6 +405,7 @@ function hudSizeFor(preset) {
 
 // Persistent pre-compiled Win32 PowerShell helper (zero compilation delay per click!)
 let helperProc = null;
+let localAi = null;
 let helperReady = false;
 let helperQueue = [];
 let activeRequest = null;
@@ -1280,9 +1283,17 @@ app.whenReady().then(async () => {
     return true;
   });
 
+  localAi = createLocalAi({
+    dir: path.join(app.getPath('userData'), 'ia-locale'),
+    catalog: localAiCatalog,
+    fetch: (url, init) => net.fetch(url, init),
+    onChange: (status) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('ai:local', status)),
+  });
   registerAiIpc({
     ipcMain,
+    localAi,
     bridge: createAiBridge({
+      localAi,
       dir: app.getPath('userData'),
       encrypt: (text) => {
         if (!safeStorage.isEncryptionAvailable()) throw new Error('Chiffrement Windows indisponible');
@@ -1323,6 +1334,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('will-quit', () => {
+  localAi?.kill();
   globalShortcut.unregisterAll();
   if (helperProc) {
     try {
