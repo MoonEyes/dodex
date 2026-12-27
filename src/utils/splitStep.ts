@@ -27,6 +27,8 @@ function isContext(text: string): boolean {
   const plain = normalize(text).trim();
   const sentence = plain.replace(/^(?:car|puisque)\s+/, '').replace(/[.!?…]+$/, '');
   if (/[.!?…]/.test(sentence) || !sentence) return false;
+  // Une explication « car… » d'une seule phrase, sans consigne ni lieu, n'est que du contexte.
+  if (sentence !== plain.replace(/[.!?…]+$/, '') && !DIRECTION.test(sentence) && !INSTRUCTION.test(sentence) && !ACTION.test(sentence)) return true;
   // Un connecteur ou une référence de lieu peut introduire une autre action.
   if (/\b(?:et|ou|mais|que|qui|dont|afin|pour|a)\b/.test(sentence) || DIRECTION.test(sentence)) return false;
   if (INSTRUCTION.test(sentence) || ACTION.test(sentence)) return false;

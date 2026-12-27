@@ -107,3 +107,14 @@ test('espaces typographiques et sauts de ligne conservés', () => {
     assert.deepEqual(result, { head: input, rest: '' });
   }
 });
+
+test('une explication « car… » sans consigne se replie, une explication utile reste visible', () => {
+  const head = 'Prévenez le vieux pêcheur que son ami restera encore un moment sur le petit îlot';
+  for (const lore of ['car elle est trop éloignée du continent.', 'car il est trop sévère et boit trop.']) {
+    assert.deepEqual(splitStep(head + ' ' + lore), { head, rest: lore });
+  }
+  for (const useful of ['car il faudra revenir avec la lettre signée.', 'car vous pouvez obtenir la relique dans le coffre.',
+    'car la grotte se trouve en [12,-4] sur cette île.', 'car il est parti. Rapportez son chapeau au village.', 'car le passage est bloqué au nord de cette île.']) {
+    assert.equal(splitStep(head + ' ' + useful).rest, '', useful);
+  }
+});

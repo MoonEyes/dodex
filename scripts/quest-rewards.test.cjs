@@ -9,7 +9,8 @@ const src = path.resolve(__dirname, '../src');
 const cache = new Map();
 function load(file) {
   file = path.resolve(src, file);
-  assert.ok(file.startsWith(src + path.sep) && file.endsWith('.ts'));
+  assert.ok(file.startsWith(src + path.sep) && /\.(?:ts|json)$/.test(file));
+  if (file.endsWith('.json')) return { default: JSON.parse(fs.readFileSync(file, 'utf8')) };
   if (cache.has(file)) return cache.get(file).exports;
   const mod = { exports: {} };
   cache.set(file, mod);
@@ -18,7 +19,7 @@ function load(file) {
   }).outputText;
   new Function('require', 'module', 'exports', compiled)(name => {
     assert.ok(name.startsWith('.'), 'dépendance externe inattendue');
-    return load(path.resolve(path.dirname(file), name + '.ts'));
+    return load(path.resolve(path.dirname(file), name.endsWith('.json') ? name : name + '.ts'));
   }, mod, mod.exports);
   return mod.exports;
 }
