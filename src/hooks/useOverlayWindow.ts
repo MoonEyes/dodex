@@ -14,9 +14,10 @@ export function useOverlayWindow(showToast: (title: string, subtitle?: string, t
   const [dofusWindows, setDofusWindows] = useState<DofusWindowInfo[]>([]);
 
   const refreshDofusWindows = useCallback(async () => {
-    if (!window.krosmoAPI) return;
-    const list = await window.krosmoAPI.listDofusWindows();
-    setDofusWindows(list || []);
+    if (!window.krosmoAPI) return [];
+    const list = (await window.krosmoAPI.listDofusWindows()) || [];
+    setDofusWindows(list);
+    return list;
   }, []);
 
   useEffect(() => {

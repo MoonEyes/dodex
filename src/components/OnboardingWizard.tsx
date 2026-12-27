@@ -38,7 +38,7 @@ interface OnboardingWizardProps {
   dofusWindows: DofusWindowInfo[];
   settings: AppSettings;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onRefreshWindows: () => void;
+  onRefreshWindows: () => Promise<DofusWindowInfo[]>;
   onComplete: (result: OnboardingResult) => void;
   onSkipOrClose: () => void;
 }
@@ -158,10 +158,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     setChoosingWindow(false);
   };
 
-  const handleDetectDofusWindow = () => {
-    onRefreshWindows();
-    if (dofusWindows.length === 1) pickWindow(dofusWindows[0]);
-    else setChoosingWindow(dofusWindows.length > 1);
+  const handleDetectDofusWindow = async () => {
+    const open = await onRefreshWindows();
+    if (open.length === 1) pickWindow(open[0]);
+    else setChoosingWindow(open.length > 1);
   };
 
   const selectedClass = getClassById(classId);
