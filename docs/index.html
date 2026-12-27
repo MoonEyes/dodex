@@ -7,7 +7,7 @@
   <meta name="description" content="DODEX v2.13 : le compagnon desktop et overlay HUD séparé nouvelle génération pour Dofus 3 Unity. Portail WebGL Éclipse Dorée, Auto-Travel 1-clic, détecteur de presse-papier intelligent, Oracle IA (ChatGPT & local), Studio 3D (20 classes), 1 998 quêtes, 147 donjons et 11 thèmes OLED." />
   <meta property="og:title" content="DODEX — Compagnon & Overlay Dofus 3 Unity" />
   <meta property="og:description" content="Portail WebGL Éclipse Dorée, HUD séparé 6 onglets (XS/S/M) avec aperçu À suivre & Panier HDV, détecteur intelligent de presse-papier, Oracle IA et Studio 3D Unity." />
-  <meta property="og:image" content="https://haylowof-pixel.github.io/dodex/screenshots/v213-hub.png" />
+  <meta property="og:image" content="https://haylowof-pixel.github.io/dodex/screenshots/v213-app-ingame.png" />
   <link rel="icon" type="image/png" href="./dodex-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -938,16 +938,16 @@
 
         <!-- Quick Live Hero Screen Switcher -->
         <div class="hero-stage-pills" id="hero-stage-pills">
-          <button type="button" class="stage-pill active" data-src="./screenshots/v213-hub.png">Accueil Éclipse WebGL</button>
+          <button type="button" class="stage-pill active" data-src="./screenshots/v213-app-ingame.png">Accueil sur Dofus 3</button>
+          <button type="button" class="stage-pill" data-src="./screenshots/v213-hud-ingame.png">HUD 6 Onglets en jeu</button>
           <button type="button" class="stage-pill" data-src="./screenshots/v213-progress.png">Progression 14 Dofus</button>
           <button type="button" class="stage-pill" data-src="./screenshots/v213-oracle.png">Oracle IA</button>
           <button type="button" class="stage-pill" data-src="./screenshots/v213-guides.png">Guides 14 Dofus</button>
-          <button type="button" class="stage-pill" data-src="./screenshots/v213-hud.png">HUD 6 Onglets</button>
         </div>
 
         <div class="eclipse-frame">
           <div class="eclipse-frame-inner">
-            <img id="hero-stage-img" src="./screenshots/v213-hub.png" alt="DODEX v2.13.0 Interface Éclipse Dorée & Portail WebGL" class="zoomable" />
+            <img id="hero-stage-img" src="./screenshots/v213-app-ingame.png" alt="DODEX v2.13.0 Interface Éclipse Dorée & Portail WebGL par-dessus Dofus 3 Unity" class="zoomable" />
           </div>
         </div>
 
@@ -987,14 +987,14 @@
 
         <div class="cinema-stage">
           <div class="cinema-viewport" id="cinema-viewport">
-            <video id="trailer-video" playsinline muted loop preload="auto" poster="./screenshots/v213-hub.png" controls>
+            <video id="trailer-video" playsinline muted loop preload="auto" poster="./screenshots/v213-app-ingame.png" controls>
               <source src="./media/dodex-trailer.mp4" type="video/mp4" />
             </video>
             <div class="cinema-poster-overlay" id="cinema-overlay">
               <button type="button" class="play-orb" id="cinema-play-btn" aria-label="Lire la vidéo de présentation">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
               </button>
-              <span class="cinema-caption" id="cinema-caption">Trailer officiel DODEX v2.13 · 1080p (Higgsfield × Seedance 2.6)</span>
+              <span class="cinema-caption" id="cinema-caption">Trailer officiel DODEX v2.13 · Captures live Dofus 3 × FX Higgsfield (1080p)</span>
             </div>
           </div>
         </div>
@@ -1171,14 +1171,14 @@
 
         <div class="duo-grid">
           <div class="duo-card">
-            <img src="./screenshots/11-hud-ingame-guide.png" alt="DODEX HUD Compact Guides en jeu sur Dofus 3" class="zoomable" />
-            <h3 style="font-size: 17px;">Suivi de quêtes & Auto-Next en direct</h3>
-            <p style="font-size: 13px; color: var(--muted);">Valide une étape et DODEX enchaîne automatiquement la coordonnée suivante en jeu, sans jamais quitter ta fenêtre Dofus.</p>
+            <img src="./screenshots/v213-hud-ingame.png" alt="DODEX v2.13 HUD Compact Guides Éclipse Dorée en jeu sur Dofus 3" class="zoomable" />
+            <h3 style="font-size: 17px;">HUD 6 onglets · Guides & « À suivre » en direct</h3>
+            <p style="font-size: 13px; color: var(--muted);">Valide une étape avec effet d'étincelles, ajoute les ressources requises au Panier HDV en 1 clic et enchaîne ton /travel sans jamais quitter Dofus 3.</p>
           </div>
           <div class="duo-card">
-            <img src="./screenshots/12-hud-ingame-hunt.png" alt="DODEX HUD Compact Chasse au Trésor en jeu sur Dofus 3" class="zoomable" />
-            <h3 style="font-size: 17px;">Chasse au Trésor, Panier HDV & Zaaps</h3>
-            <p style="font-size: 13px; color: var(--muted);">Indices DofusDB en direct sur 10 maps, mode Phorreur, Panier HDV global et Zaaps favoris à portée de clic.</p>
+            <img src="./screenshots/v213-hud-chasse-ingame.png" alt="DODEX v2.13 HUD Compact Chasse au Trésor en jeu sur Dofus 3" class="zoomable" />
+            <h3 style="font-size: 17px;">Chasse au Trésor, Boss, Panier HDV & Stuff</h3>
+            <p style="font-size: 13px; color: var(--muted);">Indices DofusDB en direct sur 10 maps, mode Phorreur, chrono farm intégré et détection intelligente du presse-papier directement sur le jeu.</p>
           </div>
         </div>
 
@@ -1538,7 +1538,7 @@
       },
       {
         id: 'hud', label: 'HUD 6 Onglets', badge: 'Fenêtre Dédiée',
-        icon: 'https://api.dofusdb.fr/img/items/13025.png', img: './screenshots/v213-hud.png',
+        icon: 'https://api.dofusdb.fr/img/items/13025.png', img: './screenshots/v213-hud-ingame.png',
         title: 'Fenêtre HUD 6 Onglets (Formats XS / S / M)',
         desc: 'Une fenêtre ultra-légère épurée dédiée au jeu, avec carte tactique obsidienne, aperçu À suivre, Chrono Farm et micro-sons cristallins.',
         bullets: [
