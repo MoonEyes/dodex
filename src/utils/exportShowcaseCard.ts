@@ -34,14 +34,52 @@ export interface ShowcaseExportInput {
   dofusIcons: Array<{ name: string; iconUrl: string }>;
 }
 
+// Les images de la carte sont facultatives. Laisser au réseau jusqu'à huit
+// secondes, puis exporter la carte avec les ressources déjà disponibles.
+// Toutes les lectures sont parallèles : une seule fenêtre d'attente, pas
+// huit secondes multipliées par le nombre d'icônes.
+const IMAGE_DEADLINE_MS = 8_000;
+
 function loadImgSafe(url?: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = url;
+    let img: HTMLImageElement;
+    try {
+      img = new Image();
+    } catch {
+      return resolve(null);
+    }
+
+    let settled = false;
+    const finish = (value: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(value);
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      finish(null);
+      // Arrêt au mieux du chargement. Les handlers ont déjà été retirés :
+      // aucun événement tardif ne peut modifier la carte ou relancer l'export.
+      try {
+        img.removeAttribute('src');
+      } catch {
+        // La ressource est déjà ignorée, même si son arrêt échoue.
+      }
+    }, IMAGE_DEADLINE_MS);
+
+    try {
+      img.crossOrigin = 'anonymous';
+      img.onload = () => finish(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null);
+      img.onerror = () => finish(null);
+      img.src = url;
+    } catch {
+      finish(null);
+    }
   });
 }
 
@@ -55,7 +93,38 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+// Une illustration ou un canvas vivant est facultatif. Une image chargée
+// mais inutilisable ne doit pas faire échouer toutes les informations utiles.
+function drawOptionalImage(
+  ctx: CanvasRenderingContext2D,
+  image: CanvasImageSource | null | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): boolean {
+  if (!image) return false;
+  try {
+    ctx.drawImage(image, x, y, w, h);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const PNG_PREFIX = 'data:image/png;base64,';
+
 export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput): Promise<string | null> {
+  try {
+    return await renderCharacterShowcase(input);
+  } catch {
+    // Une carte impossible à composer ou un canvas non exportable (taint,
+    // espace épuisé, contexte perdu…) ne doit pas rejeter la promesse UI.
+    return null;
+  }
+}
+
+async function renderCharacterShowcase(input: ShowcaseExportInput): Promise<string | null> {
   const W = 1200;
   const H = 675;
   const out = document.createElement('canvas');
@@ -149,17 +218,15 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     const aspect = liveCanvas.width / liveCanvas.height;
     const drawH = 435;
     const drawW = drawH * aspect;
-    ctx.drawImage(liveCanvas, 252 - drawW / 2, 118, drawW, drawH);
+    drawOptionalImage(ctx, liveCanvas, 252 - drawW / 2, 118, drawW, drawH);
   }
 
   // 3. Brand Watermark (Top Left with Official DODEX Crest)
-  if (dodexLogoImg) {
-    ctx.drawImage(dodexLogoImg, 38, 34, 30, 30);
-  }
+  const logoDrawn = drawOptionalImage(ctx, dodexLogoImg, 38, 34, 30, 30);
   ctx.fillStyle = '#faf9fd';
   ctx.font = '800 20px "Space Grotesk", "Inter", sans-serif';
-  ctx.fillText('DODEX', dodexLogoImg ? 76 : 42, 56);
-  roundRect(ctx, dodexLogoImg ? 156 : 122, 40, 74, 20, 6);
+  ctx.fillText('DODEX', logoDrawn ? 76 : 42, 56);
+  roundRect(ctx, logoDrawn ? 156 : 122, 40, 74, 20, 6);
   ctx.fillStyle = 'rgba(168, 85, 247, 0.18)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(168, 85, 247, 0.42)';
@@ -167,7 +234,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
   ctx.stroke();
   ctx.fillStyle = '#e9d5ff';
   ctx.font = '800 10px "Inter", sans-serif';
-  ctx.fillText('UNITY 3.0', dodexLogoImg ? 166 : 132, 54);
+  ctx.fillText('UNITY 3.0', logoDrawn ? 166 : 132, 54);
 
   // Subtle vertical separator between stage & build sheet
   const vSep = ctx.createLinearGradient(0, 60, 0, H - 60);
@@ -186,7 +253,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.strokeStyle = `${input.classColor}66`;
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.drawImage(classSymbolImg, rx + 7, 51, 34, 34);
+    drawOptionalImage(ctx, classSymbolImg, rx + 7, 51, 34, 34);
   }
 
   const headTextX = classSymbolImg ? rx + 62 : rx;
@@ -226,12 +293,10 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    if (st.icon) {
-      ctx.drawImage(st.icon, bx + 13, by + 11, 18, 18);
-    }
+    const iconDrawn = drawOptionalImage(ctx, st.icon, bx + 13, by + 11, 18, 18);
     ctx.fillStyle = st.color;
     ctx.font = '800 11.5px "Inter", sans-serif';
-    ctx.fillText(st.label, bx + (st.icon ? 37 : 14), by + 25);
+    ctx.fillText(st.label, bx + (iconDrawn ? 37 : 14), by + 25);
 
     ctx.fillStyle = '#faf9fd';
     ctx.font = '800 26px "Space Grotesk", "Inter", sans-serif';
@@ -261,9 +326,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    if (st.icon) {
-      ctx.drawImage(st.icon, bx + 9, by + 9, 18, 18);
-    } else {
+    if (!drawOptionalImage(ctx, st.icon, bx + 9, by + 9, 18, 18)) {
       ctx.fillStyle = st.c;
       ctx.beginPath();
       ctx.arc(bx + 16, by + 18, 4, 0, Math.PI * 2);
@@ -299,9 +362,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    if (r.icon) {
-      ctx.drawImage(r.icon, bx + 10, by + 8, 18, 18);
-    }
+    drawOptionalImage(ctx, r.icon, bx + 10, by + 8, 18, 18);
     ctx.fillStyle = '#9ca3af';
     ctx.font = '600 10.5px "Inter", sans-serif';
     ctx.fillText(r.label, bx + 33, by + 21);
@@ -328,7 +389,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.lineWidth = 1.1;
     ctx.stroke();
     const img = loadedGear[i];
-    if (img) ctx.drawImage(img, bx + 7, by + 7, 42, 42);
+    drawOptionalImage(ctx, img, bx + 7, by + 7, 42, 42);
     if (it.exo) {
       roundRect(ctx, bx + 20, by - 5, 38, 15, 4);
       ctx.fillStyle = it.exoColor || '#a855f7';
@@ -355,7 +416,7 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
     ctx.lineWidth = 1.1;
     ctx.stroke();
     const img = loadedDofus[i];
-    if (img) ctx.drawImage(img, bx + 8, by + 8, 40, 40);
+    drawOptionalImage(ctx, img, bx + 8, by + 8, 40, 40);
   });
 
   // Optional % Do Sorts / Distance / Mêlée mini badges on the right of Dofus row
@@ -382,18 +443,35 @@ export async function renderCharacterShowcaseDataUrl(input: ShowcaseExportInput)
   ctx.font = '600 12px "Inter", sans-serif';
   ctx.fillText('Généré avec DODEX · Compagnon Dofus 3 Unity · haylowof-pixel.github.io/dodex', rx, 616);
 
-  return out.toDataURL('image/png');
+  const dataUrl = out.toDataURL('image/png');
+  return typeof dataUrl === 'string' && dataUrl.startsWith(PNG_PREFIX) && dataUrl.length > PNG_PREFIX.length
+    ? dataUrl : null;
 }
 
 export async function exportCharacterShowcasePng(input: ShowcaseExportInput): Promise<boolean> {
-  const dataUrl = await renderCharacterShowcaseDataUrl(input);
-  if (!dataUrl) return false;
-  const a = document.createElement('a');
-  const safeName = input.characterName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'DODEX_Perso';
-  a.href = dataUrl;
-  a.download = `DODEX-${safeName}-Niv${input.level}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  return true;
+  let a: HTMLAnchorElement | null = null;
+  let attachmentAttempted = false;
+  try {
+    const dataUrl = await renderCharacterShowcaseDataUrl(input);
+    if (!dataUrl) return false;
+    a = document.createElement('a');
+    const safeName = input.characterName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'DODEX_Perso';
+    a.href = dataUrl;
+    a.download = `DODEX-${safeName}-Niv${input.level}.png`;
+    attachmentAttempted = true;
+    document.body.appendChild(a);
+    a.click();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (a && attachmentAttempted) {
+      // Même si appendChild ou click échoue après avoir inséré le lien.
+      try {
+        document.body.removeChild(a);
+      } catch {
+        // Le lien peut avoir été retiré par le navigateur entre-temps.
+      }
+    }
+  }
 }
