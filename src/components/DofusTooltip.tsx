@@ -141,6 +141,13 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       bubbleHovered.current = topBubbleAt(event.clientX, event.clientY) === bubble;
       if (bubbleHovered.current) clearCloseTimer(); else maybeHide();
     };
+    // Hors de la fenêtre, plus aucun mousemove n'arrive : lâcher la bulle ici.
+    const releasePointer = () => {
+      if (!active) return;
+      bubbleHovered.current = false;
+      maybeHide();
+    };
+    const leaveWindow = (event: MouseEvent) => { if (event.relatedTarget === null) releasePointer(); };
     const wheel = (event: WheelEvent) => {
       if (!active || !shownRef.current || !scrollable.current
           || event.cancelable === false || topBubbleAt(event.clientX, event.clientY) !== bubble) return;
@@ -167,9 +174,14 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
       tracking = enabled;
       if (enabled) {
         window.addEventListener('mousemove', trackPointer, true);
+        window.addEventListener('mouseout', leaveWindow, true);
+        // Sans capture : seulement la fenêtre, pas le blur de chaque élément.
+        window.addEventListener('blur', releasePointer);
         window.addEventListener('wheel', wheel, { capture: true, passive: false });
       } else {
         window.removeEventListener('mousemove', trackPointer, true);
+        window.removeEventListener('mouseout', leaveWindow, true);
+        window.removeEventListener('blur', releasePointer);
         window.removeEventListener('wheel', wheel, true);
         bubbleHovered.current = false;
         if (active && !hovered.current && !focused.current) maybeHide();
@@ -243,7 +255,8 @@ export const DofusTooltip: React.FC<DofusTooltipProps> = ({
         onBlur={(event) => {
           if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
           focused.current = false;
-          if (!hovered.current && !bubbleHovered.current) hide();
+          // Une souris posée sur la bulle ne la retient pas après une sortie au clavier.
+          if (!hovered.current) hide();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && (visibleRef.current || timerRef.current !== null)) {
