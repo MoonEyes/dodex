@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        ref: [feat/captures-et-progression, fix/infobulle-visible, fix/portails-sauvegarde, fix/indices-quete, controle/pr-amont]
+        ref: [fix/infobulle-visible, fix/portails-sauvegarde, fix/indices-quete]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
