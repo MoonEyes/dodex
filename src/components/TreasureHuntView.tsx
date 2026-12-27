@@ -1,23 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  CheckCircle2,
-  ClipboardPaste,
-  Compass,
-  Crosshair,
-  Footprints,
-  Loader2,
-  Navigation,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Trophy,
-  Undo2,
-  Zap,
-} from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste, Crosshair, Footprints, RotateCcw, Search, Trophy, Undo2, Zap } from 'lucide-react';
+import { CheckCircle2, Compass, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { findNearestZaap } from '../data/zaaps';
 import {

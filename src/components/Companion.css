@@ -30,7 +30,7 @@
 .dd-settings .theme-pill-card {min-height:44px}
 .dd-settings button:hover:enabled,.dd-hud button:hover:enabled {box-shadow:0 0 14px var(--mist),inset 0 0 12px var(--mist);color:var(--sun);border-color:var(--line)}
 .dd-hud .dofus-titlebar,.dd-hud .dd-hud-footer {background:var(--kg-bg-panel)!important;border-color:var(--line)!important;flex-shrink:0}
-.dd-hud .hud-tab-strip {background:var(--kg-bg-panel);border-color:var(--line);padding:4px 4px 5px;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.dd-hud .hud-tab-strip {background:var(--kg-bg-panel);border-color:var(--line);padding:4px 4px 5px;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
 .dd-hud .hud-tab-btn {min-width:0;border-radius:7px;border:1px solid transparent;padding:5px 0}
 .dd-hud .hud-tab-label {font-size:clamp(8px,2.95vw,11px);letter-spacing:0;text-transform:none}
 .dd-hud .hud-quest-hero {border-radius:11px}

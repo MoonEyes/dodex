@@ -1,7 +1,8 @@
 import { NavRailCrest } from './NavRailCrest';
 import {ChoicePanel} from './EclipseNav';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {House,Map as MapIcon,BookOpen,Swords,Shield,Compass,Egg,Coins,Moon,Sparkles,Users,Settings,Trophy,ChevronLeft,ChevronRight,History,Ellipsis,Minus,PanelsTopLeft,Plus,Star,X,ArrowDownLeft,Maximize2,Minimize2} from 'lucide-react';
+import { House, Map as MapIcon, BookOpen, Shield, Egg, Moon, Users, Settings, Trophy, History, Ellipsis, Minus, PanelsTopLeft, Plus, Star, X, ArrowDownLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Compass, Sparkles, Swords } from './DofusGlyphs';
 import {guides,workshop} from './NavigationItems';
 import {fetchQuestById,fetchItemDetail} from '../services/dofusdb';
 import {DUNGEON_BOSSES} from '../data/dungeons';

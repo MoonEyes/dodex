@@ -1,15 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Check,
-  GripVertical,
-  Lock,
-  Maximize2,
-  Navigation,
-  PanelRight,
-  Search,
-  Unlock,
-  X,
-} from 'lucide-react';
+import { GripVertical, Lock, Maximize2, Search, Unlock, X } from 'lucide-react';
+import { Check, Navigation, PanelRight } from './DofusGlyphs';
 import { CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
 import { getClassById } from '../data/classes';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';

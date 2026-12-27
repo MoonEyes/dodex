@@ -2,32 +2,8 @@ import { FilterGroup } from './EclipseNav';
 import { NavRailCrest } from './NavRailCrest';
 import './Companion.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Award,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Circle,
-  ExternalLink,
-  Eye,
-  ListChecks,
-  Loader2,
-  Lock,
-  Maximize2,
-  PanelLeft,
-  PanelRight,
-  Pause,
-  Play,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Timer,
-  Unlock,
-  X,
-  Zap,
-} from 'lucide-react';
+import { Award, ChevronUp, ExternalLink, Eye, ListChecks, Lock, Maximize2, PanelLeft, Pause, Play, RotateCcw, Search, Timer, Unlock, X, Zap } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Sparkles } from './DofusGlyphs';
 import {
   ActiveGuideFocus,
   CharacterProfile,
@@ -40,6 +16,7 @@ import {
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
+import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { getClassById } from '../data/classes';
@@ -59,14 +36,25 @@ import { DofusPicker, PickerOption } from './DofusPicker';
 import { DofusTooltip } from './DofusTooltip';
 import { DodexEggLogo } from './DodexEggLogo';
 import { TreasureHuntView } from './TreasureHuntView';
+import { OcreQuickEntry } from './OcreQuickEntry';
+import { useOcreCounts, useOcreMonsters } from '../hooks/useOcreCounts';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
 import { EnergyField } from './LivingFx';
+import { DailiesChip } from './DailiesChip';
 import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
-export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps';
+const HudOcre: React.FC<{ profileId: string }> = ({ profileId }) => {
+  const { counts, setCounts } = useOcreCounts(profileId);
+  const { monsters, loading } = useOcreMonsters();
+  if (loading) return <p style={{ fontSize: 11 }}>Chargement des monstres…</p>;
+  if (!monsters.length) return <p style={{ fontSize: 11 }}>Liste indisponible : vérifie ta connexion puis rouvre cet onglet.</p>;
+  return <OcreQuickEntry monsters={monsters} counts={counts} setCounts={setCounts} />;
+};
+
+export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps' | 'ocre';
 
 interface CompactHudViewProps {
   profile: CharacterProfile;
@@ -435,6 +423,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
     META_STUFFS.filter((s) => s.recommendedClassIds.includes(profile.classId) && requiredLevel(s) <= profile.level)
       .sort((a, b) => requiredLevel(b) - requiredLevel(a))[0] ||
     META_STUFFS[0];
+  const recommendedStats = useStuffStats([recommendedStuff]).stats?.get(recommendedStuff.id);
 
   const normalizeText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const localSeries=seriesPickerOptions.filter(o=>!o.value.startsWith('cat:') && normalizeText(o.label).includes(normalizeText(hudQuestQuery)))
@@ -461,10 +450,11 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               { id: 'cart' as HudSubTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount, fx: 'nav-fx-coin' },
               { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield, fx: 'nav-fx-shield' },
               { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal, fx: 'nav-fx-egg' },
+              { id: 'ocre' as HudSubTab, label: 'Ocre', img: DOFUS_UI_ICONS.dofusOcre, fx: 'nav-fx-egg' },
             ] as { id: HudSubTab; label: string; img: string; badge?: number; fx: string }[];
   const isMicro = sizePreset === 'micro';
   const tool=isMicro?'guide':subTab;
-  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte'}[tool];
+  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte',ocre:'Dofus Ocre'}[tool];
   const expandTool=()=>tool==='guide'?onOpenInGuides(guideFocus):
     onExpand(tool,selectedLiveDungeon?'live:'+selectedLiveDungeon.id:bossId);
 
@@ -528,6 +518,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               </button>
             ))}
           </FilterGroup>
+          {!isMicro && <DailiesChip profileId={profile.id} />}
         </div>
 
         {/* Right Compact Window Controls */}
@@ -1287,6 +1278,8 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         {/* TAB 4: PANIER HDV */}
         {!isMicro && subTab === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
+        {!isMicro && subTab === 'ocre' && <HudOcre profileId={profile.id} />}
+
         {/* TAB 5: BOSS & DÉLOCKS */}
         {!isMicro && subTab === 'boss' && (
           <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -1524,7 +1517,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               </div>
               <strong>{recommendedStuff.name}</strong>
               <div className="dd-stats">
-                <b>{recommendedStuff.statsSummary.pa} PA</b><b>{recommendedStuff.statsSummary.pm} PM</b><b>{recommendedStuff.statsSummary.vit}</b>
+                <b>{recommendedStats?.pa ?? '…'} PA</b><b>{recommendedStats?.pm ?? '…'} PM</b><b>{recommendedStats ? recommendedStats.vit.toLocaleString('fr-FR') + ' PV' : '…'}</b>
               </div>
             </div>
             <div className="dd-gear">
@@ -1683,81 +1676,6 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               onChange={(e) => setFarmKamas(Math.max(0, Number(e.target.value) || 0))}
             />
           </div>
-        </div>
-      )}
-
-      {/* ULTRA-SLIM FOOTER DOCK (Hidden in Micro mode!) */}
-      {!isMicro && (
-        <div className="dd-hud-footer"
-          style={{
-            padding: '4px 7px',
-            borderTop: '1px solid rgba(255,255,255,0.06)',
-            background: 'rgba(6, 7, 11, 0.96)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 5,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <button
-              type="button"
-              onClick={() => setFarmOpen((v) => !v)}
-              className="tabular-nums"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '2.5px 6px',
-                borderRadius: 6,
-                border: farmOpen || farmRunning
-                  ? '1px solid color-mix(in srgb, var(--kg-accent) 45%, transparent)'
-                  : '1px solid rgba(255,255,255,0.07)',
-                background: farmOpen || farmRunning
-                  ? 'color-mix(in srgb, var(--kg-accent) 16%, rgba(255,255,255,0.03))'
-                  : 'rgba(255,255,255,0.03)',
-                color: farmOpen || farmRunning ? '#fff' : 'var(--kg-text-muted)',
-                fontSize: 9.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-              title="Chrono Session Farm"
-            >
-              <Timer size={10} style={{ color: farmRunning ? '#34d399' : 'var(--kg-accent)' }} />
-              {farmRunning || farmSeconds > 0 ? formatTimer(farmSeconds) : 'Farm'}
-            </button>
-
-            <button
-              type="button"
-              className="dofus-btn"
-              style={{ padding: '2.5px 7px', fontSize: 9.5, borderRadius: 6 }}
-              onClick={expandTool}
-              title={fullName+" · Ouvrir en grand"}
-            >
-              <ExternalLink size={11} /> {fullName}
-            </button>
-          </div>
-
-          {subTab==='guide'||subTab==='boss'?(
-          <button
-            type="button"
-            className="dofus-btn"
-            style={{ padding: '2.5px 8px', fontSize: 10, borderRadius: 6 }}
-            onClick={() =>
-              onAskAi(
-                subTab === 'boss'
-                  ? `Donne-moi le délock et la strat rapide pour ${selectedLiveDungeon?.name??activeBoss.name} avec un ${cls.name}.`
-                  : currentSeriesQuest
-                    ? `Donne-moi le guide tactique précis (PNJ, dialogues, combats, astuces) pour "${currentSeriesQuest.name}" (${seriesMeta.name}).`
-                    : `Conseils pour ${seriesMeta.name}.`
-              )
-            }
-          >
-            <Sparkles size={10.5} style={{ color: 'var(--kg-accent)' }} /> Oracle IA
-          </button>
-          ):<button type="button" className="dofus-btn" onClick={()=>setSubTab('guide')}>
-            <ListChecks size={13}/> Suivi actif
-          </button>}
         </div>
       )}
     </div>

@@ -84,6 +84,10 @@ export interface CharacterProfile {
   completedQuestIds: number[];
   completedStepIds: string[];
   completedAchievements?: string[];
+  /** Relevés par l'import automatique depuis la fenêtre du jeu */
+  kamas?: number;
+  ownedItems?: OwnedItem[];
+  goals?: PersonalGoal[];
   pinnedQuestIds: number[];
   activeRoadmapId: string;
   notes: string;
@@ -172,6 +176,7 @@ export type ThemePresetId =
   | 'amakna-emerald'
   | 'bonta-azure'
   | 'pandala-jade'
+  | 'eclipse-or-violet'
   | 'frigost-frost'
   | 'obsidian-rose'
   | 'amber-vulbis'
@@ -200,7 +205,7 @@ export interface AppSettings {
   autoTravelConfirm: boolean;
   chatOpenKey: ' ' | 'Enter';
   aiProvider: 'local' | 'gemini' | 'openai' | 'ollama';
-  aiApiKey: string;
+  aiApiKeys: { gemini: string; openai: string };
   aiModel: string;
   ollamaUrl: string;
 }
@@ -216,6 +221,8 @@ export interface DofusWindowInfo {
   Id: number;
   ProcessName: string;
   MainWindowTitle: string;
+  /** Identifiant Windows de la fenêtre. */
+  Handle?: number;
 }
 
 export interface ChatMessage {
@@ -289,6 +296,53 @@ export interface DplnQuestGuide {
   totalImages: number;
 }
 
+export interface CaptureLine {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Une pastille verte cochée précède le texte : dans le Dofusdex, la quête ou le succès est fait. */
+  ticked?: boolean;
+}
+
+/** Une case de banque ou d'inventaire : empreinte de l'icône, miniature et quantité (`null` si illisible). */
+export interface CaptureSlot {
+  print: number[];
+  icon: string;
+  qty: number | null;
+}
+
+export interface CaptureArea { x0: number; y0: number; x1: number; y1: number }
+
+export interface CaptureReading {
+  status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'ambiguous' | 'error';
+  lines?: CaptureLine[];
+  /** Onglet ouvert du livre de quêtes et bord droit de sa liste ; `null` s'il n'est pas certain. */
+  questTab?: { name: 'running' | 'finished' | 'hidden'; right: number } | null;
+  /** Grilles d'objets visibles et leur place, dans le même repère que les lignes. Un coffre ouvert en montre deux. `dim` : objets trop sombres pour être vus. */
+  grids?: { area: CaptureArea; slots: CaptureSlot[]; dim: number }[];
+  /** Cases trop petites pour lire leurs quantités. */
+  tooSmall?: boolean;
+}
+
+export interface OwnedItem {
+  id: number;
+  name: string;
+  iconUrl?: string;
+  /** Absente tant que le joueur ne l'a pas indiquée. */
+  qty?: number;
+  /** `qty` est un minimum : une pile du même objet n'a pas pu être lue. */
+  atLeast?: boolean;
+}
+
+export interface PersonalGoal {
+  id: string;
+  title: string;
+  category: string;
+  steps: { id: string; text: string; done: boolean }[];
+}
+
 export interface KrosmoAPI {
   isElectron: boolean;
   appVersion?: string;
@@ -305,7 +359,11 @@ export interface KrosmoAPI {
   setHudSizePreset?: (preset: HudSizePreset) => Promise<HudSizePreset>;
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
+  setRespectReducedMotion?: (flag: boolean) => Promise<boolean>;
+  setKeybinds?: (map: Record<string, string>) => Promise<{ failed: string[]; defaults: Record<string, string> }>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
+  readDofusWindow?: (payload: { title: string; id: number; handle: number; fresh: boolean }) => Promise<CaptureReading>;
+  stopDofusReading?: () => Promise<void>;
   travel: (payload: {
     x: number;
     y: number;

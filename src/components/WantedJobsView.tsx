@@ -1,16 +1,7 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Circle,
-  Coins,
-  Flame,
-  Loader2,
-  MapPin,
-  Search,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
+import { MapPin, Search, TrendingUp } from 'lucide-react';
+import { CheckCircle2, Circle, Coins, Flame, Loader2, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
 import { RUNE_WEIGHT_MAP, WANTED_MONSTERS } from '../data/wantedAndJobs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
@@ -100,7 +91,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
     const t = setTimeout(() => {
       setSearchingItems(true);
       searchEquipmentItems(itemSearch.trim() || 'Anneau', [], { maxLevel: 200, limit: 16 })
-        .then((res) => {
+        .then(({ items: res }) => {
           if (!active) return;
           setItemResults(res.slice(0, 14));
           if (!selectedItem && res.length > 0) setSelectedItem(res[0]);

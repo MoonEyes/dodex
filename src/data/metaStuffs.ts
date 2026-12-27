@@ -18,9 +18,9 @@ export const SLOT_TYPE_IDS: Record<EquipmentSlot, number[]> = {
   Ceinture: [10],
   Bottes: [11],
   Coiffe: [16],
-  Arme: [2, 3, 4, 5, 6, 7, 8, 19],
+  Arme: [2, 3, 4, 5, 6, 7, 8, 19, 20, 21, 22, 114, 271],
   Cape: [17],
-  Familier: [18, 121],
+  Familier: [18, 121, 331, 332, 333],
 };
 
 export type ExoKey =
@@ -49,9 +49,9 @@ export const EXO_SPECS: ExoSpec[] = [
   { key: 'PM', shortLabel: 'PM', label: 'Exo +1 PM', color: '#22c55e', textColor: '#052e16', statEffects: { 23: 1 } },
   { key: 'PO', shortLabel: 'PO', label: 'Exo +1 PO', color: '#eab308', textColor: '#1c1917', statEffects: { 19: 1 } },
   { key: 'Crit', shortLabel: 'Crit', label: 'Exo +2% Crit', color: '#ec4899', textColor: '#fdf2f8', statEffects: { 18: 2 } },
-  { key: 'Do Sort', shortLabel: '%Sort', label: 'Exo +3% Do Sort', color: '#a855f7', textColor: '#faf5ff', statEffects: { 112: 3 } },
-  { key: 'Do Dist', shortLabel: '%Dist', label: 'Exo +3% Do Dist', color: '#06b6d4', textColor: '#083344', statEffects: { 114: 3 } },
-  { key: 'Do Mêlée', shortLabel: '%Mêlée', label: 'Exo +3% Do Mêlée', color: '#f97316', textColor: '#1c0a00', statEffects: { 115: 3 } },
+  { key: 'Do Sort', shortLabel: '%Sort', label: 'Exo +3% Do Sort', color: '#a855f7', textColor: '#faf5ff', statEffects: { 123: 3 } },
+  { key: 'Do Dist', shortLabel: '%Dist', label: 'Exo +3% Do Dist', color: '#06b6d4', textColor: '#083344', statEffects: { 120: 3 } },
+  { key: 'Do Mêlée', shortLabel: '%Mêlée', label: 'Exo +3% Do Mêlée', color: '#f97316', textColor: '#1c0a00', statEffects: { 125: 3 } },
   { key: 'Rés', shortLabel: '%Rés', label: 'Exo +2% Rés All', color: '#14b8a6', textColor: '#042f2e', statEffects: { 33: 2, 34: 2, 35: 2, 36: 2, 37: 2 } },
   { key: 'Vita', shortLabel: '+Vit', label: 'Over +80 Vitalité', color: '#ef4444', textColor: '#fef2f2', statEffects: { 11: 80 } },
 ];
@@ -61,6 +61,8 @@ export function getExoSpec(exo?: string): ExoSpec | undefined {
   const clean = exo.trim();
   const direct = EXO_SPECS.find((e) => e.key.toLowerCase() === clean.toLowerCase() || e.shortLabel.toLowerCase() === clean.toLowerCase());
   if (direct) return direct;
+  // « PA/PM » : un Gelano donne déjà son PA, l'exo ajouté est le PM.
+  if (clean === 'PA/PM') return EXO_SPECS[1];
   if (clean.includes('PA')) return EXO_SPECS[0];
   if (clean.includes('PM')) return EXO_SPECS[1];
   return undefined;
@@ -317,14 +319,14 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'endgame-melee-guerre-volkorne-200',
-    name: 'Terre Pur Mêlée — Guerre / Volkorne / Égarés',
-    tagline: '5 250+ PV, 45% Résistances et burst Terre colossal pour Iop, Sacri, Ougi, Zobal',
+    name: 'Feu Mêlée — Guerre / Volkorne / Égarés',
+    tagline: 'Mêlée résistante à dominante Intelligence, au Marteau des égarés',
     levelBracket: 200,
-    element: 'Terre / Mêlée',
+    element: 'Feu / Soin',
     budget: 'God-Tier Endgame',
     recommendedClassIds: [8, 11, 12, 18, 14, 1, 20, 4],
     statsSummary: { pa: 11, pm: 6, po: 2, vit: '5 250 PV', primaryStat: '1 340 Force • +145 Do Terre', crit: '60%', res: '44% All' },
-    whyMeta: 'Le duo Guerre + Volkorne reste la référence absolue en mêlée et Songes Infinis : tacle, tankiness et dégâts bruts au Marteau des Égarés.',
+    whyMeta: 'Le duo Guerre + Volkorne donne du tacle et des résistances en mêlée ; ses objets apportent surtout de l’Intelligence.',
     lowCostSwap: 'Remplace les pièces Guerre par Cycloïde + Furibond Majeur.',
     items: [
       { slot: 'Coiffe', dofusdbId: 22190, name: 'Heaume de Guerre', level: 200, iconUrl: I(16610) },
@@ -350,7 +352,7 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'endgame-tank-panda-200',
-    name: 'Tank Pur 50% Rés / 215 Tacle — Guerre & Cycloïde',
+    name: 'Tank Placement — Guerre & Cycloïde',
     tagline: 'L\'armure invincible de Pandawa / Féca / Sacri pour locker tous les Boss 200',
     levelBracket: 200,
     element: 'Tank / Placement',
@@ -484,7 +486,7 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'leveling-obsidiantre-165',
-    name: "Palier 165 — Obsidiantre & Limbes (Terre / Feu)",
+    name: 'Palier 165 — Obsidiantre (Terre / Feu)',
     tagline: 'Grosse Puissance + Vitalité pour Frigost I/II, Pourpre & Veilleurs',
     levelBracket: 165,
     element: 'Terre / Mêlée',
@@ -492,7 +494,7 @@ const ALL_STUFFS: MetaStuff[] = [
     recommendedClassIds: [8, 11, 14, 18, 20, 17, 6, 1, 21],
     statsSummary: { pa: 11, pm: 6, po: 3, vit: '3 200 PV', primaryStat: '920 Force/Intel', crit: '35%', res: '20% All' },
     whyMeta: 'Très peu chère à craft sur Frigost I, la panoplie Obsidiantre donne une excellente base hybride Terre/Feu + Puissance.',
-    lowCostSwap: 'La Baguette des Limbes offre +1 PA/+1 PM/+1 PO gratuitement.',
+    lowCostSwap: 'La Racine Cithi se remplace par n’importe quelle arme Terre de ton niveau.',
     items: [
       { slot: 'Coiffe', dofusdbId: 11574, name: "Casque de l'Obsidiantre", level: 166, iconUrl: I(16281) },
       { slot: 'Cape', dofusdbId: 11581, name: "Cape de l'Obsidiantre", level: 163, iconUrl: I(17207) },
@@ -501,7 +503,7 @@ const ALL_STUFFS: MetaStuff[] = [
       { slot: 'Anneau 2', dofusdbId: 2469, name: 'Gelano', level: 60, iconUrl: I(9047), exo: 'PA/PM' },
       { slot: 'Ceinture', dofusdbId: 8266, name: 'Ceinture du Meulou', level: 125, iconUrl: I(10103) },
       { slot: 'Bottes', dofusdbId: 8264, name: 'Bottes du Meulou', level: 131, iconUrl: I(11085) },
-      { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
+      { slot: 'Arme', dofusdbId: 7176, name: 'Racine Cithi', level: 143, iconUrl: I(4053) },
       { slot: 'Bouclier', dofusdbId: 18678, name: 'Cadran de Terre', level: 165, iconUrl: I(82027) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
@@ -550,15 +552,15 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'leveling-cm-150',
-    name: 'Palier 150 — Chêne Mou & Baguette des Limbes',
-    tagline: 'Classique 11/6 indémodable pour rouler sur Pourpre, Veilleurs & Frigost I',
+    name: 'Palier 150 — Chêne Mou & Baguette Gyver',
+    tagline: 'Classique indémodable pour Pourpre, Veilleurs & Frigost I',
     levelBracket: 150,
     element: 'Feu / Soin',
     budget: 'Low-Cost',
     recommendedClassIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21],
     statsSummary: { pa: 11, pm: 6, po: 4, vit: '2 850 PV', primaryStat: '860 Intel/Force', crit: '35%', res: '18% All' },
-    whyMeta: 'Baguette des Limbes (+1 PA/+1 PM/+1 PO) + Chêne Mou = confort de jeu royal dès le niveau 140 pour un budget très léger.',
-    lowCostSwap: 'Gelano simple + Remueur/Nomade si tu préfères une autre arme.',
+    whyMeta: 'La panoplie du Chêne Mou et la Baguette Gyver donnent une bonne base Intelligence pour un budget léger.',
+    lowCostSwap: 'Garde un Gelano simple + Remueur ou Nomade.',
     items: [
       { slot: 'Coiffe', dofusdbId: 11571, name: 'Coiffe du Royalmouth', level: 125, iconUrl: I(16271) },
       { slot: 'Cape', dofusdbId: 8472, name: 'Cape Usée du Chêne Mou', level: 142, iconUrl: I(17127) },
@@ -567,7 +569,7 @@ const ALL_STUFFS: MetaStuff[] = [
       { slot: 'Anneau 2', dofusdbId: 2469, name: 'Gelano', level: 60, iconUrl: I(9047), exo: 'PA/PM' },
       { slot: 'Ceinture', dofusdbId: 11584, name: 'Ceinture du Royalmouth', level: 130, iconUrl: I(10177) },
       { slot: 'Bottes', dofusdbId: 8471, name: 'Tongues du dimanche du Chêne Mou', level: 136, iconUrl: I(11097) },
-      { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
+      { slot: 'Arme', dofusdbId: 8088, name: 'Baguette Gyver', level: 128, iconUrl: I(3056) },
       { slot: 'Bouclier', dofusdbId: 18675, name: 'Bouclier du Mont Kipou', level: 145, iconUrl: I(82001) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
@@ -583,14 +585,14 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'leveling-royalmouth-125',
-    name: 'Palier 125 — Royalmouth & Limbes (Feu / Eau)',
+    name: 'Palier 125 — Royalmouth (Feu / Eau)',
     tagline: 'Meilleur palier 120–135 pour farmer Frigost I, Moon & Dofus Émeraude',
     levelBracket: 125,
     element: 'Eau / Retrait',
     budget: 'Low-Cost',
     recommendedClassIds: [3, 1, 7, 9, 12, 15, 16, 17, 20, 21, 10],
     statsSummary: { pa: 11, pm: 5, po: 3, vit: '2 300 PV', primaryStat: '740 Chance/Intel', crit: '25%', res: '15% All' },
-    whyMeta: 'Craft facile dès l\'arrivée sur Frigost I : excellent combo avec la Baguette des Limbes pour jouer en 11 PA confortablement.',
+    whyMeta: 'Craft facile dès l’arrivée sur Frigost I, avec le Katana de la Marée pour la Chance et les critiques.',
     lowCostSwap: 'Garde un Gelano simple PA + Remueur + Nomade.',
     items: [
       { slot: 'Coiffe', dofusdbId: 11571, name: 'Coiffe du Royalmouth', level: 125, iconUrl: I(16271) },
@@ -600,7 +602,7 @@ const ALL_STUFFS: MetaStuff[] = [
       { slot: 'Anneau 2', dofusdbId: 8466, name: 'Anneau Ancestral', level: 113, iconUrl: I(9123) },
       { slot: 'Ceinture', dofusdbId: 11584, name: 'Ceinture du Royalmouth', level: 130, iconUrl: I(10177) },
       { slot: 'Bottes', dofusdbId: 11582, name: 'Bottes du Royalmouth', level: 118, iconUrl: I(11167) },
-      { slot: 'Arme', dofusdbId: 180, name: 'La Baguette des Limbes', level: 105, iconUrl: I(3007) },
+      { slot: 'Arme', dofusdbId: 23314, name: 'Katana de la Marée', level: 120, iconUrl: I(6744) },
       { slot: 'Bouclier', dofusdbId: 18674, name: 'Bouclier des Brigandins', level: 125, iconUrl: I(82009) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
@@ -623,7 +625,7 @@ const ALL_STUFFS: MetaStuff[] = [
     budget: 'Low-Cost',
     recommendedClassIds: [8, 10, 11, 12, 3, 18, 14, 1, 20],
     statsSummary: { pa: 10, pm: 5, po: 2, vit: '2 050 PV', primaryStat: '680 Force/Chance', crit: '20%', res: '14% All' },
-    whyMeta: 'L\'Abraknyde Ancestral + Gelano + Ares (ou Limbes) te porte sans effort du niv. 110 au niv. 140 avec une Sagesse bonus pour XP 2x plus vite.',
+    whyMeta: 'La panoplie Ancestrale, le Gelano et la Halle de Barde accompagnent du niveau 118 au niveau 140 environ.',
     lowCostSwap: 'Très abordable en HDV et facile à craft avec les succès du Donjon Abraknyde.',
     items: [
       { slot: 'Coiffe', dofusdbId: 8463, name: 'Abracaska Ancestral', level: 114, iconUrl: I(16174) },
@@ -631,9 +633,9 @@ const ALL_STUFFS: MetaStuff[] = [
       { slot: 'Amulette', dofusdbId: 8465, name: 'Torque Ancestral', level: 110, iconUrl: I(1118) },
       { slot: 'Anneau 1', dofusdbId: 8466, name: 'Anneau Ancestral', level: 113, iconUrl: I(9123) },
       { slot: 'Anneau 2', dofusdbId: 2469, name: 'Gelano', level: 60, iconUrl: I(9047), exo: 'PA' },
-      { slot: 'Ceinture', dofusdbId: 2369, name: 'Puissante Ceinture Fulgurante', level: 80, iconUrl: I(10026) },
+      { slot: 'Ceinture', dofusdbId: 17594, name: 'Ceinture du Pounicheur', level: 114, iconUrl: I(10308) },
       { slot: 'Bottes', dofusdbId: 11582, name: 'Bottes du Royalmouth', level: 118, iconUrl: I(11167) },
-      { slot: 'Arme', dofusdbId: 250, name: 'Ares', level: 72, iconUrl: I(8009) },
+      { slot: 'Arme', dofusdbId: 2616, name: 'Halle de Barde', level: 99, iconUrl: I(19007) },
       { slot: 'Bouclier', dofusdbId: 23258, name: 'Bulbouclier', level: 110, iconUrl: I(82274) },
       { slot: 'Familier', dofusdbId: 13182, name: 'Kramkram', level: 60, iconUrl: I(121002) },
     ],
@@ -650,21 +652,21 @@ const ALL_STUFFS: MetaStuff[] = [
   {
     id: 'leveling-60-starter',
     name: 'Starter Opti Niv. 60 — Caracoiffe / Gelano / Blop',
-    tagline: 'Passage immédiat en 10/5 ultra-fluide pour Astrub, Wabbits & Moon',
+    tagline: 'Passage rapide au cap 60–70 pour Astrub, Wabbits & Moon',
     levelBracket: 60,
     element: 'Multi Do Crit',
     budget: 'Low-Cost',
     recommendedClassIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21],
     statsSummary: { pa: 10, pm: 5, po: 2, vit: '1 200 PV', primaryStat: '440 Stat Principale', crit: '15%', res: '10% All' },
-    whyMeta: 'Caracoiffe (+1 PA) + Gelano (+1 PA) + Cape Fulgurante (+1 PA) + Panoplie Blop = le meilleur 10 PA du jeu dès le niveau 60 !',
+    whyMeta: 'Caracoiffe, Gelano, Geloture et les pièces Blop : un départ simple pour un petit budget.',
     lowCostSwap: 'Adapte les 3 pièces Blop à ton élément (Coco Air, Reinette Terre, Griotte Feu, Indigo Eau).',
     items: [
       { slot: 'Coiffe', dofusdbId: 2531, name: 'Caracoiffe', level: 60, iconUrl: I(16048) },
-      { slot: 'Cape', dofusdbId: 967, name: 'Cape Fulgurante', level: 55, iconUrl: I(17078) },
+      { slot: 'Cape', dofusdbId: 10846, name: 'Phéro-Cape', level: 61, iconUrl: I(17173) },
       { slot: 'Amulette', dofusdbId: 9149, name: 'Amublop Griotte', level: 50, iconUrl: I(1128) },
       { slot: 'Anneau 1', dofusdbId: 2469, name: 'Gelano', level: 60, iconUrl: I(9047), exo: 'PA' },
       { slot: 'Anneau 2', dofusdbId: 9122, name: 'Blopanneau Griotte', level: 50, iconUrl: I(9149) },
-      { slot: 'Ceinture', dofusdbId: 968, name: 'Ceinture Fulgurante', level: 50, iconUrl: I(10010) },
+      { slot: 'Ceinture', dofusdbId: 2471, name: 'Geloture', level: 60, iconUrl: I(10032) },
       { slot: 'Bottes', dofusdbId: 9158, name: 'Bloptes Griottes', level: 50, iconUrl: I(11117) },
       { slot: 'Arme', dofusdbId: 250, name: 'Ares', level: 72, iconUrl: I(8009) },
       { slot: 'Bouclier', dofusdbId: 18672, name: 'Bouclier du Bawbawe', level: 60, iconUrl: I(82002) },
@@ -746,7 +748,7 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'endgame-retrait-pm-200',
-    name: 'Retrait PM Pur 200 — Malveilleurs & Danathor (185+ Ret PM)',
+    name: 'Retrait PM Pur 200 — Malveilleurs & Danathor',
     tagline: 'Cloue tous les monstres à 0 PM en Donjons 200 & Succès Score / Intouchable',
     levelBracket: 200,
     element: 'Eau / Retrait',
@@ -780,7 +782,7 @@ const ALL_STUFFS: MetaStuff[] = [
   {
     id: 'farm-pp-sagesse-minotot-150',
     name: 'Farm Drop PP & Sagesse Niv. 150 — Minotot & Nomoon',
-    tagline: '460+ Prospection & 620+ Sagesse pour drop tes ressources, Parangons et kamas à toute vitesse',
+    tagline: 'Prospection et Sagesse élevées pour farmer ressources, Parangons et kamas',
     levelBracket: 150,
     element: 'Farm / PP',
     budget: 'Low-Cost',
@@ -812,14 +814,14 @@ const ALL_STUFFS: MetaStuff[] = [
   },
   {
     id: 'leveling-rat-blanc-100',
-    name: 'Palier 100 — Rat Blanc & Choudini (Agilité / Air 11/5)',
-    tagline: 'Passage cap 100 surpuissant : +1 PA natif niveau 100, grosse Agilité et tacle/fuite',
+    name: 'Palier 100 — Rat Blanc & Choudini (Feu / Eau)',
+    tagline: 'Panoplie du Rat Blanc complète pour passer le cap 100 en Intelligence / Chance',
     levelBracket: 100,
-    element: 'Air / Distance',
+    element: 'Feu / Soin',
     budget: 'Low-Cost',
     recommendedClassIds: [9, 4, 13, 12, 11, 6, 17, 18, 21, 20],
     statsSummary: { pa: 11, pm: 5, po: 3, vit: '1 850 PV', primaryStat: '650 Agilité • +65 Do Air', crit: '22%', res: '12% All' },
-    whyMeta: 'La Panoplie du Rat Blanc complète + Gelano + Bouclier de Choudini te propulse au niveau 100 en 11 PA avec une mobilité et un DPS Air impressionnants.',
+    whyMeta: 'La panoplie du Rat Blanc, Gelano et le Bouclier de Choudini donnent autant d’Intelligence que de Chance.',
     lowCostSwap: 'Très rentable à craft directement avec les ressources des donjons Bonta/Brâkmar.',
     items: [
       { slot: 'Coiffe', dofusdbId: 8451, name: 'Couvre-chef du Rat Blanc', level: 105, iconUrl: I(16160) },
@@ -1307,7 +1309,16 @@ const UNVERIFIED_STUFF_IDS = new Set([
   'leveling-165-obsidiantre-feu', 'leveling-180-tengu-feu-eau', 'leveling-180-fuji-terre-air',
   'leveling-199-danathor-eau', 'leveling-199-tank-panda-feca',
 ]);
-export const META_STUFFS: MetaStuff[] = ALL_STUFFS.filter((s) => !UNVERIFIED_STUFF_IDS.has(s.id));
+// Les chiffres écrits dans les textes (« 12/6 », « 45% Rés », « 4 700 PV ») contredisent souvent
+// les stats calculées : on les retire de l'affichage.
+const CLAIM = /\d+\s*\/\s*\d+|\d\s*(PA|PM|PO)\b|\d\s*%|\d\+?\s*(PV|Agilité|Force|Intel)/i;
+
+export const META_STUFFS: MetaStuff[] = ALL_STUFFS.filter((s) => !UNVERIFIED_STUFF_IDS.has(s.id)).map((s) => ({
+  ...s,
+  name: s.name.replace(/\s*\([^)]*\)/g, (part) => (CLAIM.test(part) ? '' : part)),
+  tagline: CLAIM.test(s.tagline) ? '' : s.tagline,
+  whyMeta: CLAIM.test(s.whyMeta) ? '' : s.whyMeta,
+}));
 
 /** Niveau réel nécessaire pour porter tout l'équipement. */
 export function requiredLevel(stuff: MetaStuff): number {
@@ -1338,7 +1349,7 @@ export const CLASS_STUFF_PROFILES: Record<number, ClassStuffProfile> = {
 };
 
 // Real Budget / Low-Cost Item & Trophy Replacements (verified DofusDB IDs & icons)
-const LOW_COST_ITEM_SWAPS: Record<number, Omit<StuffItem, 'slot'>> = {
+export const LOW_COST_ITEM_SWAPS: Record<number, Omit<StuffItem, 'slot'>> = {
   20362: { dofusdbId: 17583, name: 'Cape du Valet Veinard', level: 200, iconUrl: I(17363) }, // Noblesse de Jahash -> Valet Veinard
   22191: { dofusdbId: 18715, name: 'Bouclier du Stalak', level: 200, iconUrl: I(82156) }, // Forteresse de Guerre -> Stalak
   18700: { dofusdbId: 18689, name: 'Ftalmo', level: 90, iconUrl: I(82005) }, // Quatre-feuilles -> Ftalmo
@@ -1350,7 +1361,7 @@ const LOW_COST_ITEM_SWAPS: Record<number, Omit<StuffItem, 'slot'>> = {
   19985: { dofusdbId: 2469, name: 'Gelano', level: 60, iconUrl: I(9047), exo: 'PA' }, // Anneau Volkorne -> Gelano PA
 };
 
-const LOW_COST_DOFUS_FALLBACKS: DofusSlotItem[] = [
+export const LOW_COST_DOFUS_FALLBACKS: DofusSlotItem[] = [
   { dofusdbId: 16333, name: 'Remueur', iconUrl: I(151254) },
   { dofusdbId: 16335, name: 'Nomade', iconUrl: I(151257) },
   { dofusdbId: 694, name: 'Dofus Pourpre', iconUrl: I(23001) },

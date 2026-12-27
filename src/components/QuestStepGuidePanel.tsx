@@ -1,27 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Circle,
-  Compass,
-  ExternalLink,
-  Eye,
-  Image as ImageIcon,
-  Lightbulb,
-  Maximize2,
-  MessageSquare,
-  Navigation,
-  ShoppingBag,
-  Sparkles,
-  Swords,
-  X,
-} from 'lucide-react';
+import { ChevronUp, ExternalLink, Eye, Image as ImageIcon, Lightbulb, Maximize2, MessageSquare, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Compass, Navigation, ShoppingBag, Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile, DplnHintImage, DplnQuestGuide, LiveQuestDetail, RoadmapQuest } from '../types/dofus';
 import { buildVerifiedGuideLinks, fetchQuestById } from '../services/dofusdb';
 import { fetchDplnGuide } from '../services/dplnGuide';
@@ -36,6 +16,8 @@ import {
 } from '../services/questGuideEngine';
 import { CoordChip } from './CoordChip';
 import { HintBubbleOverlay } from './HintBubbleOverlay';
+import { FireFx } from './FireFx';
+import { EnergyField } from './LivingFx';
 
 interface QuestStepGuidePanelProps {
   questId: number;
@@ -83,6 +65,15 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const [showPrepDrawer, setShowPrepDrawer] = useState(mode === 'full');
   // Floating Immersive Hint Bubble state (used in browser; in Electron opens a native floating bubble window!)
   const [microDetail,setMicroDetail]=useState<string>();
+  // S et M : carte simple comme en XS ; la feuille de route détaillée s'ouvre à la demande.
+  const [showRoute, setShowRoute] = useState(false);
+  // Carte « Quête terminée » : se ferme toute seule, un clic la ferme aussi.
+  const [doneCard, setDoneCard] = useState<{ id: number; name: string; kamas?: number; items: string[]; next: boolean } | null>(null);
+  useEffect(() => {
+    if (!doneCard) return undefined;
+    const timer = window.setTimeout(() => setDoneCard(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [doneCard]);
   const [bubbleState, setBubbleState] = useState<{
     stepKey: string;
     images: DplnHintImage[];
@@ -273,6 +264,15 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
       if (allKeys.length > 0) onSetStepsCompleted(allKeys, true);
     }
     onToggleQuest(questId);
+    if (!isQuestDone && walkthrough) {
+      setDoneCard({
+        id: Date.now(),
+        name: walkthrough.name,
+        kamas: walkthrough.rewards.kamas,
+        items: walkthrough.rewards.items.slice(0, 3).map((it) => (it.qty > 1 ? it.qty + '× ' : '') + it.name),
+        next: Boolean(hasNextQuestInSeries && onNextQuestInSeries),
+      });
+    }
     if (!isQuestDone && hasNextQuestInSeries && onNextQuestInSeries) {
       onNextQuestInSeries();
     }
@@ -299,6 +299,22 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     <span key={burst} className="step-burst" aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` } as React.CSSProperties} />)}
     </span>,
+    document.body,
+  );
+
+  const doneCardFx = doneCard && createPortal(
+    <div key={doneCard.id} className="quest-done-card" role="status" onClick={() => setDoneCard(null)}>
+      <span className="qd-kicker">Quête terminée</span>
+      <strong>{doneCard.name}</strong>
+      {(doneCard.kamas || doneCard.items.length > 0) && (
+        <span className="qd-rewards">
+          {doneCard.kamas ? <b>+{doneCard.kamas.toLocaleString('fr-FR')} kamas</b> : null}
+          {doneCard.items.map((it) => <b key={it}>{it}</b>)}
+        </span>
+      )}
+      {doneCard.next && <small>Quête suivante…</small>}
+      <i className="qd-bar" />
+    </div>,
     document.body,
   );
 
@@ -346,7 +362,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // =========================================================================
   // MICRO MODE (Ultra-compact in-game GPS card — 248px-wide friendly!)
   // =========================================================================
-  if (mode === 'micro') {
+  if (mode === 'micro' || (mode === 'hud' && !showRoute)) {
     if (!activeObj) return <div className="xs-empty">{loading || loadingDpln ? 'Chargement des étapes…' : 'Aucune étape disponible.'}</div>;
     const open = microDetail === activeObj.stepKey;
     const zaap = activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.zaapDistance > 0
@@ -355,8 +371,8 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     const finish = allStepsDone && !isQuestDone;
     const count = walkthrough.objectives.length;
     return (
-      <section className="xs-step">
-        {burstFx}
+      <section className={mode === 'hud' ? 'xs-step xs-step--wide' : 'xs-step'}>
+        {burstFx}{doneCardFx}
         <div className="xs-status">
           <img src={activeObj.actionIconUrl} alt=""/>
           <strong>{activeObj.actionLabel}</strong>
@@ -385,12 +401,21 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>}
         <div className="xs-actions">
           <button type="button" disabled={!safeObjIdx} title="Étape précédente (Alt+←)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx-1)}}><ChevronLeft size={16}/></button>
-          <button type="button" className="xs-confirm" title="Valider (Alt+V)" aria-pressed={activeObjDone && !finish}
-            onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
-            <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
-          </button>
+          <span className="fx-fire-host" data-done={activeObjDone && !finish ? '1' : undefined}>
+            <EnergyField variant="button" />
+            <button type="button" className="xs-confirm" title="Valider (Alt+V)" aria-pressed={activeObjDone && !finish}
+              onClick={()=>finish?handleValidateWholeQuest():toggleObjective(activeObj,safeObjIdx,true)}>
+              <Check size={14}/>{finish?(hasNextQuestInSeries?'Finir et continuer':'Terminer la quête'):activeObjDone?'Décocher l’étape':'Valider l’étape'}
+            </button>
+            <FireFx />
+          </span>
           <button type="button" disabled={safeObjIdx>=count-1} title="Étape suivante (Alt+→)" onClick={()=>{setMicroDetail(undefined);setFocusedObjIdx(safeObjIdx+1)}}><ChevronRight size={16}/></button>
         </div>
+        {mode === 'hud' && (
+          <button type="button" className="xs-more" onClick={() => setShowRoute(true)}>
+            Feuille de route · {stats.done}/{stats.total}<ChevronDown size={12}/>
+          </button>
+        )}
         {shortcutNote && <div className="hud-shortcut-note" role="status">{shortcutNote}</div>}
         {renderFloatingBubble()}
       </section>
@@ -407,7 +432,10 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
-        {burstFx}
+        {burstFx}{doneCardFx}
+        <button type="button" className="xs-more" onClick={() => setShowRoute(false)}>
+          <ChevronUp size={12}/>Vue simple
+        </button>
         {/* Compact Prep / Prereqs / DPLN Live Status Strip */}
         {(walkthrough.prepItems.length > 0 || missingPrereqs.length > 0 || loading || loadingDpln || dplnGuide) && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, flexWrap: 'wrap' }}>

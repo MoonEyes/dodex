@@ -1,14 +1,6 @@
 import React from 'react';
-import {
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  Loader2,
-  RefreshCw,
-  Rocket,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Download, ExternalLink, RefreshCw, Rocket, X } from 'lucide-react';
+import { CheckCircle2, Loader2, Sparkles } from './DofusGlyphs';
 import { UpdateInfo, UpdateProgress } from '../types/dofus';
 
 interface UpdateModalProps {

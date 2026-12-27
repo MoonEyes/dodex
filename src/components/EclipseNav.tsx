@@ -1,7 +1,8 @@
 import { NavRailCrest } from './NavRailCrest';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react';
+import { LayoutGrid, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight } from './DofusGlyphs';
 import './EclipseNav.css';
 
 export type Choice<T extends string | number> = {

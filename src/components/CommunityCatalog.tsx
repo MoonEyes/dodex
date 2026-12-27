@@ -1,23 +1,12 @@
 import { SectionNav } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowUpRight,
-  Globe,
-  Heart,
-  Lock,
-  Plus,
-  Scale,
-  Search,
-  Sparkles,
-  Trash2,
-  User,
-} from 'lucide-react';
+import { ArrowUpRight, Globe, Heart, Lock, Plus, Scale, Search, User } from 'lucide-react';
+import { Sparkles, Trash2 } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import {
   DofusSlotItem,
   EquipmentSlot,
   getExoSpec,
-  META_STUFFS,
   StuffItem,
 } from '../data/metaStuffs';
 import { DofusPicker, PickerOption } from './DofusPicker';
@@ -42,98 +31,10 @@ export interface CommunityBuild {
   investElement: 'vit' | 'str' | 'int' | 'cha' | 'agi';
 }
 
-export const SEED_COMMUNITY_BUILDS: CommunityBuild[] = [
-  {
-    id: 'comm-bellaphone-38-feu',
-    name: 'Bellaphone 3.8 Solo Songes — Feu/Crit 12/6',
-    author: 'Lyra_Draconiros',
-    visibility: 'public',
-    classId: 21,
-    gender: 'female',
-    level: 200,
-    element: 'Feu / Soin',
-    description:
-      'Mon build de cœur pour solo les salles Songes 200–300 et les quêtes Vulbis/Ivoire en Bellaphone 3.8 : grosse portée (+6 PO), soins confortables et 36% all rés.',
-    likes: 142,
-    createdAt: 'Il y a 2h',
-    items: Object.fromEntries(META_STUFFS[2].items.map((i) => [i.slot, i])) as Partial<Record<EquipmentSlot, StuffItem>>,
-    dofus: META_STUFFS[2].dofusSlots,
-    parcho: true,
-    investElement: 'int',
-  },
-  {
-    id: 'comm-cra-docrit-200',
-    name: 'Crâ Multi Do Crit Farm Donjons 200 (100% Crit)',
-    author: 'KrosmoSniper',
-    visibility: 'public',
-    classId: 9,
-    gender: 'male',
-    level: 200,
-    element: 'Multi Do Crit',
-    description:
-      'Variante optimisée Arc du Chalœil avec exo % Do Dist sur le Quatre-Feuilles et % Do Sort sur Jahash. Os presque tout en 2 tours en team B4.',
-    likes: 218,
-    createdAt: 'Il y a 5h',
-    items: Object.fromEntries(META_STUFFS[0].items.map((i) => [i.slot, i])) as Partial<Record<EquipmentSlot, StuffItem>>,
-    dofus: META_STUFFS[0].dofusSlots,
-    parcho: true,
-    investElement: 'int',
-  },
-  {
-    id: 'comm-iop-melee-volkorne',
-    name: 'Iop Mêlée Égarés / Volkorne — Rush Boss 200',
-    author: 'Zerk_Imagiro',
-    visibility: 'public',
-    classId: 8,
-    gender: 'male',
-    level: 200,
-    element: 'Multi Do Crit',
-    description:
-      'Setup mêlée ultra violent au Marteau des Égarés + Forteresse de Guerre exo % Do Mêlée. Idéal avec un Panda Tank pour clean le Comte Harebourg et Servitude.',
-    likes: 96,
-    createdAt: 'Hier',
-    items: Object.fromEntries(META_STUFFS[1].items.map((i) => [i.slot, i])) as Partial<Record<EquipmentSlot, StuffItem>>,
-    dofus: META_STUFFS[1].dofusSlots,
-    parcho: true,
-    investElement: 'str',
-  },
-  {
-    id: 'comm-forgelance-feu-zone',
-    name: 'Forgelance Feu Zone — Clean Rapide Succès & Farm',
-    author: 'Valyria_HellMina',
-    visibility: 'public',
-    classId: 20,
-    gender: 'male',
-    level: 200,
-    element: 'Feu / Soin',
-    description:
-      'Pano Séculaire + Torkélonia : 1460 Intel pure pour one-shot les packs de mobs en farm ressources et succès donjons 150–200 sans effort.',
-    likes: 84,
-    createdAt: 'Il y a 2j',
-    items: Object.fromEntries(META_STUFFS[5].items.map((i) => [i.slot, i])) as Partial<Record<EquipmentSlot, StuffItem>>,
-    dofus: META_STUFFS[5].dofusSlots,
-    parcho: true,
-    investElement: 'int',
-  },
-  {
-    id: 'comm-enu-eau-retpm',
-    name: 'Enutrof Eau / Retrait PM — Team B4 Contrôle Total',
-    author: 'PapyKamas',
-    visibility: 'public',
-    classId: 3,
-    gender: 'male',
-    level: 200,
-    element: 'Eau / Retrait',
-    description:
-      'Danathor + Cycloïde + Arc de Koutoulou : bloque tous les monstres à 0 PM tout en gardant un vrai DPS Eau et une belle Prospection.',
-    likes: 71,
-    createdAt: 'Il y a 3j',
-    items: Object.fromEntries(META_STUFFS[3].items.map((i) => [i.slot, i])) as Partial<Record<EquipmentSlot, StuffItem>>,
-    dofus: META_STUFFS[3].dofusSlots,
-    parcho: true,
-    investElement: 'cha',
-  },
-];
+/** Anciens builds d'exemple attribués à des joueurs inventés : retirés aussi de ce qui était enregistré. */
+export const REMOVED_EXAMPLE_IDS = new Set([
+  'comm-bellaphone-38-feu', 'comm-cra-docrit-200', 'comm-iop-melee-volkorne', 'comm-forgelance-feu-zone', 'comm-enu-eau-retpm',
+]);
 
 interface CommunityCatalogProps {
   builds: CommunityBuild[];
@@ -401,7 +302,7 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
 
         {filtered.length === 0 && (
           <div className="dofus-panel" style={{ padding: 24, gridColumn: '1 / -1', textAlign: 'center', color: 'var(--kg-text-muted)', fontSize: 12 }}>
-            Aucun build trouvé pour ces critères. Crée le tien dans l'onglet <strong>Créateur</strong> et publie-le ici !
+            {builds.length ? 'Aucun build trouvé pour ces critères.' : 'Pas encore de build ici.'} Crée le tien dans l'onglet <strong>Créateur</strong> et enregistre-le.
           </div>
         )}
       </div>

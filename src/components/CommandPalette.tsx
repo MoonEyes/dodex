@@ -96,7 +96,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       const term=q.split(/\s+/).sort((a,b)=>b.length-a.length)[0];
       Promise.allSettled([
         searchQuests({query:query.trim(),limit:8}).then(r=>{if(!stale)setLiveQuests(r.quests)}),
-        searchEquipmentItems(term,undefined,{limit:48}).then(r=>{if(!stale)setItems(r.filter(it=>q.split(/\s+/).every(t=>norm(it.name).includes(t))).slice(0,12))})
+        searchEquipmentItems(term,undefined,{limit:48}).then(r=>{if(!stale)setItems(r.items.filter(it=>q.split(/\s+/).every(t=>norm(it.name).includes(t))).slice(0,12))})
       ]).then(res=>{if(!stale){setSearchingLive(false);setOffline(res.some(x=>x.status==='rejected'))}});
     },260);
     return ()=>{stale=true;clearTimeout(timer)};

@@ -51,6 +51,19 @@ export const THEME_PRESETS: ThemePreset[] = [
     borderGlow: 'rgba(236, 196, 106, 0.40)',
   },
   {
+    id: 'eclipse-or-violet',
+    name: 'Éclipse Or Violet',
+    subtitle: 'Noir horloger #000, or brossé, violet améthyste & lilas nacré',
+    accent: '#ECC46A',
+    secondary: '#A855F7',
+    highlight: '#F3E8FF',
+    onAccent: '#08080c',
+    bgBase: '#000000',
+    bgPanel: '#08060c',
+    bgElevated: '#120d1b',
+    borderGlow: 'rgba(196, 148, 220, 0.42)',
+  },
+  {
     id: 'unity-gold',
     name: 'Nébuleuse',
     subtitle: 'Obsidienne pure, violet royal, orchidée magenta & cristal',
@@ -181,7 +194,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoTravelConfirm: true,
   chatOpenKey: ' ',
   aiProvider: 'local',
-  aiApiKey: '',
+  aiApiKeys: { gemini: '', openai: '' },
   aiModel: 'gemini-2.5-flash',
   ollamaUrl: 'http://localhost:11434',
 };

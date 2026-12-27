@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import './LivingFx.css';
 
-type Variant = 'hero' | 'header';
+type Variant = 'hero' | 'header' | 'button';
 
 const VERTEX = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 
@@ -71,6 +71,7 @@ void main(){
 const PRESETS: Record<Variant, { power: number; plume: number; focus: [number, number]; scale: number; gap: number }> = {
   hero: { power: .5, plume: 1, focus: [.13, .5], scale: .55, gap: 33 },
   header: { power: .2, plume: 0, focus: [.1, .5], scale: .6, gap: 33 },
+  button: { power: .85, plume: 0, focus: [.5, .5], scale: .7, gap: 33 },
 };
 
 /** Énergie fluide aux couleurs du thème. 30 images/s, à l'arrêt hors écran, fenêtre cachée ou FX coupés. */

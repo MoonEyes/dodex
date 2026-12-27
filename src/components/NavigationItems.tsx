@@ -1,4 +1,5 @@
-import { Layers, Flame, Wand2, Users, Shirt, Scale, Crosshair, Wrench } from 'lucide-react';
+import { Layers, Wand2, Users, Shirt, Scale, Crosshair, Wrench } from 'lucide-react';
+import { Flame } from './DofusGlyphs';
 import { DOFUS_UI_ICONS as icons } from '../data/uiIcons';
 import type { GuidesSubSection } from './GuidesHubView';
 import type { StudioTab } from './StuffsView';
