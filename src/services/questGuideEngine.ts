@@ -14,7 +14,6 @@ import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { DUNGEON_BOSSES } from '../data/dungeons';
 import { findNearestZaap, Zaap } from '../data/zaaps';
 import { getOfficialActionIcon } from '../data/uiIcons';
-import { matchExactObjectiveHint } from '../data/questWalkthroughDetails';
 
 const ALL_CURATED_GUIDES: DofusRoadmap[] = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -514,32 +513,6 @@ export function buildUnifiedWalkthrough(
             }
           }
         }
-        // Match exact landmark / quest-specific coordinates & actionable guidance when DofusDB is vague!
-        const exactHint = matchExactObjectiveHint(
-          liveDetail.id,
-          obj.text,
-          obj.npcName,
-          obj.subAreaName,
-          st.name
-        );
-        if (coords.length === 0 && exactHint?.coords.length) {
-          for (const hc of exactHint.coords) {
-            coords.push(hc);
-          }
-        }
-        // Fallback to curated DODEX guide's starting coordinates on first objective if still empty
-        if (coords.length === 0 && sIdx === 0 && oIdx === 0 && rq?.steps?.[0]?.coords?.length) {
-          for (const cc of rq.steps[0].coords) {
-            coords.push(cc);
-          }
-        }
-        // Also try matching curated steps for later objectives without coordinates
-        if (coords.length === 0 && rq?.steps?.length) {
-          const matchedCurated = rq.steps[Math.min(sIdx, rq.steps.length - 1)];
-          if (matchedCurated?.coords?.length) {
-            coords.push(matchedCurated.coords[0]);
-          }
-        }
 
         const primaryCoord = coords[0];
         const route = primaryCoord ? computeRouteInfo(primaryCoord, prevCoord) : undefined;
@@ -556,9 +529,7 @@ export function buildUnifiedWalkthrough(
           usedCombatTip = true;
         }
         let attachedProTip: string | undefined;
-        if (exactHint?.tip) {
-          attachedProTip = exactHint.tip;
-        } else if (!usedProTip && sIdx === 0 && oIdx === 0 && curatedProTips.length > 0) {
+        if (!usedProTip && sIdx === 0 && oIdx === 0 && curatedProTips.length > 0) {
           attachedProTip = curatedProTips[0];
           usedProTip = true;
         }

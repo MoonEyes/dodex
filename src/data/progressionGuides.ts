@@ -1,5 +1,6 @@
 import { DofusRoadmap } from '../types/dofus';
 
+// Un identifiant négatif désigne un chapitre du guide : il se coche, mais ne correspond à aucune quête du jeu.
 export const PROGRESSION_GUIDES: DofusRoadmap[] = [
   {
     id: 'guide-debutant-1-80',
@@ -35,13 +36,13 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'deb-q1',
-            dofusdbId: 1621,
+            dofusdbId: -1,
             name: 'Les bases d’Incarnam & Crypte de Kardorim',
             level: 10,
             zone: 'Incarnam',
             estimatedMinutes: 35,
             combatDifficulty: 'Facile',
-            summary: 'Fais les quêtes du Temple, débloque le Zaap [-1,-3] et termine la Crypte de Kardorim [4,0] avec tes premiers succès.',
+            summary: 'Fais les quêtes du Temple, débloque le Zaap [-1,-3] et termine la Crypte de Kardorim avec tes premiers succès.',
             steps: [
               {
                 id: 'deb-q1-1',
@@ -52,8 +53,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'deb-q1-2',
                 title: 'Premier Donjon : Crypte de Kardorim',
-                description: 'Entre dans la Crypte en [4,0] (solo ou à 2) et réussis les succès pour tes premiers Kamas.',
-                coords: [{ x: 4, y: 0, label: 'Crypte de Kardorim' }, { x: 4, y: -3, label: 'Portail vers Astrub' }],
+                description: 'Entre dans la Crypte (solo ou à 2) et réussis les succès pour tes premiers Kamas.',
               },
             ],
           },
@@ -67,25 +67,25 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'deb-q2',
-            dofusdbId: 2005,
+            dofusdbId: -2,
             name: 'Lancer Le Tour du Monde & Conseil d’Astrub',
             level: 25,
             zone: 'Cité d’Astrub',
             estimatedMinutes: 60,
             combatDifficulty: 'Facile',
-            summary: 'Prends « Le Tour du Monde » en [1,-15] puis enchaîne les quêtes principales d’Astrub pour débloquer ton Dofus Argenté.',
+            summary: 'Prends « Le Tour du Monde » puis enchaîne les quêtes principales d’Astrub pour débloquer ton Dofus Argenté.',
             steps: [
               {
                 id: 'deb-q2-1',
                 title: 'Parler à Metag Robill (Tour du Monde)',
                 description: 'Cette quête te récompense pour chaque donjon du jeu : prends-la AVANT de faire les Champs ou le Bouftou !',
-                coords: [{ x: 1, y: -15, label: 'Metag Robill' }, { x: 5, y: -18, label: 'Zaap Astrub' }],
+                coords: [{ x: 5, y: -18, label: 'Zaap Astrub' }],
               },
               {
                 id: 'deb-q2-2',
                 title: 'Conseil d’Astrub → Dofus Argenté',
                 description: 'Termine les quêtes citoyennes d’Astrub pour récupérer le Dofus Argenté (soin automatique sous 20 % PV).',
-                coords: [{ x: 4, y: -19, label: 'Conseil d’Astrub' }, { x: 6, y: -16, label: 'Brocante Kerubim' }],
+                coords: [{ x: 4, y: -19, label: 'Conseil d’Astrub' }],
               },
             ],
           },
@@ -99,7 +99,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'deb-q3',
-            dofusdbId: 834,
+            dofusdbId: -3,
             name: 'Île des Wabbits (Cawotte) & Île de Moon (Dokoko)',
             level: 60,
             zone: 'Île Cawotte / Île de Moon',
@@ -111,7 +111,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
                 id: 'deb-q3-1',
                 title: 'Île des Wabbits — Dofus Cawotte',
                 description: 'Sauvegarde le Zaap [25,-4] et boucle les 2 donjons Wa Wabbit.',
-                coords: [{ x: 25, y: -4, label: 'Zaap Cawotte' }, { x: 24, y: -7, label: 'Château du Wa' }],
+                coords: [{ x: 25, y: -4, label: 'Zaap Cawotte' }],
               },
               {
                 id: 'deb-q3-2',
@@ -156,7 +156,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         id: 'r200-p1',
         title: 'Palier 1 — Niv. 1 à 50 : Incarnam, Astrub & Tour du Monde',
         subtitle: 'Départ canon : Dofus Argenté + premiers succès donjons',
-        optimizationTip: 'Prends les quêtes du Tour du Monde chez Metag Robill [1,-15] dès le niveau 20 pour doubler les récompenses de tes donjons !',
+        optimizationTip: 'Prends les quêtes du Tour du Monde chez Metag Robill dès le niveau 20 pour doubler les récompenses de tes donjons !',
         quests: [
           {
             id: 'r200-q1',
@@ -171,14 +171,14 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'r200-q1-1',
                 title: 'Parler à Metag Robill',
-                description: 'Rendez-vous en [1,-15] (Astrub) pour démarrer la série des donjons.',
-                coords: [{ x: 1, y: -15, label: 'Metag Robill' }, { x: 5, y: -18, label: 'Zaap Astrub' }],
+                description: 'Parlez à Metag Robill pour démarrer la série des donjons.',
+                coords: [{ x: 5, y: -18, label: 'Zaap Astrub' }],
               },
             ],
           },
           {
             id: 'r200-q2',
-            dofusdbId: 1958,
+            dofusdbId: -4,
             name: 'Astrub 100% — Vers le Dofus Argenté',
             level: 20,
             zone: 'Cité d\'Astrub',
@@ -190,7 +190,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
                 id: 'r200-q2-1',
                 title: 'Conseil d\'Astrub & Quêtes citoyennes',
                 description: 'Enchaîne les quêtes de Fallanster, Kerubim et de la Milice autour d\'Astrub.',
-                coords: [{ x: 4, y: -19, label: 'Conseil d\'Astrub' }, { x: 6, y: -16, label: 'Brocante Kerubim' }],
+                coords: [{ x: 4, y: -19, label: 'Conseil d\'Astrub' }],
               },
             ],
           },
@@ -204,7 +204,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'r200-q3',
-            dofusdbId: 834,
+            dofusdbId: -5,
             name: 'Île des Wabbits — Dofus Cawotte',
             level: 60,
             zone: 'Île de la Cawotte',
@@ -215,14 +215,14 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'r200-q3-1',
                 title: 'Zaap Cawotte & Château du Wa',
-                description: 'Direction [25,-4] puis Château du Wa [24,-7] et Terrier [24,-13].',
-                coords: [{ x: 25, y: -4, label: 'Zaap Cawotte' }, { x: 24, y: -7, label: 'Château du Wa' }],
+                description: 'Direction [25,-4] puis Château du Wa et Terrier [24,-13].',
+                coords: [{ x: 25, y: -4, label: 'Zaap Cawotte' }],
               },
             ],
           },
           {
             id: 'r200-q4',
-            dofusdbId: 1670,
+            dofusdbId: -6,
             name: 'Île de Moon — Dokoko',
             level: 80,
             zone: 'Île de Moon',
@@ -234,7 +234,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
                 id: 'r200-q4-1',
                 title: 'Plage de la Tortue & Jungle de Moon',
                 description: 'Passe par le Zaap [35,12] et boucle les quêtes Kannibouls + Moon.',
-                coords: [{ x: 35, y: 12, label: 'Zaap Moon' }, { x: 31, y: 8, label: 'Donjon Moon' }],
+                coords: [{ x: 35, y: 12, label: 'Zaap Moon' }],
               },
             ],
           },
@@ -247,7 +247,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'r200-q5',
-            dofusdbId: 1521,
+            dofusdbId: -7,
             name: 'Dofus Pourpre & Frigost I',
             level: 120,
             zone: 'Frigost / Minotoror',
@@ -258,8 +258,8 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'r200-q5-1',
                 title: 'Débarquer à la Bourgade de Frigost',
-                description: 'Prends le bateau en [-34,-16] ou le Zaap [-78,-41] et lance « Bienvenue à Frigost ».',
-                coords: [{ x: -78, y: -41, label: 'Zaap Frigost' }, { x: -78, y: -42, label: 'Maire Cantille' }],
+                description: 'Prends le bateau ou le Zaap [-78,-41] et lance « Bienvenue à Frigost ».',
+                coords: [{ x: -78, y: -41, label: 'Zaap Frigost' }],
               },
             ],
           },
@@ -272,7 +272,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'r200-q6',
-            dofusdbId: 2079,
+            dofusdbId: -8,
             name: 'Synergie Parangon & Donjons 200',
             level: 200,
             zone: 'Monde des Douze (Donjons 200)',
@@ -283,8 +283,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'r200-q6-1',
                 title: 'Activer le Parangon + Base Abyssale',
-                description: 'Lance en [-3,24] (Vulbis) puis enchaîne Sufokia [23,24] (Dantinéa / Meno / Koutoulou).',
-                coords: [{ x: -3, y: 24, label: 'Dragoeufs (Parangon)' }, { x: 23, y: 24, label: 'Abysses Sufokia' }],
+                description: 'Lance le Vulbis puis enchaîne Sufokia (Dantinéa / Meno / Koutoulou).',
               },
             ],
           },
@@ -306,7 +305,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     bonusText: 'Débloque le Dofus des Glaces (+25 Dommages fixes dans tous les éléments), des millions de kamas en succès et les meilleurs donjons XP.',
     prerequisites: [
       'Niveau 110 pour Frigost I, 150 pour Frigost II, 190+ pour Frigost III',
-      'Accès bateau en [-34,-16] (Port de Givrefoux)',
+      'Accès à Frigost en bateau ou par le Zaap Bourgade',
     ],
     globalOptimizationTips: [
       'OPT #1 : Valide la quête « La marche de l\'impératrice » et les quêtes journalières de la bourgade pour monter tes Kamas de Glace sans effort.',
@@ -334,8 +333,8 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'fg-1-1',
                 title: 'Serre du Royalmouth & Bourgade',
-                description: 'Rejoignez le Zaap Bourgade [-78,-41] puis la Serre du Royalmouth en [-74,-32].',
-                coords: [{ x: -78, y: -41, label: 'Zaap Bourgade' }, { x: -74, y: -32, label: 'Donjon Royalmouth' }],
+                description: 'Rejoignez le Zaap Bourgade [-78,-41] puis la Serre du Royalmouth.',
+                coords: [{ x: -78, y: -41, label: 'Zaap Bourgade' }],
               },
             ],
           },
@@ -348,7 +347,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'fg-2',
-            dofusdbId: 917,
+            dofusdbId: -9,
             name: 'Assaut sur le Château de Harebourg',
             level: 200,
             zone: 'Château de Frigost',
@@ -359,8 +358,8 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'fg-2-1',
                 title: 'Accès Donjon Comte Harebourg',
-                description: 'Rendez-vous au Village Enseveli [-77,-73] puis au Château de Harebourg en [-66,-75].',
-                coords: [{ x: -77, y: -73, label: 'Zaap Enseveli' }, { x: -66, y: -75, label: 'Donjon Harebourg' }],
+                description: 'Rendez-vous au Village Enseveli [-77,-73] puis au Château de Harebourg.',
+                coords: [{ x: -77, y: -73, label: 'Zaap Enseveli' }],
                 combatTip: 'Consulte l\'onglet Boss & Strat pour le schéma exact des rotations horaires (Pi/2, Pi, 3Pi/2) du Comte Harebourg !',
               },
             ],
@@ -382,7 +381,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     bannerAccent: '#10B981',
     bonusText: 'Une seule grande zone magnifique qui te récompense avec 3 Dofus ultra-puissants : Domakuro (Niv. 120), Dorigami (Niv. 150) et Dofus Tacheté (Niv. 180) !',
     prerequisites: [
-      'Quête d\'accès pont de Pandala [12,-21]',
+      'Quête d\'accès pont de Pandala',
       'Niv. 120 pour Domakuro, 150 pour Dorigami, 200 pour Tacheté (Amirukam & Imagami)',
     ],
     globalOptimizationTips: [
@@ -399,7 +398,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'pd-1',
-            dofusdbId: 1781,
+            dofusdbId: -10,
             name: 'Arrivée à Pandala & Esprits Élémentaires',
             level: 100,
             zone: 'Village de Pandala',
@@ -410,8 +409,8 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'pd-1-1',
                 title: 'Pont & Village de Pandala',
-                description: 'Traversez le pont en [12,-21] et activez le Zaap en [20,-29].',
-                coords: [{ x: 12, y: -21, label: 'Pont de Pandala' }, { x: 20, y: -29, label: 'Zaap Pandala' }],
+                description: 'Traversez le pont et activez le Zaap en [20,-29].',
+                coords: [{ x: 20, y: -29, label: 'Zaap Pandala' }],
               },
             ],
           },
@@ -432,7 +431,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     bannerAccent: '#38BDF8',
     bonusText: 'Débloque l\'accès au Dofus Ivoire (+40 Résistances fixes & -50% dégâts 1re attaque) ainsi que les ordres d\'alignement et ornements exclusifs.',
     prerequisites: [
-      'Choisir sa cité : Bonta [-32,-56] (Amayiro) ou Brâkmar [-26,35] (Oto Mustam)',
+      'Choisir sa cité : Bonta [-32,-56] (Amayiro) ou Brâkmar (Oto Mustam)',
       'Prévoir un peu de budget pour les ressources d\'artisanat & potions de cité',
     ],
     globalOptimizationTips: [
@@ -450,7 +449,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
         quests: [
           {
             id: 'al-1',
-            dofusdbId: 1905,
+            dofusdbId: -11,
             name: 'Milice & Progression 1 → 100',
             level: 100,
             zone: 'Bonta / Brâkmar',
@@ -461,8 +460,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
               {
                 id: 'al-1-1',
                 title: 'Rejoindre la Milice de votre cité',
-                description: 'Bonta : Milice en [-33,-56] (Amayiro) • Brâkmar : Tour de Brâkmar en [-26,34] (Oto Mustam).',
-                coords: [{ x: -33, y: -56, label: 'Milice Bonta' }, { x: -26, y: 34, label: 'Tour Brâkmar' }],
+                description: 'Bonta : la Milice (Amayiro) • Brâkmar : la Tour de Brâkmar (Oto Mustam).',
               },
             ],
           },

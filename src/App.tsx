@@ -97,6 +97,15 @@ export function App() {
   } = useAppState();
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+
+  // Les anciennes versions gardaient la clé API en clair dans les réglages : on la confie à Windows.
+  useEffect(() => {
+    const key = settings.aiApiKey?.trim();
+    const ai = window.krosmoAPI?.ai;
+    if (!key || !ai) return;
+    const provider = settings.aiProvider === 'openai' || (settings.aiProvider !== 'gemini' && key.startsWith('sk-')) ? 'openai' : 'gemini';
+    ai.setKey(provider, key).then((r) => r.ok && updateSettings({ aiApiKey: '' }));
+  }, [settings.aiApiKey]);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateModalVisible, setUpdateModalVisible] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -1731,7 +1740,7 @@ export function App() {
                 }
               }}
               onRefreshWindows={refreshDofusWindows}
-              appVersion={window.krosmoAPI?.appVersion || '2.11.0'}
+              appVersion={window.krosmoAPI?.appVersion || '2.12.0'}
               updateInfo={updateInfo}
               updateProgress={updateProgress}
               checkingUpdate={checkingUpdate}

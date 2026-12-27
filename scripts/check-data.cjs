@@ -12,6 +12,9 @@ function loadData() {
     export * from './data/metaStuffs';
     export { DOFUS_ROADMAPS } from './data/roadmaps';
     export { PROGRESSION_GUIDES } from './data/progressionGuides';
+    export { BEGINNER_LESSONS, BEGINNER_ROADMAP_STAGES } from './data/beginnerGuides';
+    export { DOFUS_ZAAPS } from './data/zaaps';
+    export { fetchQuestById } from './services/dofusdb';
     export { elementNote, computeBuildStats, investFor } from './utils/buildStats';
     export { fetchItemsBatch, fetchItemSetsBatch } from './services/dofusdb';
   `;
@@ -38,6 +41,64 @@ async function byIds(kind, ids, select) {
 }
 
 const clean = (name) => String(name || '').replace(/[’`]/g, "'").replace(/œ/g, 'oe').trim().toLowerCase();
+
+const spot = (x, y) => `${x},${y}`;
+
+/** Toutes les positions d'une donnée : objets { x, y } et mentions « [x,y] » dans les textes. */
+function positions(value, found = new Set()) {
+  if (typeof value === 'string') {
+    for (const [, x, y] of value.matchAll(/\[(-?\d{1,3}),\s?(-?\d{1,3})\]/g)) found.add(spot(x, y));
+  } else if (value && typeof value === 'object') {
+    if (typeof value.x === 'number' && typeof value.y === 'number') found.add(spot(value.x, value.y));
+    Object.values(value).forEach((child) => positions(child, found));
+  }
+  return found;
+}
+
+/**
+ * Positions des guides : sur une quête Dofus, chacune doit être un objectif de la quête ; ailleurs, un zaap
+ * du jeu ou un objectif d'une quête Dofus.
+ */
+async function checkGuides(data, errors, warnings) {
+  const res = await fetch(`${BASE}/hints?gfx=410&$limit=50`, { signal: AbortSignal.timeout(30000) });
+  if (!res.ok) throw new Error(`DofusDB HTTP ${res.status}`);
+  const zaaps = new Set((await res.json()).data.map((z) => spot(z.x, z.y)));
+  for (const zaap of data.DOFUS_ZAAPS) if (!zaaps.has(spot(zaap.x, zaap.y))) errors.push(`zaap « ${zaap.name} » [${spot(zaap.x, zaap.y)}] inconnu du jeu`);
+
+  const quests = data.DOFUS_ROADMAPS.flatMap((guide) => guide.phases.flatMap((phase) => phase.quests.map((quest) => ({ guide, quest }))));
+  const objectives = new Set();
+  let next = 0;
+  const worker = async () => {
+    while (next < quests.length) {
+      const { guide, quest } = quests[next++];
+      const live = await data.fetchQuestById(quest.dofusdbId);
+      const real = positions(
+        live.steps.flatMap((step) => step.objectives.map((o) => [{ x: o.posX, y: o.posY }, ...(o.extraCoords || [])]))
+      );
+      real.forEach((p) => objectives.add(p));
+      const label = `guide ${guide.id} : « ${quest.name} »`;
+      if (clean(live.name) !== clean(quest.name)) errors.push(`${label} s'appelle « ${live.name} »`);
+      for (const p of positions(quest.steps)) if (!real.has(p)) errors.push(`${label} : position [${p}] absente de la quête`);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+
+  const known = new Set([...zaaps, ...objectives]);
+  const free = {
+    'guides de progression': data.PROGRESSION_GUIDES,
+    'guide débutant': [data.BEGINNER_LESSONS, data.BEGINNER_ROADMAP_STAGES],
+    'textes des guides Dofus': data.DOFUS_ROADMAPS.map((g) => [g.prerequisites, g.globalOptimizationTips, g.phases.map((p) => p.optimizationTip)]),
+  };
+  for (const [name, value] of Object.entries(free)) {
+    for (const p of positions(value)) if (!known.has(p)) errors.push(`${name} : position [${p}] non confirmée`);
+  }
+
+  // Une entrée reliée à une quête doit porter son nom : sinon la cocher coche autre chose.
+  const chapters = data.PROGRESSION_GUIDES.flatMap((g) => g.phases.flatMap((p) => p.quests)).filter((q) => q.dofusdbId > 0);
+  const names = await byIds('quests', chapters.map((q) => q.dofusdbId), '&$select[]=id&$select[]=name');
+  const mislinked = chapters.filter((q) => !clean(q.name).startsWith(clean(names.get(q.dofusdbId)?.name?.fr)));
+  for (const q of mislinked) errors.push(`chapitre « ${q.name} » relié à la quête « ${names.get(q.dofusdbId)?.name?.fr} »`);
+}
 
 async function main() {
   // Le service DofusDB de l'app utilise le navigateur : ces deux objets suffisent sous Node.
@@ -71,7 +132,7 @@ async function main() {
   const quests = [];
   for (const guide of [...data.DOFUS_ROADMAPS, ...data.PROGRESSION_GUIDES]) {
     for (const phase of guide.phases ?? []) {
-      for (const quest of phase.quests ?? []) if (quest.dofusdbId) quests.push({ ...quest, guide: guide.id });
+      for (const quest of phase.quests ?? []) if (quest.dofusdbId > 0) quests.push({ ...quest, guide: guide.id });
     }
   }
   if (!quests.length) errors.push('aucune quête trouvée dans les guides : le contrôle ne lit plus les données');
@@ -80,11 +141,14 @@ async function main() {
     if (!realQuests.has(quest.dofusdbId)) errors.push(`guide ${quest.guide} : quête #${quest.dofusdbId} inexistante`);
   }
 
+  const stuffErrors = errors.length;
+  await checkGuides(data, errors, warnings);
+
   // 3. Avertissements : le stuff existe mais n'est pas jouable ou pas ce qu'il annonce.
   const details = await data.fetchItemsBatch(refs.map((r) => r.dofusdbId));
   if (refs.some((r) => !details.has(r.dofusdbId))) warnings.push('certains objets n’ont pas pu être relus : conditions non vérifiées');
   const sets = await data.fetchItemSetsBatch([...details.values()].map((d) => d.itemSetId).filter((id) => id > 0));
-  if (!errors.length) {
+  if (!stuffErrors) {
     for (const stuff of data.META_STUFFS) {
       const low = data.buildLowCostVariant(stuff);
       for (const [label, items, dofus] of [['', stuff.items, stuff.dofusSlots], [' (low-cost)', low.items, low.dofusSlots]]) {

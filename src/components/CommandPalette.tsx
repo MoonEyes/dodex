@@ -421,7 +421,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         if(norm(it.name).includes(q))list.push(revive({id:'item-'+it.dofusdbId,title:it.name,iconUrl:it.iconUrl,group:'Objets & ressources',badge:'Niv. '+it.level,subtitle:it.slot}));
       }
       for(const g of ALL_GUIDES)for(const step of g.phases.flatMap(p=>p.quests)){
-        if(norm(step.name).includes(q))list.push(revive({id:'liveq-'+step.dofusdbId,title:step.name,group:'Quêtes des guides',subtitle:g.name,iconUrl:g.iconUrl}));
+        if(step.dofusdbId>0&&norm(step.name).includes(q))list.push(revive({id:'liveq-'+step.dofusdbId,title:step.name,group:'Quêtes des guides',subtitle:g.name,iconUrl:g.iconUrl}));
       }
     }
     const seen=new Set<string>();

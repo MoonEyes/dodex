@@ -221,6 +221,8 @@ async function resolvePlaceholders(rawText: string): Promise<string> {
   // Clean remaining Dofus markup tags like {map,x,y,1} or HTML tags
   text = text
     .replace(/\{map,(-?\d+),(-?\d+)[^}]*\}/g, '[$1,$2]')
+    // Une carte désignée par son seul identifiant n'apprend rien au joueur.
+    .replace(/\s*(sur la carte )?\{map,\d+\}/g, '')
     .replace(/\{[^,]+,\d+,([^}]+)\}/g, '$1')
     .replace(/<[^>]+>/g, '')
     .trim();

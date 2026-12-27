@@ -113,6 +113,12 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     setDplnGuide(null);
     setBubbleState(null);
     setPreferRawDofusDb(false);
+    // Identifiant négatif : chapitre d'un guide, rien à demander à DofusDB.
+    if (questId < 0) {
+      setLiveDetail(null);
+      setLoading(false);
+      return;
+    }
     fetchQuestById(questId)
       .then((res) => {
         if (mounted) setLiveDetail(res);
@@ -132,7 +138,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const resolvedQuestName = liveDetail?.name || curatedQuest?.name || '';
   const resolvedDplnSlug = curatedQuest?.dplnSlug;
   useEffect(() => {
-    if (!resolvedQuestName && !resolvedDplnSlug) return;
+    if (questId < 0 || (!resolvedQuestName && !resolvedDplnSlug)) return;
     let mounted = true;
     setLoadingDpln(true);
     fetchDplnGuide(resolvedQuestName, resolvedDplnSlug)
@@ -918,7 +924,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // =========================================================================
   // FULL MODE (Rich Interactive Step-by-Step Walkthrough inside Guides / Drawer)
   // =========================================================================
-  const links = buildVerifiedGuideLinks(walkthrough.name, walkthrough.questId, walkthrough.dplnSlug);
+  const links = walkthrough.questId > 0 ? buildVerifiedGuideLinks(walkthrough.name, walkthrough.questId, walkthrough.dplnSlug) : [];
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -991,7 +997,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               className="dofus-btn"
               style={{ padding: '4px 9px', fontSize: 10.5 }}
               onClick={() =>
-                onAskAi(`Guide tactique détaillé et astuces pour la quête "${walkthrough.name}" (#${walkthrough.questId}).`)
+                onAskAi(`Guide tactique détaillé et astuces pour « ${walkthrough.name} »${walkthrough.questId > 0 ? ` (quête #${walkthrough.questId})` : ''}.`)
               }
             >
               <Sparkles size={11} style={{ color: 'var(--kg-accent)' }} />

@@ -19,7 +19,7 @@ const base:Spot[]=[
    return {...d,type:'Donjons',boss:boss?.id??'live:'+d.id,detail:(boss?boss.name+' · ':'')+'Niv. '+d.level};
  }),
  ...WANTED_MONSTERS.flatMap(w=>[{...w.spawnCoord,type:'Avis',name:w.name,detail:'Zone indicative · '+w.subarea},{...w.questCoord,type:'Quêtes',name:w.questCoord.npc,detail:'Avis · '+w.name}]),
- ...[...DOFUS_ROADMAPS,...PROGRESSION_GUIDES].flatMap(g=>g.phases.flatMap(p=>p.quests.flatMap(q=>q.steps.flatMap(s=>(s.coords??[]).map(c=>({...c,type:'Quêtes',name:s.npcName||c.label||q.name,quest:q.dofusdbId,detail:q.name+' · '+s.title})))))),
+ ...[...DOFUS_ROADMAPS,...PROGRESSION_GUIDES].flatMap(g=>g.phases.flatMap(p=>p.quests.flatMap(q=>q.steps.flatMap(s=>(s.coords??[]).map(c=>({...c,type:'Quêtes',name:s.npcName||c.label||q.name,quest:q.dofusdbId>0?q.dofusdbId:undefined,detail:q.name+' · '+s.title})))))),
 ];
 const labels:Spot[]=zones.map(z=>({x:z.x,y:z.y,type:'Zone',name:z.name,zone:z.id,detail:z.region+' · Niv. '+z.level}));
 const dist=(a:XY,b:XY)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
@@ -116,7 +116,7 @@ export default function WorldAtlas({character,guide,consume,profile,target,onTra
  const pending=useMemo(()=>guide.phases.flatMap(phase=>phase.quests)
    .filter(q=>!character.completedQuestIds.includes(q.dofusdbId))
    .flatMap(q=>q.steps.filter(step=>!character.completedStepIds.includes(step.id))
-     .flatMap(step=>(step.coords??[]).map(c=>({...c,name:q.name,type:'Quêtes',quest:q.dofusdbId,detail:step.title}))))
+     .flatMap(step=>(step.coords??[]).map(c=>({...c,name:q.name,type:'Quêtes',quest:q.dofusdbId>0?q.dofusdbId:undefined,detail:step.title}))))
    .slice(0,3),[guide,character.completedQuestIds,character.completedStepIds]);
  const nearby=useMemo(()=>{
    const seen=new Set<string>();
