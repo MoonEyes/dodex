@@ -488,3 +488,10 @@ test('la pastille verte est vue devant le texte, pas une icône grise ni un trai
   assert.equal(paint([130, 220, 90], 3), false);
   assert.equal(paint([250, 200, 60], 16), false);
 });
+
+test('une quantité écrite à la main pour une case ne vaut pas accord pour baisser un total', () => {
+  // La règle vit dans le composant, sans écran d'essai : on vérifie que seul le choix coché part vers l'enregistrement
+  const screen = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'CaptureImport.tsx'), 'utf8');
+  assert.match(screen, /const lower = loweredItems\(profile\.ownedItems, draft\?\.items \?\? \[\]\);/);
+  assert.match(screen, /draftToPatch\(profile, draft, lowered\)/);
+});
