@@ -29,7 +29,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Sanctuaire de Dragoeufs / Crocabulia',
     level: 200,
     zone: 'Archipel des Écailles (Vulbis)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/479.png',
+    imgUrl: './media/icons/monsters/479.png',
     entrance: { x: -81, y: -17, label: 'Donjon Crocabulia' },
     difficulty: 4,
     delockSteps: [
@@ -60,7 +60,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Donjon du Comte Harebourg',
     level: 200,
     zone: 'Château de Frigost (Frigost III)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/993.png',
+    imgUrl: './media/icons/monsters/993.png',
     entrance: { x: -66, y: -75, label: 'Château Harebourg' },
     difficulty: 5,
     delockSteps: [
@@ -91,7 +91,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Palais de Dantinéa',
     level: 200,
     zone: 'Profondeurs de Sufokia (Abyssal & Parangon)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1321.png',
+    imgUrl: './media/icons/monsters/1321.png',
     entrance: { x: 23, y: 24, label: 'Base Abyssale Sufokia' },
     difficulty: 4,
     delockSteps: [
@@ -120,7 +120,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Bateau du Chouque / Vaisseau du Capitaine Meno',
     level: 200,
     zone: 'Profondeurs de Sufokia (Abyssal & Parangon)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1430.png',
+    imgUrl: './media/icons/monsters/1430.png',
     entrance: { x: 24, y: 26, label: 'Donjon Meno' },
     difficulty: 4,
     delockSteps: [
@@ -147,7 +147,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Temple de Koutoulou',
     level: 200,
     zone: 'Profondeurs de Sufokia (Abyssal & Ébène)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1423.png',
+    imgUrl: './media/icons/monsters/1423.png',
     entrance: { x: 25, y: 23, label: 'Temple Koutoulou' },
     difficulty: 5,
     delockSteps: [
@@ -174,7 +174,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Belvédère d\'Ilyzaelle',
     level: 200,
     zone: 'Cania (Ivoire & Ébène)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1628.png',
+    imgUrl: './media/icons/monsters/1628.png',
     entrance: { x: -24, y: -33, label: 'Belvédère Ilyzaelle' },
     difficulty: 5,
     delockSteps: [
@@ -201,7 +201,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Tour de Solar',
     level: 200,
     zone: 'Tour de la Fratrie (Ivoire & Ébène)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1661.png',
+    imgUrl: './media/icons/monsters/1661.png',
     entrance: { x: -16, y: -24, label: 'Tour de Solar' },
     difficulty: 5,
     delockSteps: [
@@ -228,7 +228,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Pyramide Maudite (Bethel)',
     level: 200,
     zone: 'Saharach (Ivoire & Ébène)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1670.png',
+    imgUrl: './media/icons/monsters/1670.png',
     entrance: { x: 15, y: -58, label: 'Zaap Saharach' },
     difficulty: 5,
     delockSteps: [
@@ -255,7 +255,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Trône de Servitude',
     level: 200,
     zone: 'Cavaliers de l\'Eliocalypse',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1958.png',
+    imgUrl: './media/icons/monsters/1958.png',
     entrance: { x: -25, y: 12, label: 'Zone Eliocalypse' },
     difficulty: 5,
     delockSteps: [
@@ -282,7 +282,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Bataille de Guerre',
     level: 200,
     zone: 'Cavaliers de l\'Eliocalypse',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1985.png',
+    imgUrl: './media/icons/monsters/1985.png',
     entrance: { x: -25, y: 12, label: 'Zone Eliocalypse' },
     difficulty: 5,
     delockSteps: [
@@ -309,7 +309,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Salle du Minotot',
     level: 160,
     zone: 'Île du Minotoror (Dofus Pourpre)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/459.png',
+    imgUrl: './media/icons/monsters/459.png',
     entrance: { x: -42, y: -17, label: 'Labyrinthe Minotoror' },
     difficulty: 3,
     delockSteps: [
@@ -336,7 +336,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Jungle Interdite (Moon)',
     level: 100,
     zone: 'Île de Moon (Dokoko)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/123.png',
+    imgUrl: './media/icons/monsters/123.png',
     entrance: { x: 31, y: 8, label: 'Donjon Moon' },
     difficulty: 2,
     delockSteps: [
@@ -363,7 +363,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Sanctuaire de Misère',
     level: 200,
     zone: 'Cavaliers de l\'Eliocalypse',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1966.png',
+    imgUrl: './media/icons/monsters/1966.png',
     entrance: { x: -25, y: 12, label: 'Zone Eliocalypse' },
     difficulty: 5,
     delockSteps: [
@@ -390,7 +390,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Trône de Kabahal',
     level: 200,
     zone: 'Cauchemar des Ravageurs (Endgame)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/2192.png',
+    imgUrl: './media/icons/monsters/2192.png',
     entrance: { x: -25, y: 12, label: 'Cauchemar Ravageurs' },
     difficulty: 5,
     delockSteps: [
@@ -417,7 +417,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Cour sombre (Srambad)',
     level: 200,
     zone: 'Dimension Srambad',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/1141.png',
+    imgUrl: './media/icons/monsters/1141.png',
     entrance: { x: -22, y: -24, label: 'Tour des Voyageurs' },
     difficulty: 5,
     delockSteps: [
@@ -444,7 +444,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Clairière du Chêne Mou',
     level: 140,
     zone: 'Forêt des Abraknydes (Turquoise & Stuff 150)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/147.png',
+    imgUrl: './media/icons/monsters/147.png',
     entrance: { x: -9, y: -14, label: 'Donjon Chêne Mou' },
     difficulty: 3,
     delockSteps: [
@@ -471,7 +471,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Serre du Royalmouth',
     level: 120,
     zone: 'Frigost I (Dofus des Glaces)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/775.png',
+    imgUrl: './media/icons/monsters/775.png',
     entrance: { x: -74, y: -32, label: 'Serre Royalmouth' },
     difficulty: 2,
     delockSteps: [
@@ -498,7 +498,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Labyrinthe du Dragon Cochon',
     level: 100,
     zone: 'Presqu\'île des Dragoeufs (Turquoise)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/60.png',
+    imgUrl: './media/icons/monsters/60.png',
     entrance: { x: -1, y: 33, label: 'Antre Dragon Cochon' },
     difficulty: 2,
     delockSteps: [
@@ -524,7 +524,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Château du Wa Wabbit',
     level: 60,
     zone: 'Île de la Cawotte (Dofus Cawotte)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/101.png',
+    imgUrl: './media/icons/monsters/101.png',
     entrance: { x: 24, y: -7, label: 'Château du Wa' },
     difficulty: 2,
     delockSteps: [
@@ -549,7 +549,7 @@ export const DUNGEON_BOSSES: DungeonBoss[] = [
     dungeonName: 'Cour du Bouftou Royal',
     level: 30,
     zone: 'Coin des Bouftous (Tour du Monde)',
-    imgUrl: 'https://api.dofusdb.fr/img/monsters/74.png',
+    imgUrl: './media/icons/monsters/74.png',
     entrance: { x: 2, y: -34, label: 'Donjon Bouftou' },
     difficulty: 1,
     delockSteps: [

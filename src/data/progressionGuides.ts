@@ -10,7 +10,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     level: 1,
     difficulty: 1,
     estimatedHours: 'Découverte guidée',
-    iconUrl: 'https://api.dofusdb.fr/img/items/25010.png',
+    iconUrl: './media/icons/items/25010.png',
     bannerAccent: '#22C55E',
     bonusText: 'Le parcours pensé pour les nouveaux joueurs : Incarnam 100%, Astrub, Chevalier d’Astrub, Dofus Argenté, Gelano Niv. 60, Dofus Cawotte et Dokoko.',
     prerequisites: [
@@ -133,7 +133,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     level: 1,
     difficulty: 2,
     estimatedHours: 'Progression complète',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23025.png',
+    iconUrl: './media/icons/items/23025.png',
     bannerAccent: '#E5A93C',
     bonusText: 'Enchaîne les meilleures zones et quêtes du jeu dans l\'ordre exact pour maximiser ton XP, tes Kamas et débloquer tous tes Dofus sans aucun aller-retour inutile.',
     prerequisites: [
@@ -300,7 +300,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     level: 110,
     difficulty: 4,
     estimatedHours: '15 – 25 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23005.png',
+    iconUrl: './media/icons/items/23005.png',
     bannerAccent: '#60A5FA',
     bonusText: 'Débloque le Dofus des Glaces (+25 Dommages fixes dans tous les éléments), des millions de kamas en succès et les meilleurs donjons XP.',
     prerequisites: [
@@ -377,7 +377,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     level: 100,
     difficulty: 4,
     estimatedHours: '12 – 22 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23008.png',
+    iconUrl: './media/icons/items/23008.png',
     bannerAccent: '#10B981',
     bonusText: 'Une seule grande zone magnifique qui te récompense avec 3 Dofus ultra-puissants : Domakuro (Niv. 120), Dorigami (Niv. 150) et Dofus Tacheté (Niv. 180) !',
     prerequisites: [
@@ -427,7 +427,7 @@ export const PROGRESSION_GUIDES: DofusRoadmap[] = [
     level: 100,
     difficulty: 4,
     estimatedHours: '15 – 25 h',
-    iconUrl: 'https://api.dofusdb.fr/img/items/23011.png',
+    iconUrl: './media/icons/items/23011.png',
     bannerAccent: '#38BDF8',
     bonusText: 'Débloque l\'accès au Dofus Ivoire (+40 Résistances fixes & -50% dégâts 1re attaque) ainsi que les ordres d\'alignement et ornements exclusifs.',
     prerequisites: [

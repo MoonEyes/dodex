@@ -6,6 +6,7 @@ import { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import { DOFUS_CLASSES, DOFUS_SERVERS, getClassById } from '../data/classes';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { DofusPicker } from './DofusPicker';
+import { CinematicBackdrop } from './CinematicMedia';
 
 interface ProfilesViewProps {
   profiles: CharacterProfile[];
@@ -130,8 +131,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 22 }}>
-      {/* Open Editorial Profiles Header */}
-      <div className="dodex-page-header" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '2px 2px 14px' }}>
+      {/* Open Editorial Profiles Header with Living Ceremonial Archway */}
+      <div className="dodex-page-header dodex-living-banner" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '16px 18px' }}>
+        <CinematicBackdrop scene="banner-profiles" fallbackImage="hero-eclipse" className="scene-profiles" embers={18} />
         <div>
           <h2 className="font-dofus" style={{ fontSize: 21, fontWeight: 800, color: '#faf9fd', display: 'flex', alignItems: 'center', gap: 9, letterSpacing: '-0.025em' }}>
             <Users size={19} style={{ color: 'var(--kg-ambient-1)' }} />

@@ -5,6 +5,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineNotice } from './components/OfflineNotice';
 import './index.css';
 
+import { installImageFallback } from './services/imageFallback';
+
+installImageFallback();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary fullScreen>

@@ -11,6 +11,10 @@ export type CinematicSceneId =
   | 'hero-eclipse'
   | 'banner-quests'
   | 'banner-dungeons'
+  | 'banner-stuffs'
+  | 'banner-hunt'
+  | 'banner-ocre'
+  | 'banner-oracle'
   | 'ambient-vfx'
   | 'quest-burst';
 

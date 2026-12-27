@@ -1,6 +1,6 @@
 import { SectionNav } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Globe, Heart, Lock, Plus, Scale, Search, User } from 'lucide-react';
+import { ArrowUpRight, Globe, Lock, Plus, Scale, Search, User } from 'lucide-react';
 import { Sparkles, Trash2 } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import {
@@ -22,8 +22,6 @@ export interface CommunityBuild {
   level: number;
   element: string;
   description: string;
-  likes: number;
-  likedByMe?: boolean;
   createdAt: string;
   items: Partial<Record<EquipmentSlot, StuffItem>>;
   dofus: (DofusSlotItem | undefined)[];
@@ -38,7 +36,6 @@ export const REMOVED_EXAMPLE_IDS = new Set([
 
 interface CommunityCatalogProps {
   builds: CommunityBuild[];
-  onToggleLike: (id: string) => void;
   onToggleVisibility: (id: string) => void;
   onDeleteBuild: (id: string) => void;
   onOpenInCreator: (build: CommunityBuild) => void;
@@ -48,7 +45,6 @@ interface CommunityCatalogProps {
 
 export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
   builds,
-  onToggleLike,
   onToggleVisibility,
   onDeleteBuild,
   onOpenInCreator,
@@ -250,20 +246,6 @@ export const CommunityCatalog: React.FC<CommunityCatalogProps> = ({
               {/* Footer Actions */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="dofus-btn"
-                    style={{
-                      padding: '4px 8px',
-                      fontSize: 10.5,
-                      color: b.likedByMe ? '#f472b6' : undefined,
-                      borderColor: b.likedByMe ? 'rgba(244,114,182,0.45)' : undefined,
-                    }}
-                    onClick={() => onToggleLike(b.id)}
-                  >
-                    <Heart size={11} fill={b.likedByMe ? '#f472b6' : 'none'} />
-                    <span className="tabular-nums">{b.likes}</span>
-                  </button>
                   {b.isMine && (
                     <button
                       type="button"

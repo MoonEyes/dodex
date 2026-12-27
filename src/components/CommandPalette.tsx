@@ -20,7 +20,6 @@ import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { WANTED_MONSTERS } from '../data/wantedAndJobs';
-import { DREAM_MODIFIERS } from '../data/dreamsData';
 import { LiveQuestSummary } from '../types/dofus';
 import { searchQuests } from '../services/dofusdb';
 
@@ -35,7 +34,6 @@ interface CommandPaletteProps {
   onOpenHunt?: () => void;
   onOpenOcre?: () => void;
   onOpenWanted?: () => void;
-  onOpenDreams?: () => void;
   onOpenBeginner?: () => void;
   onOpenCart?: () => void;
   onOpenLiveQuest: (questId: number) => void;
@@ -64,7 +62,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenHunt,
   onOpenOcre,
   onOpenWanted,
-  onOpenDreams,
   onOpenBeginner,
   onOpenCart,
   onOpenLiveQuest,
@@ -108,8 +105,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     function revive(e:Entry):PaletteItem{
       const id=e.id.slice(e.id.indexOf('-')+1);
       return {...e,onSelect:()=>{
-        if(e.id.startsWith('atlas-')){const m=id.match(/^(-?\d+)-(-?\d+)$/);if(m)window.dispatchEvent(new CustomEvent('dodex-atlas',{detail:{x:+m[1],y:+m[2]}}))}
-        else if(e.id.startsWith('page-'))onPage(id);
+        if(e.id.startsWith('page-'))onPage(id);
         else if(e.id.startsWith('boss-'))onSelectBoss(id);
         else if(e.id.startsWith('stuff-'))onSelectStuff(id);
         else if(e.id.startsWith('guide-'))onSelectGuide(id);
@@ -118,9 +114,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           const w=WANTED_MONSTERS.find(w=>String(w.id)===id);if(w)onTravel(w.spawnCoord.x,w.spawnCoord.y,w.name);
         }else if(e.id.startsWith('zaap-')||e.id.startsWith('coord-')){
           const m=id.match(/^(-?\d+)-(-?\d+)$/);if(m)onTravel(+m[1],+m[2],e.title);
-        }else if(e.id.startsWith('dream-'))onOpenDreams?.();
-        else if(e.id.startsWith('tool-')){
-          const tools:Record<string,(()=>void)|undefined>={'treasure-hunt':onOpenHunt,'ocre-tracker':onOpenOcre,'wanted-jobs':onOpenWanted,dreams:onOpenDreams,beginner:onOpenBeginner,'shopping-cart':onOpenCart};
+        }else if(e.id.startsWith('tool-')){
+          const tools:Record<string,(()=>void)|undefined>={'treasure-hunt':onOpenHunt,'ocre-tracker':onOpenOcre,'wanted-jobs':onOpenWanted,beginner:onOpenBeginner,'shopping-cart':onOpenCart};
           tools[id]?.();
         }else desk.floating(e);
         onClose();
@@ -139,7 +134,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (coordMatch) {
       const x = Number(coordMatch[1]);
       const y = Number(coordMatch[2]);
-      list.push(revive({id:'atlas-'+x+'-'+y,group:'Monde des Douze',title:'Voir sur la carte ['+x+', '+y+']',subtitle:'Centrer la carte sur ces coordonnées'}));
       list.push({
         id: `coord-${x}-${y}`,
         group: 'Auto-Travel Instantané',
@@ -193,35 +187,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     if (
       onOpenWanted &&
-      (!q || ['avis', 'recherche', 'brisage', 'rune', 'kamas', 'doplon', 'aviton'].some((kw) => kw.includes(q) || q.includes(kw)))
+      (!q || ['avis', 'recherche', 'doplon', 'aviton'].some((kw) => kw.includes(q) || q.includes(kw)))
     ) {
       list.push({
         id: 'tool-wanted-jobs',
         group: 'Outils Rapides',
-        title: 'Avis de Recherche & Brisage Runes',
-        subtitle: '32 avis officiels (Doplons & zones de spawn) et calculateur de rentabilité brisage',
+        title: 'Avis de recherche',
+        subtitle: 'Suivi des captures, zones et doplons',
         badge: 'Doplons',
         iconUrl: DOFUS_UI_ICONS.doplon,
         onSelect: () => {
           onOpenWanted();
-          onClose();
-        },
-      });
-    }
-
-    if (
-      onOpenDreams &&
-      (!q || ['songe', 'songes', 'infini', 'cauchemar', 'paradoxe', 'reve', 'rêve', 'reflet'].some((kw) => kw.includes(q) || q.includes(kw)))
-    ) {
-      list.push({
-        id: 'tool-dreams',
-        group: 'Outils Rapides',
-        title: 'Assistant Songes Infinis (PvM 200)',
-        subtitle: 'Modificateurs Rêves/Paradoxes/Cauchemars, tier-list Boss et priorités de bonus',
-        badge: 'Songes',
-        iconUrl: DOFUS_UI_ICONS.songesInfinis,
-        onSelect: () => {
-          onOpenDreams();
           onClose();
         },
       });
@@ -355,24 +331,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         });
       }
 
-      // 4c. Modificateurs Songes Infinis
-      const matchedDreams = DREAM_MODIFIERS.filter(
-        (m) => norm(m.name).includes(q) || norm(m.effect).includes(q)
-      ).slice(0, 3);
-      for (const m of matchedDreams) {
-        list.push({
-          id: `dream-${m.id}`,
-          group: 'Songes Infinis',
-          title: m.name,
-          subtitle: `${m.effect} — Contre : ${m.counter}`,
-          badge: `${m.tier} · ${m.danger}`,
-          iconUrl: DOFUS_UI_ICONS.songesInfinis,
-          onSelect: () => {
-            onOpenDreams?.();
-            onClose();
-          },
-        });
-      }
     }
 
     // 5. Zaaps 1-clic

@@ -1,47 +1,47 @@
 // Official Dofus 3 assets from DofusDB + official in-game characteristic icons
-const STAT_BASE = 'https://dofusdb.fr/icons/characteristics';
+const STAT_BASE = './media/icons/characteristics';
 
 export const DOFUS_UI_ICONS = {
   dodexLogo: './dodex-icon.png',
-  guidesDofus: 'https://api.dofusdb.fr/img/items/23004.png', // Dofus Vulbis
-  questsScroll: 'https://api.dofusdb.fr/img/items/13025.png', // Parchemin Doré (Quêtes)
-  dungeonKey: 'https://api.dofusdb.fr/img/items/84751.png', // Clef Donjon officielle
-  bossCrown: 'https://api.dofusdb.fr/img/monsters/479.png', // Crocabulia / Boss
-  equipmentShield: 'https://api.dofusdb.fr/img/items/82255.png', // Forteresse de Guerre
-  equipmentHat: 'https://api.dofusdb.fr/img/items/16349.png', // Coiffe de Padgref
-  oracleMagic: 'https://api.dofusdb.fr/img/items/23020.png', // Dofus des Veilleurs (Oracle IA)
-  zaapPortal: 'https://api.dofusdb.fr/img/items/23023.png', // Dofus Abyssal / Portail
-  trophyGold: 'https://api.dofusdb.fr/img/items/151254.png', // Remueur (Trophée)
-  kamasBag: 'https://api.dofusdb.fr/img/items/1235.png', // Amulette Strigide
-  treasureChest: 'https://api.dofusdb.fr/img/items/24056.png', // Coffre au trésor
-  treasureCompass: 'https://api.dofusdb.fr/img/items/126014.png', // Boussole de Mériana
-  roseDesSables: 'https://api.dofusdb.fr/img/items/50720.png', // Rose des sables
-  dofusOcre: 'https://api.dofusdb.fr/img/items/23012.png', // Dofus Ocre (Éternelle Moisson)
-  doplon: 'https://api.dofusdb.fr/img/items/148008.png', // Doplon / Aviton officiel (Avis de Recherche)
-  songesInfinis: 'https://api.dofusdb.fr/img/items/148013.png', // Pièce Onirique officielle (Songes Infinis)
-  refletOnirique: 'https://api.dofusdb.fr/img/items/164149.png', // Reflet Onirique officiel (Songes Infinis)
-  runeGaPa: 'https://api.dofusdb.fr/img/items/78055.png', // Rune Ga Pa officielle (Forgemagie & Brisage)
-  poutchIngball: 'https://api.dofusdb.fr/img/monsters/278.png', // Poutch Ingball officiel (Simulateur DPS)
-  hdvBourse: 'https://api.dofusdb.fr/img/items/24243.png', // Bourse de Kamas officielle (Panier HDV & Craft)
-  orichor: 'https://api.dofusdb.fr/img/items/15883.png', // Orichor officiel (Portails Dimensionnels)
-  dimEnutrosor: 'https://api.dofusdb.fr/img/items/148021.png', // Orichor Enrichi d'Enutrosor
-  dimSrambad: 'https://api.dofusdb.fr/img/items/148022.png', // Orichor Enrichi de Srambad
-  dimXelorium: 'https://api.dofusdb.fr/img/items/148023.png', // Orichor Enrichi du Xélorium
-  dimEcaflipus: 'https://api.dofusdb.fr/img/items/148020.png', // Orichor Enrichi d'Écaflipus
-  beginnerManual: 'https://api.dofusdb.fr/img/items/25010.png', // Manuel du débutant officiel
-  adventurerHat: 'https://api.dofusdb.fr/img/items/16044.png', // Chapeau de l'Aventurier officiel
-  dofusEmeraude: 'https://api.dofusdb.fr/img/items/23002.png',
-  dofusPourpre: 'https://api.dofusdb.fr/img/items/23001.png',
-  dofusTurquoise: 'https://api.dofusdb.fr/img/items/23003.png',
-  dofusIvoire: 'https://api.dofusdb.fr/img/items/23011.png',
-  dofusEbene: 'https://api.dofusdb.fr/img/items/23007.png',
-  dofusGlaces: 'https://api.dofusdb.fr/img/items/23005.png',
-  dofusDomakuro: 'https://api.dofusdb.fr/img/items/23008.png',
-  dofusCawotte: 'https://api.dofusdb.fr/img/items/23006.png',
-  dofusDokoko: 'https://api.dofusdb.fr/img/items/23022.png',
-  dofusArgente: 'https://api.dofusdb.fr/img/items/23025.png',
-  dofusSylvestre: 'https://api.dofusdb.fr/img/items/23036.png',
-  dofusCauchemar: 'https://api.dofusdb.fr/img/items/23034.png',
+  guidesDofus: './media/icons/items/23004.png', // Dofus Vulbis
+  questsScroll: './media/icons/items/13025.png', // Parchemin Doré (Quêtes)
+  dungeonKey: './media/icons/items/84751.png', // Clef Donjon officielle
+  bossCrown: './media/icons/monsters/479.png', // Crocabulia / Boss
+  equipmentShield: './media/icons/items/82255.png', // Forteresse de Guerre
+  equipmentHat: './media/icons/items/16349.png', // Coiffe de Padgref
+  oracleMagic: './media/icons/items/23020.png', // Dofus des Veilleurs (Oracle IA)
+  zaapPortal: './media/icons/items/23023.png', // Dofus Abyssal / Portail
+  trophyGold: './media/icons/items/151254.png', // Remueur (Trophée)
+  kamasBag: './media/icons/items/1235.png', // Amulette Strigide
+  treasureChest: './media/icons/items/24056.png', // Coffre au trésor
+  treasureCompass: './media/icons/items/126014.png', // Boussole de Mériana
+  roseDesSables: './media/icons/items/50720.png', // Rose des sables
+  dofusOcre: './media/icons/items/23012.png', // Dofus Ocre (Éternelle Moisson)
+  doplon: './media/icons/items/148008.png', // Doplon / Aviton officiel (Avis de Recherche)
+  songesInfinis: './media/icons/items/148013.png', // Pièce Onirique officielle (Songes Infinis)
+  refletOnirique: './media/icons/items/164149.png', // Reflet Onirique officiel (Songes Infinis)
+  runeGaPa: './media/icons/items/78055.png', // Rune Ga Pa officielle (Forgemagie & Brisage)
+  poutchIngball: './media/icons/monsters/278.png', // Poutch Ingball officiel (Simulateur DPS)
+  hdvBourse: './media/icons/items/24243.png', // Bourse de Kamas officielle (Panier HDV & Craft)
+  orichor: './media/icons/items/15883.png', // Orichor officiel (Portails Dimensionnels)
+  dimEnutrosor: './media/icons/items/148021.png', // Orichor Enrichi d'Enutrosor
+  dimSrambad: './media/icons/items/148022.png', // Orichor Enrichi de Srambad
+  dimXelorium: './media/icons/items/148023.png', // Orichor Enrichi du Xélorium
+  dimEcaflipus: './media/icons/items/148020.png', // Orichor Enrichi d'Écaflipus
+  beginnerManual: './media/icons/items/25010.png', // Manuel du débutant officiel
+  adventurerHat: './media/icons/items/16044.png', // Chapeau de l'Aventurier officiel
+  dofusEmeraude: './media/icons/items/23002.png',
+  dofusPourpre: './media/icons/items/23001.png',
+  dofusTurquoise: './media/icons/items/23003.png',
+  dofusIvoire: './media/icons/items/23011.png',
+  dofusEbene: './media/icons/items/23007.png',
+  dofusGlaces: './media/icons/items/23005.png',
+  dofusDomakuro: './media/icons/items/23008.png',
+  dofusCawotte: './media/icons/items/23006.png',
+  dofusDokoko: './media/icons/items/23022.png',
+  dofusArgente: './media/icons/items/23025.png',
+  dofusSylvestre: './media/icons/items/23036.png',
+  dofusCauchemar: './media/icons/items/23034.png',
 };
 
 import type { QuestActionKind } from '../types/dofus';

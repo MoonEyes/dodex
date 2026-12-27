@@ -1,16 +1,42 @@
 /* ==========================================
-   CINEMATIC ÉCLIPSE DORÉE BACKDROPS & HIGGSFIELD VIDEO UPGRADE LAYER
+   LIVING CINEMATIC ÉCLIPSE DORÉE STAGE (3D Parallax + Volumetric Rays + Live Embers)
    ========================================== */
 
 @keyframes cinemaDriftSlow {
   0% {
-    transform: scale(1.02) translate3d(0%, 0%, 0);
+    transform: scale(1.06) translate3d(0%, 0%, 0);
   }
   50% {
-    transform: scale(1.085) translate3d(-1.4%, -1%, 0);
+    transform: scale(1.13) translate3d(-1.6%, -1.2%, 0);
   }
   100% {
-    transform: scale(1.02) translate3d(0%, 0%, 0);
+    transform: scale(1.06) translate3d(0%, 0%, 0);
+  }
+}
+
+@keyframes cinemaRaySweep {
+  0% {
+    transform: translate3d(-35%, 0, 0) skewX(-24deg);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(18%, 0, 0) skewX(-24deg);
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(-35%, 0, 0) skewX(-24deg);
+    opacity: 0.14;
+  }
+}
+
+@keyframes cinemaRuneBreathe {
+  0%, 100% {
+    opacity: 0.32;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.08);
   }
 }
 
@@ -24,8 +50,18 @@
   }
   100% {
     opacity: 1;
-    transform: scale(1.07);
+    transform: scale(1.08);
   }
+}
+
+@keyframes splashOrbitCw {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes splashOrbitCcw {
+  from { transform: translate(-50%, -50%) rotate(360deg); }
+  to { transform: translate(-50%, -50%) rotate(0deg); }
 }
 
 .cinema-stage {
@@ -35,6 +71,15 @@
   border-radius: inherit;
   pointer-events: none;
   z-index: 0;
+  --px: 0px;
+  --py: 0px;
+}
+
+.cinema-parallax-wrap {
+  position: absolute;
+  inset: -16px;
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  will-change: transform;
 }
 
 .cinema-still-img {
@@ -44,10 +89,62 @@
   height: 100%;
   object-fit: cover;
   object-position: right center;
-  opacity: var(--cinema-still-opacity, 0.52);
-  animation: cinemaDriftSlow 26s ease-in-out infinite;
+  opacity: var(--cinema-still-opacity, 0.56);
+  animation: cinemaDriftSlow 18s ease-in-out infinite;
   will-change: transform;
   user-select: none;
+}
+
+/* Living Volumetric Eclipse Light Shafts sweeping gently over obsidian pillars */
+.cinema-light-rays {
+  position: absolute;
+  inset: -20% -10%;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 28%,
+      color-mix(in srgb, var(--kg-accent) 20%, transparent) 38%,
+      color-mix(in srgb, var(--kg-highlight, #ffffff) 14%, transparent) 42%,
+      transparent 52%,
+      color-mix(in srgb, var(--kg-secondary) 16%, transparent) 66%,
+      transparent 78%
+    );
+  mix-blend-mode: screen;
+  filter: blur(18px);
+  animation: cinemaRaySweep 11s ease-in-out infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* Living Molten-Gold Rune Energy Heartbeat behind the archway / armillary / citadel */
+.cinema-rune-pulse {
+  position: absolute;
+  right: 6%;
+  top: 10%;
+  width: 52%;
+  height: 82%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--kg-accent) 26%, transparent) 0%,
+    color-mix(in srgb, var(--kg-secondary) 14%, transparent) 46%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+  filter: blur(22px);
+  animation: cinemaRuneBreathe 4.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.cinema-ember-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .cinema-video-layer {
@@ -63,7 +160,7 @@
 }
 
 .cinema-video-layer.ready {
-  opacity: var(--cinema-video-opacity, 0.62);
+  opacity: var(--cinema-video-opacity, 0.68);
 }
 
 .cinema-video-layer.blend-screen {
@@ -72,38 +169,133 @@
 
 /* Tailored OLED Edge-Dissolve Masks per Screen (100% Crisp Text Readability!) */
 .cinema-stage.scene-hero {
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.96) 82%, rgba(0, 0, 0, 0.45) 100%);
-  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.96) 82%, rgba(0, 0, 0, 0.45) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.58) 44%, rgba(0, 0, 0, 0.98) 82%, rgba(0, 0, 0, 0.5) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.58) 44%, rgba(0, 0, 0, 0.98) 82%, rgba(0, 0, 0, 0.5) 100%);
 }
 
 .cinema-stage.scene-hero .cinema-still-img {
-  opacity: 0.68;
+  opacity: 0.72;
   object-position: 82% 48%;
 }
 
 .cinema-stage.scene-quests {
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
-  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.48) 42%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.68) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.48) 42%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.68) 100%);
 }
 
 .cinema-stage.scene-quests .cinema-still-img {
-  opacity: 0.56;
+  opacity: 0.62;
   object-position: 78% 44%;
 }
 
 .cinema-stage.scene-dungeons {
-  height: 225px;
+  height: 235px;
   bottom: auto;
-  mask-image:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 68%, transparent 100%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.65) 48%, rgba(0, 0, 0, 0.98) 88%);
-  mask-composite: intersect;
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.42) 66%, transparent 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.48) 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.48) 68%, transparent 100%);
 }
 
 .cinema-stage.scene-dungeons .cinema-still-img {
-  opacity: 0.5;
+  opacity: 0.56;
   object-position: 82% 38%;
+}
+
+.cinema-stage.scene-stuffs {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.96) 86%, rgba(0, 0, 0, 0.65) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.96) 86%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.cinema-stage.scene-stuffs .cinema-still-img {
+  opacity: 0.64;
+  object-position: 86% 52%;
+}
+
+.cinema-stage.scene-hunt {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.45) 44%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.65) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.45) 44%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.cinema-stage.scene-hunt .cinema-still-img {
+  opacity: 0.66;
+  object-position: 86% 48%;
+}
+
+.cinema-stage.scene-ocre {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.46) 44%, rgba(0, 0, 0, 0.95) 84%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.cinema-stage.scene-ocre .cinema-still-img {
+  opacity: 0.6;
+  object-position: 84% 46%;
+}
+
+.cinema-stage.scene-oracle {
+  height: 310px;
+  bottom: auto;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.5) 62%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.5) 62%, transparent 100%);
+}
+
+.cinema-stage.scene-oracle .cinema-still-img {
+  opacity: 0.68;
+  object-position: 88% 36%;
+}
+
+.cinema-stage.scene-progress {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.94) 84%, rgba(0, 0, 0, 0.58) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.94) 84%, rgba(0, 0, 0, 0.58) 100%);
+}
+
+.cinema-stage.scene-progress .cinema-still-img {
+  opacity: 0.54;
+  object-position: 62% 45%;
+}
+
+.cinema-stage.scene-dreams {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.54) 44%, rgba(0, 0, 0, 0.98) 85%, rgba(0, 0, 0, 0.62) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.54) 44%, rgba(0, 0, 0, 0.98) 85%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+.cinema-stage.scene-dreams .cinema-still-img {
+  opacity: 0.72;
+  object-position: 86% 42%;
+  filter: hue-rotate(-14deg) saturate(1.18);
+}
+
+.cinema-stage.scene-wanted {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.96) 86%, rgba(0, 0, 0, 0.6) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.96) 86%, rgba(0, 0, 0, 0.6) 100%);
+}
+
+.cinema-stage.scene-wanted .cinema-still-img {
+  opacity: 0.66;
+  object-position: 88% 68%;
+}
+
+.cinema-stage.scene-profiles {
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.5) 46%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.62) 100%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.5) 46%, rgba(0, 0, 0, 0.96) 84%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+.cinema-stage.scene-profiles .cinema-still-img {
+  opacity: 0.68;
+  object-position: 84% 46%;
+}
+
+/* Open Living Banner Container Helper */
+.dodex-living-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 18%, rgba(255, 255, 255, 0.06));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--kg-bg-panel) 94%, transparent) 0%, var(--kg-bg-base) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dodex-living-banner > *:not(.cinema-stage) {
+  position: relative;
+  z-index: 2;
 }
 
 .cinema-stage.scene-ambient {
@@ -113,19 +305,26 @@
 
 /* Pause GPU motion automatically in Mode FX lite or reduced-motion */
 html.ec-lite .cinema-still-img,
-html.dodex-idle .cinema-still-img {
+html.ec-lite .cinema-light-rays,
+html.ec-lite .cinema-rune-pulse,
+html.dodex-idle .cinema-still-img,
+html.dodex-idle .cinema-light-rays,
+html.dodex-idle .cinema-rune-pulse {
   animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cinema-still-img,
-  .dodex-splash-art {
+  .cinema-light-rays,
+  .cinema-rune-pulse,
+  .dodex-splash-art,
+  .dodex-splash-orbit {
     animation: none !important;
   }
 }
 
 /* ==========================================
-   CINEMATIC LAUNCH SPLASH (Obsidian Crystal Dofus Egg)
+   CINEMATIC LAUNCH SPLASH (Obsidian Crystal Dofus Egg + Astral Rings)
    ========================================== */
 
 @keyframes splashFadeOut {
@@ -191,7 +390,54 @@ html.dodex-idle .cinema-still-img {
   height: 100%;
   object-fit: cover;
   object-position: center 44%;
-  animation: splashEggPushIn 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: splashEggPushIn 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+.dodex-splash-orbit {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.dodex-splash-orbit.outer {
+  width: min(56vh, 430px);
+  height: min(56vh, 430px);
+  border: 1px solid transparent;
+  border-top-color: color-mix(in srgb, var(--kg-accent) 72%, transparent);
+  border-right-color: color-mix(in srgb, var(--kg-highlight, #fff) 32%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--kg-secondary) 55%, transparent);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--kg-accent) 24%, transparent);
+  animation: splashOrbitCw 14s linear infinite;
+}
+
+.dodex-splash-orbit.inner {
+  width: min(44vh, 335px);
+  height: min(44vh, 335px);
+  border: 1px dashed color-mix(in srgb, var(--kg-accent) 36%, transparent);
+  animation: splashOrbitCcw 22s linear infinite;
+}
+
+.dodex-splash-core-glow {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 340px;
+  height: 340px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--kg-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--kg-secondary) 16%, transparent) 42%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+  filter: blur(24px);
+  animation: cinemaRuneBreathe 2.4s ease-in-out infinite;
   pointer-events: none;
 }
 
@@ -365,4 +611,140 @@ html.dodex-idle .cinema-still-img {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   animation: burstBadgePop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==========================================
+   3D CARD TILT + FORGED GOLD BUTTON SHEEN + BOSS PORTRAIT ORBIT
+   ========================================== */
+
+@keyframes goldBtnSheen {
+  0%, 72% {
+    transform: translateX(-160%) skewX(-24deg);
+    opacity: 0;
+  }
+  82% {
+    opacity: 0.45;
+  }
+  96%, 100% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ec-lite) .is-tilting {
+    transform: perspective(860px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) translateY(-3px) !important;
+    transition: transform 0.12s ease-out, border-color 0.2s ease, box-shadow 0.22s ease !important;
+    will-change: transform;
+  }
+
+  /* Forged 24K Gold Specular Sweep on Primary CTAs */
+  html:not(.ec-lite) .dofus-btn.dofus-btn-primary {
+    position: relative;
+    overflow: hidden;
+  }
+
+  html:not(.ec-lite) .dofus-btn.dofus-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 44%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.58) 50%,
+      transparent 100%
+    );
+    pointer-events: none;
+    animation: goldBtnSheen 5.8s ease-in-out infinite;
+  }
+
+  /* Rotating Luminous Rim on Boss Portrait in Donjons & Boss */
+  html:not(.ec-lite) .boss-portrait {
+    position: relative;
+    overflow: hidden;
+  }
+
+  html:not(.ec-lite) .boss-portrait::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--fx-angle, 0deg),
+      transparent 0deg,
+      color-mix(in srgb, var(--kg-accent) 85%, transparent) 60deg,
+      color-mix(in srgb, var(--kg-highlight, #fff) 75%, transparent) 95deg,
+      color-mix(in srgb, var(--kg-secondary) 65%, transparent) 130deg,
+      transparent 190deg,
+      transparent 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: fxOrbitBorder 6.5s linear infinite;
+  }
+
+  /* Holographic Gold Foil Sheen across Hovered 14-Dofus Collector Cards */
+  html:not(.ec-lite) .dofus-gallery-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      210px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--kg-highlight, #fff) 22%, transparent) 0%,
+      color-mix(in srgb, var(--kg-accent) 14%, transparent) 38%,
+      transparent 72%
+    );
+    mix-blend-mode: screen;
+    opacity: 0;
+    transition: opacity 0.24s ease;
+    z-index: 1;
+  }
+
+  html:not(.ec-lite) .dofus-gallery-card:hover::after {
+    opacity: 1;
+  }
+
+  /* Living Radar Sonar Pulse inside Treasure Hunt Compass Core */
+  @keyframes compassSonar {
+    0% {
+      transform: scale(0.75);
+      opacity: 0.72;
+    }
+    100% {
+      transform: scale(1.65);
+      opacity: 0;
+    }
+  }
+
+  html:not(.ec-lite) .hunt-compass-core {
+    position: relative;
+    overflow: visible;
+  }
+
+  html:not(.ec-lite) .hunt-compass-core::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 1px solid color-mix(in srgb, var(--kg-accent) 72%, transparent);
+    pointer-events: none;
+    animation: compassSonar 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+}
+
+/* Clean Responsive Narrow Titlebar Search Pill (Zero Icon Clipping!) */
+@media (max-width: 740px) {
+  .dodex-cmd-pill-text {
+    display: none !important;
+  }
+  .dodex-cmd-pill {
+    width: auto !important;
+    padding: 5px 9px !important;
+  }
 }

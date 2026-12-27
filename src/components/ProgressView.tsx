@@ -3,10 +3,11 @@ import { Award, BookOpen, Crown, Egg, Lock, Medal, Shield, Star, Trophy } from '
 import { Check, ChevronRight, Swords } from './DofusGlyphs';
 import type {CharacterProfile} from '../types/dofus';
 import { FilterGroup, SectionNav } from './EclipseNav';
+import { CinematicBackdrop } from './CinematicMedia';
 import {challenges,progress} from './progress';
 import './ProgressView.css';
 
-type Props={profile:CharacterProfile;update:(patch:Partial<CharacterProfile>)=>void;guide:(id:string)=>void;boss:(id:string)=>void;toggle:(id:string)=>void};
+type Props={onWanted:()=>void;profile:CharacterProfile;update:(patch:Partial<CharacterProfile>)=>void;guide:(id:string)=>void;boss:(id:string)=>void;toggle:(id:string)=>void};
 const icons=[BookOpen,Swords,Shield,Egg];
 const sections=['Collection','Succès','Badges'] as const;
 type Section=typeof sections[number];
@@ -14,7 +15,7 @@ const tint=(color:string)=>({'--jewel':color} as React.CSSProperties);
 function Meter({value,total}:{value:number;total:number}){
  return <div className="pg-meter"><i style={{width:Math.min(100,100*value/Math.max(1,total))+'%'}}/></div>
 }
-export default function ProgressView({profile,update,guide,boss,toggle}:Props){
+export default function ProgressView({onWanted,profile,update,guide,boss,toggle}:Props){
  const p=progress(profile);
  const [section,change]=useState<Section>('Collection');
  const [filter,setFilter]=useState(0);
@@ -33,6 +34,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
  const manual=profile.ownedEggs??[];
  return <div className="pg">
   <header>
+   <CinematicBackdrop scene="banner-progress" fallbackImage="banner-quests" className="scene-progress" embers={22} />
    <div className="pg-seal" style={{'--angle':(p.xp%250)*1.44+'deg'} as React.CSSProperties}><span><Crown size={18}/>{p.rank}</span></div>
    <div className="pg-id"><small>Rang DODEX · {p.rank}</small><h2>{profile.name}</h2>
     <p>{p.title||'Aventurier du Monde des Douze'}</p>
@@ -50,11 +52,12 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
   </header>
   <div className="pg-tools">
    <SectionNav label="Progression">{sections.map(s=><button key={s} className={s===section?'active':''} aria-pressed={s===section} onClick={()=>switchTo(s)}>{s}</button>)}</SectionNav>
-   <FilterGroup label="État de progression" className="pg-switch">{['Tout','À obtenir','Obtenus'].map((l,i)=><button key={l} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{l}</button>)}</FilterGroup>
+   <button type="button" className="dofus-btn" onClick={onWanted}>Avis de recherche <ChevronRight size={13}/></button>
+   <FilterGroup label="État de progression"  className="pg-switch">{['Tout','À obtenir','Obtenus'].map((l,i)=><button key={l} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{l}</button>)}</FilterGroup>
   </div>
   {section==='Collection'&&<div className="pg-shelf">
    <div>
-    <div className="pg-grid">{eggs.map((r,i)=><button className={'pg-egg '+(r.owned?'pg-won':'')} key={r.id} aria-pressed={r.id===egg.id} style={{animationDelay:Math.min(i,8)*28+'ms'}} onClick={()=>choose(r.id)}>
+    <div className="pg-grid">{eggs.map((r,i)=><button className={'pg-egg '+(r.owned?'pg-won':'')} key={r.id} aria-pressed={r.id===egg.id} style={{...tint(r.bannerAccent),animationDelay:Math.min(i,8)*28+'ms'}} onClick={()=>choose(r.id)}>
       <span>{r.owned?<Check size={14}/>:<Lock size={12}/>}</span>
       <div className="pg-orb"><img src={r.iconUrl} alt=""/></div>
       <strong>{r.name}</strong><p>{r.owned?'Obtenu':r.done+' / '+r.list.length+(r.list.length===1?' quête':' quêtes')}</p>
@@ -62,7 +65,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
     </button>)}</div>
     {!eggs.length&&<p className="pg-empty">{filter===2?'Aucun Dofus enregistré. Choisis un Dofus puis « Déjà obtenu » pour compléter ta collection.':'Tous les Dofus sont réunis.'}</p>}
    </div>
-   <aside key={egg.id}>
+   <aside key={egg.id} style={tint(egg.bannerAccent)}>
     <small>{egg.category} · Niv. {egg.level}</small>
     <div className="pg-orb"><img src={egg.iconUrl} alt={egg.name}/></div>
     <h2>{egg.name}</h2><p>{egg.bonusText}</p>

@@ -161,9 +161,6 @@
 
 
 }
-.atlas-link{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
-.atlas-open{display:inline-grid;place-items:center;cursor:pointer;border:1px solid var(--ec-line);background:var(--ec-wash);color:var(--kg-accent);padding:4px;border-radius:6px;transition:box-shadow .2s,transform .18s}
-.atlas-open:hover{transform:translateY(-1px);box-shadow:0 0 10px var(--ec-line);color:var(--kg-highlight)}
 .ds-strip{flex:0 0 42px;overflow:hidden;gap:3px}
 .ds-strip>button{flex:none}
 .ds-tabs{overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;height:34px}

@@ -9,14 +9,17 @@ async function audit(i){
  const w=new BrowserWindow({show:false,frame:false,width:1180,height:780,webPreferences:{partition:'audit'+i,backgroundThrottling:false}})
  const wc=w.webContents
  wc.session.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},(_,cb)=>cb({cancel:true}))
- const js=source=>wc.executeJavaScript(source)
- const load=()=>w.loadFile(path.resolve('dist/index.html'))
+ const js=source=>wc.executeJavaScript(source).catch(err=>{throw Error(source.slice(0,110)+' '+err.message)})
+ const load=(hud=false)=>w.loadFile(path.resolve('dist/index.html'),hud?{query:{hud:'1'}}:{})
  try{
  await load()
  await js("localStorage.setItem('dodex_onboarding_completed_v1','1')")
  await load()
+ const setup=async()=>{
  await wc.insertCSS('*{animation:none!important;transition:none!important}')
  await js(`window.q=s=>document.querySelector(s);window.list=s=>[...document.querySelectorAll(s)];window.press=(s,i=0)=>{const el=list(s)[i];if(!el)throw Error(s+' '+i);el.click();return el.innerText};true`)
+ }
+ await setup()
  const click=async(s,n=0)=>{const name=await js('press('+JSON.stringify(s)+','+n+')');await wait(60);return name.split('\n')[0]}
  await click('.nav-item[title="Paramètres"]')
  const theme=await click('.theme-pill-card',i)
@@ -48,44 +51,42 @@ async function audit(i){
   if(row.accent!==accent||!row.buttons||row.overflow)throw Error(label+' '+JSON.stringify(row))
   rows.push({label,...row})
  }
- for(let n=0;n<5;n++)await scan('settings/'+await click('.dd-preferences button',n),'.dd-settings')
- for(let n=0;n<12;n++){
+ for(let n=0;n<6;n++)await scan('settings/'+await click('.dd-preferences button',n),'.dd-settings')
+ for(let n=0;n<11;n++){
   const name=await click('.dodex-sidebar .nav-item',n)
-  await wait(55)
-  if([0,6,9].includes(n)){
-   for(let j=0;j<({0:4,6:3,9:2})[n];j++){
+  await wait(140)
+  if(n===0){
+   for(let j=0;j<2;j++){
     const label=await click('.ds-page .studio-seg-tab',j)
     await scan(name+'/'+label,'.ds-page .studio-seg-tab.active')
    }
-  }else if(n===3){
-   for(let j=0;j<3;j++){
-    const label=await click('.atlas aside nav button',j)
-    await scan(name+'/'+label,'.atlas aside nav button[aria-pressed=true]')
-   }
-  }else if([1,2,5,8].includes(n)){
-   const count=[0,6,3,0,0,4,0,0,3][n]
+  }else if([1,2,4].includes(n)){
+   const count={1:7,2:3,4:4}[n]
    for(let j=0;j<count;j++){
-    const label=await click('.ec-nav>button',j)
-    await scan(name+'/'+label,'.ec-nav>button[aria-pressed=true]')
-    if(n===5&&await js("list('.ds-page button').some(b=>b.innerText==='Inspection')")){
-      await js("list('.ds-page button').find(b=>b.innerText==='Inspection').click()")
-      await wait(90)
-      for(let mode=0;mode<3;mode++){
-        const view=await click('.ec-inspect header button',mode)
-        await scan('Inspection/'+view,'.ec-inspect[open] header button[aria-pressed=true]')
+    const label=await click('.ds-page .ec-nav>button',j)
+    await scan(name+'/'+label,'.ds-page .ec-nav>button[aria-pressed=true]')
+    if(n===4 && j===1){
+     for(let k=0;k<4;k++){
+      const tool=await click('.workshop-modes .ec-nav>button',k)
+      if(k===0 && await js("list('.ds-page button').some(b=>b.innerText==='Inspection')")){
+        await js("list('.ds-page button').find(b=>b.innerText==='Inspection').click()")
+        await wait(100)
+        for(let mode=0;mode<3;mode++){
+          const view=await click('.ec-inspect header button',mode)
+          await scan('Inspection/'+view,'.ec-inspect[open] header button[aria-pressed=true]')
+        }
+        await click('.ec-inspect [aria-label=Fermer]')
       }
-      await click('.ec-inspect [aria-label=Fermer]')
+      await scan(name+'/'+tool,'.workshop-modes .ec-nav>button[aria-pressed=true]')
+     }
     }
-   }
-   if(n===5)for(let k=0;k<4;k++){
-    await click('.ec-nav .ec-trigger')
-    const label=await click('.ec-popup .ec-option',k)
-    await scan(name+'/'+label,'.ec-nav .ec-trigger.active')
    }
   }else await scan(name,'.ds-page[data-desk-page]')
  }
  await click('.nav-item[aria-label="Accueil"]')
- await click('[title^="Basculer sur le HUD"]')
+ await load(true)
+ await setup()
+ await wait(200)
  for(const [index,width,height] of [[1,300,440],[2,376,575],[0,264,228]]){
    w.setContentSize(width,height)
    const size=await click('.hud-size-btn',index)
@@ -102,7 +103,7 @@ async function audit(i){
 app.on('window-all-closed',()=>{})
 app.whenReady().then(async()=>{
  console.log(out)
- const count=Number(process.argv[2]||10)
- for(let i=0;i<count;i+=2)await Promise.all([audit(i),i+1<count?audit(i+1):null])
+ const count=Number(process.argv[2]||11)
+ for(let i=Number(process.argv[3]||0);i<count;i+=2)await Promise.all([audit(i),i+1<count?audit(i+1):null])
  app.quit()
 }).catch(e=>{console.error(e);app.exit(1)})

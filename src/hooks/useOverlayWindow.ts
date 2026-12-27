@@ -37,11 +37,17 @@ export function useOverlayWindow(showToast: (title: string, subtitle?: string, t
   }, [refreshDofusWindows, showToast]);
 
   // Deux fenêtres : « hud » ouvre la fenêtre HUD, « expanded » ramène la grande fenêtre devant.
-  // Chaque fenêtre garde son propre mode, seul le processus principal les ouvre / les focus.
+  // Hors Electron (aperçu navigateur), on bascule directement l'état local pour pouvoir tester le HUD.
   const handleModeChange = async (mode: OverlayMode) => {
-    await window.krosmoAPI?.setMode(mode);
+    if (window.krosmoAPI?.setMode) {
+      await window.krosmoAPI.setMode(mode);
+    } else {
+      setOverlayMode(mode);
+    }
   };
-  const setOwnMode = useCallback((_mode: OverlayMode) => {}, []);
+  const setOwnMode = useCallback((mode: OverlayMode) => {
+    if (!window.krosmoAPI) setOverlayMode(mode);
+  }, []);
 
   useEffect(() => {
     window.krosmoAPI?.isMaximized?.().then((m) => setIsMaximized(Boolean(m))).catch(() => {});

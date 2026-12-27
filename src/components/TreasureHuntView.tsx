@@ -10,6 +10,7 @@ import {
   TreasureHuntLineResult,
 } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
+import { CinematicBackdrop } from './CinematicMedia';
 
 interface TreasureHuntViewProps {
   onTravel: (x: number, y: number, label?: string) => void;
@@ -343,14 +344,15 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
     >
       {/* OPEN EDITORIAL HEADER IN FULL MODE (compact panel in HUD/Split-View) */}
       <div
-        className={compact ? 'dofus-panel-accent' : 'dodex-page-header'}
+        className={compact ? 'dofus-panel-accent' : 'dodex-page-header dodex-living-banner'}
         style={{
-          padding: compact ? '9px 10px' : '2px 2px 15px',
+          padding: compact ? '9px 10px' : '15px 17px',
           display: 'flex',
           flexDirection: 'column',
           gap: compact ? 7 : 12,
         }}
       >
+        {!compact && <CinematicBackdrop scene="banner-hunt" fallbackImage="banner-hunt" className="scene-hunt" embers={16} />}
         <div
           style={{
             display: 'flex',

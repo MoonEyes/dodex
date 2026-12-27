@@ -4,6 +4,8 @@ import { AppSettings, CharacterProfile, ChatMessage, DofusRoadmap, LiveQuestDeta
 import { askDofusAI, CHATGPT_USAGE_URL, PROVIDER_LABELS } from '../services/aiAssistant';
 import { getClassById } from '../data/classes';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
+import { CinematicBackdrop } from './CinematicMedia';
+import { OracleOrbFx } from './UiMicroFx';
 import { CoordChip } from './CoordChip';
 
 interface AiAssistantViewProps {
@@ -180,25 +182,12 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
   };
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
+    <div className="anim-fade-up" style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', gap: 12 }}>
+      <CinematicBackdrop scene="banner-oracle" fallbackImage="banner-oracle" className="scene-oracle" embers={20} />
       {/* Open Editorial Oracle Header */}
-      <div className="dodex-page-header" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '2px 2px 12px' }}>
+      <div className="dodex-page-header" style={{ position: 'relative', zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '4px 4px 12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'rgba(0,0,0,0.45)',
-              border: '1px solid color-mix(in srgb, var(--kg-accent) 55%, transparent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 0 16px color-mix(in srgb, var(--kg-accent) 30%, transparent)',
-            }}
-          >
-            <img src={DOFUS_UI_ICONS.oracleMagic} alt="" style={{ width: 26, height: 26, objectFit: 'contain' }} />
-          </div>
+          <OracleOrbFx busy={busy} iconUrl={DOFUS_UI_ICONS.oracleMagic} />
           <div>
             <h2 className="font-dofus" style={{ fontSize: 15, color: '#fff' }}>
               Oracle DODEX — Assistant IA
@@ -224,7 +213,7 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       </div>
 
       {/* Quick Prompts */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {QUICK_PROMPTS.map((qp) => (
           <button
             key={qp}
@@ -242,6 +231,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
       <div
         className="dofus-panel selectable"
         style={{
+          position: 'relative',
+          zIndex: 2,
           flex: 1,
           minHeight: 200,
           overflowY: 'auto',
@@ -249,6 +240,8 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: 11,
+          background: 'color-mix(in srgb, var(--kg-bg-panel) 72%, transparent)',
+          backdropFilter: 'blur(6px)',
         }}
       >
         {messages.map((m) => (

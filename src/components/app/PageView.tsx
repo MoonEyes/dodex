@@ -3,20 +3,17 @@ import type { TabId } from '../../app/types';
 import type { useAppState } from '../../hooks/useAppState';
 import type { useAppUpdates } from '../../hooks/useAppUpdates';
 import type { ActiveGuideFocus, DofusRoadmap, DofusWindowInfo, LiveQuestDetail, OverlayMode } from '../../types/dofus';
-import type { Spot } from '../atlasTerrain';
 import { HubView } from '../HubView';
 import { GuidesHubView, GuidesSubSection } from '../GuidesHubView';
 import { DungeonsView } from '../DungeonsView';
 import { StuffsView, type StudioTab } from '../StuffsView';
 import { TreasureHuntView } from '../TreasureHuntView';
-import { OcreTrackerView } from '../OcreTrackerView';
+import { ForgemagieView } from '../ForgemagieView';
 import { AiAssistantView } from '../AiAssistantView';
 import { ProfilesView } from '../ProfilesView';
 import { SettingsView } from '../SettingsView';
 import { WantedJobsView } from '../WantedJobsView';
-import { DreamsView } from '../DreamsView';
 
-const WorldAtlas = React.lazy(() => import('../WorldAtlas'));
 const ProgressView = React.lazy(() => import('../ProgressView'));
 
 type AppState = ReturnType<typeof useAppState>;
@@ -44,13 +41,11 @@ export interface PageViewProps {
   selectedBossId: string | null;
   setSelectedBossId: SetState<string | null>;
   selectedStuffId: string | null;
-  mapTarget: Spot | undefined;
-  setMapTarget: SetState<Spot | undefined>;
   lastLoadedQuest: LiveQuestDetail | null;
   pendingAiPrompt: string | null;
   setPendingAiPrompt: SetState<string | null>;
   setActiveTab: SetState<TabId>;
-  navigateTo: (target: TabId | 'beginner' | 'quests') => void;
+  navigateTo: (target: TabId | 'beginner' | 'quests' | 'ocre') => void;
   setLiveQuestModal: SetState<{ id: number; dplnSlug?: string } | null>;
   setCreatorWizardOpen: SetState<boolean>;
   setAdaptiveAmbiance: SetState<boolean>;
@@ -83,8 +78,6 @@ export function PageView({
   selectedBossId,
   setSelectedBossId,
   selectedStuffId,
-  mapTarget,
-  setMapTarget,
   lastLoadedQuest,
   pendingAiPrompt,
   setPendingAiPrompt,
@@ -148,7 +141,6 @@ export function PageView({
         onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
         onTravel={handleTravel}
         onEnterHud={() => handleModeChange('hud')}
-        onOpenExternal={handleOpenExternal}
       />
     )}
 
@@ -226,17 +218,12 @@ export function PageView({
     )}
 
     {pageId==='progress'&&<React.Suspense fallback={<p>Ouverture de la collection…</p>}>
-      <ProgressView key={activeProfile.id} profile={activeProfile} update={patch=>updateProfile(activeProfile.id,patch)}
+      <ProgressView onWanted={()=>setActiveTab('wanted')} key={activeProfile.id} profile={activeProfile} update={patch=>updateProfile(activeProfile.id,patch)}
        boss={id=>{setSelectedBossId(id);setActiveTab('dungeons')}} toggle={toggleAchievement}
        guide={id=>{
          setSelectedRoadmapId(id);setActiveCategorySeries(null);setGuideFocus({kind:'roadmap',roadmapId:id});
          updateProfile(activeProfile.id,{activeRoadmapId:id});setGuidesSection('active');setActiveTab('dofus');
        }}/>
-    </React.Suspense>}
-    {pageId==='atlas'&&<React.Suspense fallback={<p>Ouverture de la carte…</p>}>
-      <WorldAtlas character={activeProfile} guide={activeRoadmap} consume={()=>setMapTarget(undefined)} key={activeProfile.id} profile={activeProfile.id} target={mapTarget} onTravel={handleTravel}
-        onBoss={id=>{setSelectedBossId(id);setActiveTab('dungeons')}}
-        onQuest={id=>setLiveQuestModal({id})}/>
     </React.Suspense>}
     {pageId === 'hunt' && (
       <TreasureHuntView
@@ -245,22 +232,10 @@ export function PageView({
       />
     )}
 
-    {pageId === 'ocre' && (
-      <OcreTrackerView
-        profile={activeProfile}
-        onTravel={handleTravel}
-      />
-    )}
+    {pageId === 'fm' && <ForgemagieView />}
 
     {pageId === 'wanted' && (
       <WantedJobsView
-        profile={activeProfile}
-        onTravel={handleTravel}
-      />
-    )}
-
-    {pageId === 'dreams' && (
-      <DreamsView
         profile={activeProfile}
         onTravel={handleTravel}
       />

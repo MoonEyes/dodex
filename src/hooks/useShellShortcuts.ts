@@ -42,7 +42,6 @@ export function useShellShortcuts({
   useEffect(() => {
     const tabByKey: Record<string, AnyNavTarget> = {
       '0': 'progress',
-      '9': 'atlas',
       '1': 'hub',
       '2': 'dofus',
       '3': 'dungeons',

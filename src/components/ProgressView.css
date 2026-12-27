@@ -1,20 +1,22 @@
 .pg{--jewel:var(--kg-accent);--gold:var(--kg-bright);--rim:color-mix(in srgb,var(--kg-accent) 17%,transparent);color:var(--kg-text);font-size:12px;container-type:inline-size;padding-bottom:24px}
 .pg header,.pg aside,.pg article,.pg-egg{position:relative;isolation:isolate;border:1px solid var(--rim);border-radius:16px;background:linear-gradient(140deg,var(--kg-bg-elevated),var(--kg-bg-panel) 80%);overflow:hidden}
 .pg header{display:flex;align-items:center;gap:22px;padding:24px;background:radial-gradient(ellipse at 9% 120%,color-mix(in srgb,var(--kg-accent) 13%,transparent),transparent 58%),linear-gradient(112deg,var(--kg-bg-elevated),var(--kg-bg-panel));border-color:color-mix(in srgb,var(--kg-accent) 32%,transparent)}
+.pg header>*:not(.cinema-stage){position:relative;z-index:2}
 .pg header:before,.pg-egg:before,.pg aside:before,.pg article:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--jewel) 16%,transparent),transparent 74%);transition:opacity .28s}
 .pg header:before{background:radial-gradient(circle,color-mix(in srgb,var(--kg-accent) 54%,transparent) 1px,transparent 1.4px) 0 0/123px 71px,radial-gradient(circle,color-mix(in srgb,var(--kg-accent) 27%,transparent) .7px,transparent 1px) 7px 21px/52px 63px;animation:pgStars 20s linear infinite}
 .pg h2{font-size:clamp(20px,2.4vw,32px);line-height:1.15;letter-spacing:-.04em;margin:5px 0;overflow-wrap:anywhere}
 .pg p,.pg footer{color:var(--kg-text-muted);line-height:1.5;font-size:11.5px;margin:6px 0}
 .pg small{color:var(--gold);font-size:10px;font-weight:700;letter-spacing:1.25px;text-transform:uppercase;display:flex;gap:6px;align-items:center}
 .pg button{cursor:pointer;color:inherit;font:inherit}
-.pg-seal,.pg-medal{display:grid;place-items:center;flex:none;color:var(--gold);width:88px;height:88px;border-radius:50%;background:conic-gradient(var(--kg-bright) var(--angle),var(--kg-tint) 0);box-shadow:0 0 26px color-mix(in srgb,var(--kg-accent) 16%,transparent);outline:1px solid color-mix(in srgb,var(--kg-accent) 38%,transparent);outline-offset:5px}
+.pg-seal,.pg-medal{position:relative;display:grid;place-items:center;flex:none;color:var(--gold);width:88px;height:88px;border-radius:50%;background:conic-gradient(var(--kg-bright) var(--angle),var(--kg-tint) 0);box-shadow:0 0 26px color-mix(in srgb,var(--kg-accent) 22%,transparent);outline:1px solid color-mix(in srgb,var(--kg-accent) 38%,transparent);outline-offset:5px}
+.pg-seal::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:1.5px solid transparent;border-top-color:color-mix(in srgb,var(--kg-accent) 85%,transparent);border-right-color:color-mix(in srgb,var(--kg-highlight) 55%,transparent);pointer-events:none;animation:ecPortalSpinCw 15s linear infinite}
 .pg-seal span{width:calc(100% - 6px);height:calc(100% - 6px);border-radius:50%;background:radial-gradient(circle at 50% 95%,color-mix(in srgb,var(--kg-accent) 45%,var(--kg-bg-panel)),var(--kg-bg-panel) 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:26px;font-weight:800}
 .pg-id{flex:1;min-width:145px;max-width:380px}
 .pg-meter{height:4px;background:#fff1;border-radius:10px;margin:10px 0 4px;overflow:hidden}
 .pg-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--jewel),var(--kg-highlight));transition:width .5s ease}
 .pg-summary,.pg-tools,.pg-switch,.pg-boss,.pg-actions{display:flex;gap:7px;align-items:center}
 .pg-summary{flex:1;justify-content:center}
-.pg-summary button,.pg-goal,.pg-switch button,.pg-tools input,.pg-tools select{background:var(--kg-bg-panel);border:1px solid var(--rim);border-radius:11px;padding:12px;color:var(--kg-text-muted);transition:background .22s,border-color .22s,transform .25s}
+.pg-summary button,.pg-goal,.pg-switch button,.pg-tools input,.pg-tools select{background:rgba(5,5,9,0.74);backdrop-filter:blur(8px);border:1px solid var(--rim);border-radius:11px;padding:12px;color:var(--kg-text-muted);transition:background .22s,border-color .22s,transform .25s}
 .pg-summary button{display:grid;gap:6px;justify-items:center;flex:1;max-width:140px;font-size:11px}
 .pg-summary svg,.pg-won .pg-boss,.pg-won .dofus-btn,.pg-badge .dofus-btn[aria-pressed=true]{color:var(--gold)}
 .pg-summary strong{font-size:22px;color:var(--kg-text)}

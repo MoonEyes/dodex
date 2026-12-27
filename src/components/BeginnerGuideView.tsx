@@ -141,9 +141,9 @@ const LessonVisualSchematic: React.FC<{ lessonId: BeginnerLesson['id'] }> = ({ l
   if (lessonId === 'stuff') {
     const brackets = [
       { lvl: 'Niv. 20', name: 'Aventurier / Bouftou', ap: '6 PA / 3 PM', icon: DOFUS_UI_ICONS.adventurerHat },
-      { lvl: 'Niv. 60', name: 'Gelano + Caracoiffe', ap: '8–9 PA / 4 PM', icon: 'https://api.dofusdb.fr/img/items/9001.png' },
+      { lvl: 'Niv. 60', name: 'Gelano + Caracoiffe', ap: '8–9 PA / 4 PM', icon: './media/icons/items/9001.png' },
       { lvl: 'Niv. 110', name: 'Trophées Remueur/Nomade', ap: '11 PA / 6 PM', icon: DOFUS_UI_ICONS.trophyGold },
-      { lvl: 'Niv. 150', name: 'Frigost / Chêne Mou', ap: '11 PA / 6 PM', icon: 'https://api.dofusdb.fr/img/items/16349.png' },
+      { lvl: 'Niv. 150', name: 'Frigost / Chêne Mou', ap: '11 PA / 6 PM', icon: './media/icons/items/16349.png' },
       { lvl: 'Niv. 200', name: 'Endgame + Exos + Dofus', ap: '11–12 PA / 6 PM', icon: DOFUS_UI_ICONS.guidesDofus },
     ];
     return (

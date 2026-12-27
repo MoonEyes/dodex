@@ -5,6 +5,7 @@ import { SectionNav } from './EclipseNav';
 import './HubView.css';
 import { EnergyField } from './LivingFx';
 import { CinematicBackdrop } from './CinematicMedia';
+import { PortalFxCanvas } from './UiMicroFx';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Calendar, Pin, Egg, ScrollText, Shield } from 'lucide-react';
 import { CheckCircle2, Circle, Compass, Flame, PanelRight, Sparkles, Swords } from './DofusGlyphs';
@@ -19,7 +20,6 @@ import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
-import { PortalsWidget } from './PortalsWidget';
 import { addItemsToShoppingList } from '../services/shoppingList';
 
 interface HubViewProps {
@@ -29,14 +29,13 @@ interface HubViewProps {
   activeRoadmap: DofusRoadmap;
   guideFocus: ActiveGuideFocus;
   dofusWindows: DofusWindowInfo[];
-  onNavigate: (tab: 'progress' | 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'dreams' | 'ai' | 'profiles' | 'settings') => void;
+  onNavigate: (tab: 'progress' | 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
   onResumeActiveGuide: () => void;
   onFollowInHud: (focus: ActiveGuideFocus) => void;
   onOpenLiveQuest: (questId: number) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onEnterHud: () => void;
-  onOpenExternal?: (url: string) => void;
 }
 
 export const HubView: React.FC<HubViewProps> = ({
@@ -51,10 +50,10 @@ export const HubView: React.FC<HubViewProps> = ({
   onOpenLiveQuest,
   onTravel,
   onEnterHud,
-  onOpenExternal,
 }) => {
-  const [routineTab, setRoutineTab] = useState<'almanax' | 'dailies' | 'portals' | 'zaaps'>('almanax');
+  const [routineTab, setRoutineTab] = useState<'almanax' | 'zaaps'>('almanax');
   const [angle, turn] = useState(1);
+  const [portalBoosted, setPortalBoosted] = useState(false);
   const look = React.useMemo(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('dodex_player_look_'+profile.id) || 'null');
@@ -146,7 +145,9 @@ export const HubView: React.FC<HubViewProps> = ({
           <CinematicBackdrop scene="hero-eclipse" fallbackImage="hero-eclipse" className="scene-hero" />
           <EnergyField variant="hero"/>
           <div className="ec-orbit">
-            <div className="ec-disc" aria-hidden="true"/>
+            <div className={`ec-disc ${portalBoosted ? 'is-boosted' : ''}`} aria-hidden="true">
+              <PortalFxCanvas boosted={portalBoosted} />
+            </div>
             <DofusUnityCanvas classId={profile.classId} gender={profile.gender} faceIndex={look?.faceIndex ?? 0}
               colors={look?.colors ?? getOfficialUnityColors(profile.classId,profile.gender)}
               extraSkins={getWearableUnitySkins(look?.cosmetics ?? {})} direction={angle}
@@ -157,14 +158,27 @@ export const HubView: React.FC<HubViewProps> = ({
             <small>{cls.name} · Niv. {profile.level} · {profile.server} · Rang {rank}{badgeTitle?' · '+badgeTitle:''}</small>
             <h1 className="font-dofus">Bienvenue, {profile.name}</h1>
             <p>{dofusWindows.length ? 'Dofus ouvert' : 'Dofus hors ligne'} · {profile.pinnedQuestIds.length === 0 ? 'Aucune quête épinglée' : profile.pinnedQuestIds.length === 1 ? '1 quête épinglée' : profile.pinnedQuestIds.length + ' quêtes épinglées'}</p>
-            <button type="button" className="ec-resume" onClick={onResumeActiveGuide}>
+            <button
+              type="button"
+              className="ec-resume"
+              onClick={onResumeActiveGuide}
+              onMouseEnter={() => setPortalBoosted(true)}
+              onMouseLeave={() => setPortalBoosted(false)}
+            >
               <span className="ec-resume-kicker">Reprendre ma quête · {activeRoadmap.name}</span>
               <strong>{guideFocus.kind==='category'?guideFocus.categoryName:nextQuest?.name ?? 'Parcours terminé'}</strong>
               <span className="dofus-progress-track"><span className="dofus-progress-fill" style={{ width: Math.max(4, pctActive) + '%' }}/></span>
               <small>{doneActive}/{allActiveQuests.length} quêtes · {pctActive}%</small>
             </button>
             <div>
-              <button className="dofus-btn dofus-btn-primary" onClick={onStudio}><Shield size={14}/> Studio 3D</button>
+              <button
+                className="dofus-btn dofus-btn-primary"
+                onClick={onStudio}
+                onMouseEnter={() => setPortalBoosted(true)}
+                onMouseLeave={() => setPortalBoosted(false)}
+              >
+                <Shield size={14}/> Atelier 3D
+              </button>
               <button className="dofus-btn" onClick={onEnterHud}><PanelRight size={14}/> Mode HUD</button>
             </div>
           </div>
@@ -350,15 +364,13 @@ export const HubView: React.FC<HubViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <Compass size={14} style={{ color: 'var(--kg-accent)' }} />
             <span className="font-dofus" style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>
-              Routine & Monde des Douze
+              Aujourd’hui
             </span>
           </div>
           <SectionNav label="Routine">
             {(
               [
-                { id: 'almanax' as const, label: 'Almanax 7j', icon: DOFUS_UI_ICONS.roseDesSables },
-                { id: 'dailies' as const, label: 'Quotidiennes', icon: DOFUS_UI_ICONS.questsScroll },
-                { id: 'portals' as const, label: 'Portails', icon: DOFUS_UI_ICONS.orichor },
+                { id: 'almanax' as const, label: 'Almanax & quêtes', icon: DOFUS_UI_ICONS.roseDesSables },
                 { id: 'zaaps' as const, label: 'Zaaps Favoris', icon: DOFUS_UI_ICONS.zaapPortal },
               ] as const
             ).map((t) => (
@@ -525,12 +537,7 @@ export const HubView: React.FC<HubViewProps> = ({
         )}
 
         {/* SUBTAB 2: QUOTIDIENNES */}
-        {routineTab === 'dailies' && <DailiesTracker profileId={profile.id} onTravel={onTravel} />}
-
-        {/* SUBTAB 3: PORTAILS DIMENSIONNELS */}
-        {routineTab === 'portals' && (
-          <PortalsWidget server={profile.server} onTravel={onTravel} onOpenExternal={onOpenExternal} />
-        )}
+        {routineTab === 'almanax' && <DailiesTracker profileId={profile.id} onTravel={onTravel} />}
 
         {/* SUBTAB 4: ZAAPS FAVORIS */}
         {routineTab === 'zaaps' && (
@@ -549,10 +556,7 @@ export const HubView: React.FC<HubViewProps> = ({
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('wanted')}>
-                <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Avis & Brisage
-              </button>
-              <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('dreams')}>
-                <img src={DOFUS_UI_ICONS.songesInfinis} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Songes 200
+                <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Avis de recherche
               </button>
               <button type="button" className="dofus-btn" style={{ padding: '4px 9px', fontSize: 10.5 }} onClick={() => onNavigate('hunt')}>
                 <img src={DOFUS_UI_ICONS.treasureChest} alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> Chasse au Trésor
@@ -581,14 +585,14 @@ export const HubView: React.FC<HubViewProps> = ({
           },
           {
             title: 'Équipements',
-            desc: `Studio Unity 3D, ${META_STUFFS.length} builds meta & Forgemagie`,
+            desc: `Studio Unity 3D, ${META_STUFFS.length} builds et apparences`,
             img: DOFUS_UI_ICONS.equipmentShield,
             accent: '#A855F7',
             tab: 'stuffs' as const,
           },
           {
-            title: 'Farm & Ocre',
-            desc: 'Chasse au Trésor, 286 Archis Ocre, Avis & Songes 200',
+            title: 'Dofus Ocre',
+            desc: 'Suivre les captures de l’Éternelle Moisson',
             img: DOFUS_UI_ICONS.dofusOcre,
             accent: 'var(--kg-secondary)',
             tab: 'ocre' as const,

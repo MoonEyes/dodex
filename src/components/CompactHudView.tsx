@@ -2,8 +2,9 @@ import { FilterGroup } from './EclipseNav';
 import { NavRailCrest } from './NavRailCrest';
 import './Companion.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, ChevronUp, ExternalLink, Eye, ListChecks, Lock, Maximize2, PanelLeft, Pause, Play, RotateCcw, Search, Timer, Unlock, X, Zap } from 'lucide-react';
+import { Award, ChevronUp, ExternalLink, Eye, ListChecks, Lock, Maximize2, PanelLeft, Pause, Play, RotateCcw, Search, Timer, Unlock, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Loader2, PanelRight, Sparkles } from './DofusGlyphs';
+import { isSfxEnabled, toggleSfx } from '../services/uiSound';
 import {
   ActiveGuideFocus,
   CharacterProfile,
@@ -20,7 +21,6 @@ import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { getClassById } from '../data/classes';
-import { DOFUS_ZAAPS } from '../data/zaaps';
 import {
   fetchAllDungeons,
   fetchDungeonLiveDetail,
@@ -44,7 +44,7 @@ import { useShoppingList } from '../services/shoppingList';
 
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
-export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps';
+export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff';
 
 interface CompactHudViewProps {
   profile: CharacterProfile;
@@ -105,6 +105,12 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
     window.krosmoAPI?.setHudSizePreset?.(sizePreset);
   }, [sizePreset]);
   const [showOpacityPopover, setShowOpacityPopover] = useState(false);
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
+  useEffect(() => {
+    const onSfx = (e: Event) => setSfxOn(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('dodex:sfx-changed', onSfx);
+    return () => window.removeEventListener('dodex:sfx-changed', onSfx);
+  }, []);
   const [seriesDrawerOpen, setSeriesDrawerOpen] = useState(false);
   const [showSeriesPicker, setShowSeriesPicker] = useState(false);
 
@@ -137,7 +143,6 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const [selectedLiveDungeon, setSelectedLiveDungeon] = useState<LiveDungeonSummary | null>(null);
   const [liveDungeonDetail, setLiveDungeonDetail] = useState<LiveDungeonDetail | null>(null);
   const [loadingHudDungeon, setLoadingHudDungeon] = useState(false);
-  const [zaapFilter, setZaapFilter] = useState('');
 
   useEffect(() => {
     localStorage.setItem('dodex_hud_autochain', autoChainTravel ? '1' : '0');
@@ -418,11 +423,6 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const normalizeText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const localSeries=seriesPickerOptions.filter(o=>!o.value.startsWith('cat:') && normalizeText(o.label).includes(normalizeText(hudQuestQuery)))
     .sort((a,b)=>Number(b.value===seriesMeta.pickerValue)-Number(a.value===seriesMeta.pickerValue));
-  const filteredZaaps = DOFUS_ZAAPS.filter(
-    (z) =>
-      normalizeText(z.name).includes(normalizeText(zaapFilter)) ||
-      normalizeText(z.region).includes(normalizeText(zaapFilter))
-  );
 
   const bossOptions: PickerOption[] = DUNGEON_BOSSES.map((b) => ({
     value: b.id,
@@ -439,11 +439,10 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               { id: 'boss' as HudSubTab, label: 'Boss', img: DOFUS_UI_ICONS.dungeonKey, fx: 'nav-fx-key' },
               { id: 'cart' as HudSubTab, label: 'HDV', img: DOFUS_UI_ICONS.hdvBourse, badge: cartCount, fx: 'nav-fx-coin' },
               { id: 'stuff' as HudSubTab, label: 'Stuff', img: DOFUS_UI_ICONS.equipmentShield, fx: 'nav-fx-shield' },
-              { id: 'zaaps' as HudSubTab, label: 'Zaaps', img: DOFUS_UI_ICONS.zaapPortal, fx: 'nav-fx-egg' },
             ] as { id: HudSubTab; label: string; img: string; badge?: number; fx: string }[];
   const isMicro = sizePreset === 'micro';
   const tool=isMicro?'guide':subTab;
-  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte'}[tool];
+  const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Atelier 3D',boss:'Donjon'}[tool];
   const expandTool=()=>tool==='guide'?onOpenInGuides(guideFocus):
     onExpand(tool,selectedLiveDungeon?'live:'+selectedLiveDungeon.id:bossId);
 
@@ -464,7 +463,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         style={{
           padding: isMicro ? '4px 6px' : '5px 7px',
           gap: 5,
-          background: 'rgba(6, 7, 11, 0.92)',
+          background: 'var(--kg-bg-panel)',
           borderBottom: '1px solid rgba(255,255,255,0.06)',
         }}
       >
@@ -536,6 +535,28 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
           )}
 
           <div className="titlebar-pill" style={{ padding: 1 }}>
+            {!isMicro && (
+              <button
+                type="button"
+                className={`dofus-btn-icon ${farmOpen || farmRunning ? 'active' : ''}`}
+                style={{ width: 20, height: 20 }}
+                onClick={() => setFarmOpen((v) => !v)}
+                title={farmOpen ? 'Masquer le chrono farm' : 'Chrono Farm (Kamas/h & Combats/h)'}
+              >
+                <Timer size={10} />
+              </button>
+            )}
+            {!isMicro && (
+              <button
+                type="button"
+                className={`dofus-btn-icon ${sfxOn ? 'active' : ''}`}
+                style={{ width: 20, height: 20 }}
+                onClick={() => setSfxOn(toggleSfx())}
+                title={sfxOn ? 'Couper les micro-sons UI' : 'Activer les micro-sons UI'}
+              >
+                {sfxOn ? <Volume2 size={10} /> : <VolumeX size={10} />}
+              </button>
+            )}
             <button
               type="button"
               className={`dofus-btn-icon ${showOpacityPopover ? 'active' : ''}`}
@@ -559,7 +580,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               className="dofus-btn-icon"
               style={{ width: 20, height: 20 }}
               onClick={expandTool}
-              title={fullName+" · Ouvrir en grand"}
+              title={fullName + ' · Ouvrir en grand'}
             >
               <Maximize2 size={10} />
             </button>
@@ -804,20 +825,21 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                       <button
                         type="button"
+                        className="hud-series-icon-well"
                         onClick={() => {if(isMicro){setSubTab("guide");applySizePreset("compact")} setShowSeriesPicker(v=>isMicro || !v)}}
                         title={isMicro ? 'Changer de série en taille S' : 'Cliquer pour changer de série de quêtes'}
                         style={{
-                          width: isMicro ? 26 : 32,
-                          height: isMicro ? 26 : 32,
-                          borderRadius: 9,
-                          background: 'radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--hud-accent) 26%, transparent), rgba(5,6,10,0.92))',
-                          border: '1px solid color-mix(in srgb, var(--hud-accent) 45%, transparent)',
+                          width: isMicro ? 26 : 34,
+                          height: isMicro ? 26 : 34,
+                          borderRadius: 10,
+                          background: 'radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--hud-accent) 28%, transparent), var(--kg-bg-base))',
+                          border: '1px solid color-mix(in srgb, var(--hud-accent) 48%, transparent)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
                           cursor: isMicro ? 'default' : 'pointer',
-                          boxShadow: '0 4px 12px color-mix(in srgb, var(--hud-accent) 22%, transparent)',
+                          boxShadow: '0 4px 14px color-mix(in srgb, var(--hud-accent) 24%, transparent)',
                         }}
                       >
                         <img
@@ -1535,53 +1557,6 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
           </div>
         )}
-
-        {/* TAB 7: ZAAPS */}
-        {!isMicro && subTab === 'zaaps' && (
-          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="dd-caption">Accès rapides</div>
-            <div className="dd-places">
-              {([{x:-32,y:-55,name:'HDV Bonta'},{x:-25,y:36,name:'HDV Brâkmar'},{x:-4,y:-24,name:'Almanax'},{x:-25,y:-36,name:'Malle'},{x:-30,y:-57,name:'Atelier FM'}]).map(p=>
-                <div key={p.name}><strong>{p.name}</strong><CoordChip {...p} label={p.name} onTravel={onTravel} compact/></div>)}
-            </div>
-            <div className="dd-caption">Zaaps <b>{filteredZaaps.length}</b></div>
-            <input
-              type="text"
-              className="dofus-input"
-              style={{ padding: '5px 8px', fontSize: 11 }}
-              placeholder="Nom ou région…"
-              value={zaapFilter}
-              onChange={(e) => setZaapFilter(e.target.value)}
-            />
-            {!filteredZaaps.length && <small>Aucun zaap trouvé.</small>}
-            {filteredZaaps.map((z) => (
-              <button
-                className="dd-card dd-zaap" key={`${z.x},${z.y}`}
-                type="button"
-                onClick={() => onTravel(z.x, z.y, z.name)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '5px 8px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  background: 'rgba(255,255,255,0.03)',
-                  color: '#fff',
-                  fontSize: 10.5,
-                  cursor: 'pointer',
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <strong>{z.name}</strong><small>{z.region}</small>
-                </span>
-                <span className="font-mono-coord" style={{ color: 'var(--kg-accent)', fontWeight: 700, fontSize: 10 }}>
-                  [{z.x},{z.y}]
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* COLLAPSIBLE FARM SESSION TRACKER */}
@@ -1591,7 +1566,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
           style={{
             padding: '7px 9px',
             borderTop: '1px solid rgba(255,255,255,0.065)',
-            background: 'rgba(10, 10, 16, 0.96)',
+            background: 'var(--kg-bg-panel)',
             display: 'flex',
             flexDirection: 'column',
             gap: 6,

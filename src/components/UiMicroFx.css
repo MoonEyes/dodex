@@ -1,0 +1,309 @@
+/* ==========================================
+   REAL-TIME GPU UI MICRO-FX
+   (WebGL Eclipse Portal, Liquid Gold CTAs, Elemental Dofus Auras, Click Sparks, Oracle Orb)
+   ========================================== */
+
+/* 1. WebGL Molten Eclipse Portal inside .ec-disc */
+.portal-fx-host {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.portal-fx-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+}
+
+/* Reactive Portal Boost when hovering Hero CTAs */
+.ec-disc.is-boosted {
+  box-shadow:
+    -3px 2px 6px var(--kg-highlight),
+    -6px 4px 28px color-mix(in srgb, var(--kg-accent) 92%, transparent),
+    0 0 92px color-mix(in srgb, var(--kg-accent) 48%, transparent),
+    inset 0 0 34px color-mix(in srgb, var(--kg-secondary) 42%, transparent) !important;
+  transition: box-shadow 0.32s ease;
+}
+
+.ec-disc.is-boosted::before {
+  animation-duration: 6.5s !important;
+}
+
+/* Engraved RPG Milestone Notches & Ambient Rim on Progress Tracks (looks crisp even at 0%!) */
+.dofus-progress-track {
+  position: relative;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent calc(20% - 1px),
+      rgba(255, 255, 255, 0.14) calc(20% - 1px),
+      rgba(255, 255, 255, 0.14) 20%
+    ),
+    linear-gradient(180deg, rgba(2, 2, 5, 0.92), rgba(14, 14, 20, 0.85)) !important;
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 20%, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 10px color-mix(in srgb, var(--kg-accent) 8%, transparent);
+}
+
+/* 2. Liquid Molten Gold Flow inside Primary Action Buttons */
+@keyframes liquidGoldFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+html:not(.ec-lite) .dofus-btn.dofus-btn-primary {
+  background-image: linear-gradient(
+    115deg,
+    var(--kg-accent) 0%,
+    color-mix(in srgb, var(--kg-highlight, #ffffff) 48%, var(--kg-accent)) 28%,
+    var(--kg-accent) 52%,
+    color-mix(in srgb, var(--kg-secondary) 38%, var(--kg-accent)) 78%,
+    var(--kg-accent) 100%
+  );
+  background-size: 240% 240%;
+  animation: liquidGoldFlow 6.5s ease-in-out infinite;
+  box-shadow:
+    0 4px 16px color-mix(in srgb, var(--kg-accent) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+html:not(.ec-lite) .dofus-btn.dofus-btn-primary:hover {
+  animation-duration: 2.6s;
+  box-shadow:
+    0 6px 24px color-mix(in srgb, var(--kg-accent) 52%, transparent),
+    0 0 16px color-mix(in srgb, var(--kg-highlight, #fff) 24%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* 3. Elemental Swirling Vortex Auras behind Every Dofus Egg */
+@keyframes elementalAuraSpin {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.08);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+html:not(.ec-lite) .pg-orb::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    color-mix(in srgb, var(--jewel, var(--kg-accent)) 68%, transparent) 55deg,
+    color-mix(in srgb, #ffffff 42%, var(--jewel, var(--kg-accent))) 85deg,
+    transparent 150deg,
+    color-mix(in srgb, var(--jewel, var(--kg-accent)) 45%, transparent) 240deg,
+    transparent 310deg
+  );
+  filter: blur(5px);
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  animation: elementalAuraSpin 4.2s linear infinite;
+}
+
+html:not(.ec-lite) .pg-egg:hover .pg-orb::after,
+html:not(.ec-lite) .pg-egg[aria-pressed='true'] .pg-orb::after,
+html:not(.ec-lite) .pg aside .pg-orb::after {
+  opacity: 0.85;
+}
+
+html:not(.ec-lite) .dofus-gallery-pedestal {
+  position: relative;
+}
+
+html:not(.ec-lite) .dofus-gallery-pedestal::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 14px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--dofus-glow, color-mix(in srgb, var(--kg-accent) 55%, transparent)) 75deg,
+    transparent 165deg,
+    var(--dofus-glow, color-mix(in srgb, var(--kg-accent) 40%, transparent)) 260deg,
+    transparent 340deg
+  );
+  filter: blur(6px);
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+  animation: elementalAuraSpin 3.8s linear infinite;
+}
+
+html:not(.ec-lite) .dofus-gallery-card:hover .dofus-gallery-pedestal::after {
+  opacity: 0.92;
+}
+
+/* 4. Live Arcane Eclipse Energy Orb for Oracle IA */
+@keyframes oracleOrbCw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes oracleOrbCcw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes oracleCorePulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+.oracle-orb-fx {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 45% 40%, color-mix(in srgb, var(--kg-secondary) 24%, #09070f), #030306 78%);
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 52%, transparent);
+  box-shadow:
+    0 0 20px color-mix(in srgb, var(--kg-accent) 34%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--kg-secondary) 32%, transparent);
+  flex-shrink: 0;
+}
+
+.oracle-orb-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.oracle-orb-ring.outer {
+  inset: -4px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--kg-accent);
+  border-right-color: var(--kg-highlight, #ffffff);
+  border-bottom-color: var(--kg-secondary);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--kg-accent) 70%, transparent));
+  animation: oracleOrbCw 6s linear infinite;
+}
+
+.oracle-orb-ring.inner {
+  inset: 2px;
+  border: 1px dashed color-mix(in srgb, var(--kg-secondary) 65%, transparent);
+  animation: oracleOrbCcw 9s linear infinite;
+}
+
+.oracle-orb-core {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--kg-accent) 42%, transparent), transparent 72%);
+  filter: blur(4px);
+  animation: oracleCorePulse 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.oracle-orb-icon {
+  position: relative;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--kg-accent) 65%, transparent));
+}
+
+.oracle-orb-fx.is-busy .oracle-orb-ring.outer {
+  animation-duration: 1.4s;
+}
+
+.oracle-orb-fx.is-busy .oracle-orb-ring.inner {
+  animation-duration: 2.1s;
+}
+
+.oracle-orb-fx.is-busy .oracle-orb-core {
+  animation-duration: 0.75s;
+}
+
+/* 5. Click Spark Burst Particles on Primary Action Buttons */
+@keyframes fxClickRingOut {
+  0% {
+    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes fxClickSparkFly {
+  0% {
+    transform: translate(-50%, -50%) scale(1.1) rotate(45deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.15) rotate(210deg);
+    opacity: 0;
+  }
+}
+
+.fx-click-burst {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.fx-click-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--kg-highlight, #ffffff);
+  box-shadow: 0 0 12px var(--kg-accent);
+  animation: fxClickRingOut 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-click-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4.5px;
+  height: 4.5px;
+  background: var(--kg-highlight, #ffffff);
+  box-shadow: 0 0 8px 1.5px var(--kg-accent);
+  animation: fxClickSparkFly var(--dur, 0.52s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-click-spark.secondary {
+  background: var(--kg-secondary);
+  box-shadow: 0 0 8px 1.5px var(--kg-secondary);
+}

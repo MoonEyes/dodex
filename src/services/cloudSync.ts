@@ -135,7 +135,6 @@ export interface CloudCommunityBuildRow {
   title: string;
   description: string;
   visibility: 'public' | 'private';
-  likes: number;
   payload: any;
   created_at: string;
 }
