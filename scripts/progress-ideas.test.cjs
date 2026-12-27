@@ -227,11 +227,13 @@ const flat = (v) => Array(400).fill(v);
 const slot = (v, qty) => ({ print: flat(v), icon: '', qty });
 
 const none = () => ({ id: null, guesses: [] });
+// Tests des totaux et corrections uniquement : la correspondance est une preuve fournie par le lecteur de grille.
+const proved = (stacks, slots, pairs) => icons.applySlotMatches(stacks, slots, none, new Map(pairs)).stacks;
 
 test('piles additionnées, défilement non compté deux fois, quantité illisible à vérifier', () => {
   const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
   let stacks = icons.addSlots([], [slot(10, 5), slot(10, 7), slot(100, null), slot(100, 2)], none);
-  stacks = icons.addSlots(stacks, [slot(10, 5), slot(200, 1)], none);
+  stacks = proved(stacks, [slot(10, 5), slot(200, 1)], [[0, 0]]);
   assert.deepEqual(stacks.map((s) => s.qty), [5, 7, null, 2, 1]);
   assert.equal(new Set(stacks.map((s) => s.key)).size, 5);
   const named = stacks.map((s) => ({ ...s, itemId: s.print[0] === 10 ? 1 : s.print[0] === 100 ? 2 : null }));
@@ -245,9 +247,9 @@ test('10 et une pile illisible donnent « au moins 10 », jamais 10 ni 11 tout c
   assert.deepEqual(itemsOf(partial), [{ id: 1, name: 'Bois', qty: 10, atLeast: true }]);
   // Une seule des deux piles revue après défilement ne rend pas le total exact
   assert.equal(itemsOf(icons.addSlots(partial, [slot(10, 10)], none))[0].atLeast, true);
-  assert.deepEqual(itemsOf(icons.addSlots(partial, [slot(10, 10), slot(10, 4)], none)), [{ id: 1, name: 'Bois', qty: 14 }]);
+  assert.deepEqual(itemsOf(proved(partial, [slot(10, 10), slot(10, 4)], [[0, 0], [1, 1]])), [{ id: 1, name: 'Bois', qty: 14 }]);
   const fixed = [{ ...partial[0], qty: 13, atLeast: false, edited: true }, { ...partial[1], removed: true }];
-  assert.deepEqual(itemsOf(icons.addSlots(fixed, [slot(10, 10), slot(10, null)], none)), [{ id: 1, name: 'Bois', qty: 13 }]);
+  assert.deepEqual(itemsOf(proved(fixed, [slot(10, 10), slot(10, null)], [[0, 0], [1, 1]])), [{ id: 1, name: 'Bois', qty: 13 }]);
   assert.deepEqual(itemsOf(icons.addSlots([], [slot(10, null)], none)), [{ id: 1, name: 'Bois' }]);
   const [idea] = findCrafts([[9, 1, [1], [5]]], new Map([[1, 10]]), 3, new Set([1]));
   assert.deepEqual([idea.times, idea.unsure], [2, true]);
@@ -267,7 +269,7 @@ test('aucune icône n’est demandée à DofusDB sans le choix du joueur', () =>
 
 test('une correction ou un retrait du joueur résiste aux lectures suivantes', () => {
   const [first, second] = icons.addSlots([], [slot(10, 50), slot(100, 3)], none);
-  const stacks = icons.addSlots([{ ...first, qty: 5, edited: true, itemId: 1 }, { ...second, itemId: 2, removed: true }], [slot(10, 50), slot(100, 3)], none);
+  const stacks = proved([{ ...first, qty: 5, edited: true, itemId: 1 }, { ...second, itemId: 2, removed: true }], [slot(10, 50), slot(100, 3)], [[0, 0], [1, 1]]);
   assert.equal(stacks.length, 2);
   const small = { items: [[1, 'Bois', 5], [2, 'Fer', 6]] };
   assert.deepEqual(icons.stacksToItems(stacks, small).map((i) => [i.name, i.qty]), [['Bois', 5]]);

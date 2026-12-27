@@ -1,5 +1,5 @@
-import type { CaptureSlot, OwnedItem } from '../types/dofus';
-import type { CaptureCatalog } from './captureImport';
+import type { CaptureGrid, CaptureSlot, OwnedItem } from '../types/dofus';
+import type { CaptureCatalog, StorageRole } from './captureImport';
 // Numéros d'icônes que leur empreinte ne départage pas (images identiques, ou runes qui ne diffèrent que par
 // un signe sous la quantité). Calculés hors de l'application sur les icônes publiques de DofusDB ; aucune image ici.
 import * as lookalikeIcons from '../data/lookalikeIcons.json';
@@ -33,6 +33,8 @@ export interface IconStack {
   sameAs?: number;
   /** Quantité saisie par le joueur : les lectures suivantes ne la changent plus. */
   edited?: boolean;
+  /** Pile ressemblante conservée parce que la continuité de la grille n'est pas prouvée. */
+  unproven?: number[];
   /** Retirée par le joueur : gardée pour ne pas réapparaître à la lecture suivante. */
   removed?: boolean;
 }
@@ -61,15 +63,13 @@ const FINE = { sure: 5.5, like: 45, clear: 4 };
 const OLD = { sure: 1.5, like: 45, clear: 8 };
 /** Case relue : deux images plus éloignées restent deux piles, sauf si les cases voisines ont défilé avec elle. */
 const SAME = 1.5;
-/** Partie ancienne admise pour une ancre fine : les décalages subpixel du test dessiné vont jusqu’à 3,92. */
-const ANCHOR_OLD = 4;
 /** Écart du garde-fou au-delà duquel ce sont peut-être deux images différentes. */
 const PLAIN = 6;
 /** Le même, pour des cases qui ont défilé ensemble : un décalage d'une fraction de point le fait monter. */
 const PLAIN_MOVED = 16;
-/** Cases voisines : écart admis et longueur de suite exigée, selon que la case est reconnue avec certitude ou non. */
-const MOVED = { max: 6, run: 3 };
-const MOVED_UNSURE = { max: 5, run: 4 };
+/** Écarts déjà admis par le lecteur pour des cases déplacées (inchangés). */
+const MOVED = 6;
+const MOVED_UNSURE = 5;
 const MAX_GUESSES = 3;
 
 /**
@@ -254,97 +254,178 @@ function bestOf(old: Count, now: Count): Count {
   return { qty: Math.max(old.qty, now.qty), atLeast: old.atLeast || now.atLeast || old.qty !== now.qty };
 }
 
-/**
- * Quelles cases de cette capture sont des piles déjà vues. L'image doit être reconnue pareil et le nombre lu le même
- * (ou illisible). Presque identique, elle suffit ; seulement proche, comme après un défilement d'une fraction de point,
- * il faut une suite de cases au même décalage, avec une ancre non ambiguë (empreinte fine et garde-fou proches,
- * quantité connue identique, partie ancienne toujours proche). La ressemblance de toute une rangée ne prouve pas
- * seule un défilement. Une case seule de son avis sur sa place, quand les autres ont défilé ensemble, est une autre
- * pile à la même image.
- */
-function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): Map<number, number> {
-  const ids = new Map<number, number | null>();
-  const idOf = (j: number) => {
-    if (!ids.has(j)) ids.set(j, recognize(stacks[j].print).id);
-    return ids.get(j)!;
-  };
-  const pairs = slots.flatMap((slot, i) => {
-    let id: number | null | undefined;
-    return stacks.flatMap((stack, j) => {
-      const before = stack.read === undefined ? stack.qty : stack.read;
-      if (before !== null && slot.qty !== null && before !== slot.qty) return [];
-      const d = distance(stack.print, slot.print);
-      if (d > MOVED.max) return [];
-      if (id === undefined) id = recognize(slot.print).id;
-      if (id !== idOf(j)) return [];
-      // Décalages depuis les lectures où la pile a été vue
-      const moves = Object.entries(stack.at ?? {}).map(([shot, rank]) => `${shot}:${i - rank}`);
-      const fine = stack.print.length === PRINT_SIZE && slot.print.length === PRINT_SIZE;
-      const gap = plainGap(stack.print, slot.print);
-      if ((fine || d > SAME) && gap > PLAIN_MOVED) return [];
-      const near = almostSame(stack.print, slot.print) && (!fine || gap <= PLAIN);
-      // Une image fine peut rester presque identique malgré un déplacement subpixel de la partie ancienne.
-      const anchor = fine && d <= SAME && gap <= PLAIN && before !== null && before === slot.qty
-        && distance(stack.print.slice(0, OLD_SIZE), slot.print.slice(0, OLD_SIZE)) <= ANCHOR_OLD;
-      return [{ i, j, d, moves, limit: id === null ? MOVED_UNSURE : MOVED, near, anchor, other: before === slot.qty ? 0 : 1 }];
-    });
-  });
-  const voters = new Map<string, Set<number>>();
-  const anchors = new Map<string, Set<number>>();
-  const bySlot = new Map<number, number>();
-  const byStack = new Map<number, number>();
-  for (const p of pairs) if (p.anchor) {
-    bySlot.set(p.i, (bySlot.get(p.i) ?? 0) + 1);
-    byStack.set(p.j, (byStack.get(p.j) ?? 0) + 1);
-  }
-  for (const p of pairs) if (p.d <= p.limit.max) for (const move of p.moves) {
-    voters.set(move, (voters.get(move) ?? new Set()).add(p.i));
-    if (p.anchor && bySlot.get(p.i) === 1 && byStack.get(p.j) === 1) {
-      anchors.set(move, (anchors.get(move) ?? new Set()).add(p.i));
+/** Une vue, gardée en mémoire seulement dans la boîte de lecture. Le rôle et le rang viennent du lecteur de grille. */
+export interface GridView extends CaptureGrid { role: StorageRole }
+interface SeenGrid { grid: GridView; keys: number[] }
+export interface GridReadState { stacks: IconStack[]; views: SeenGrid[] }
+export const emptyGridRead = (): GridReadState => ({ stacks: [], views: [] });
+/** Une fenêtre masquée, une infobulle ou une autre page interrompt la preuve de continuité. */
+export const interruptGridRead = (state: GridReadState): GridReadState => state.views.length ? { ...state, views: [] } : state;
+function unresolvedKeys(stack: IconStack, stacks: IconStack[]): number[] {
+  const byKey = new Map(stacks.map((s) => [s.key, s]));
+  const uncertain = new Set<number>();
+  for (const key of stack.unproven ?? []) {
+    let other = byKey.get(key);
+    const seen = new Set<number>();
+    // Une image d'une pile réunie à une autre reste un indice de celle-ci, même si sa clé est retirée.
+    while (other?.removed && other.sameAs !== undefined && !seen.has(other.key)) {
+      seen.add(other.key);
+      other = byKey.get(other.sameAs);
     }
+    if (!other || seen.has(other.key)) { uncertain.add(key); continue; } // lien absent/cycle : ne pas effacer le doute
+    if (other.key === stack.key) continue;
+    // Un retrait manuel n'est pas une preuve d'identité ; la nouvelle case exige une nomination explicite.
+    if (other.removed) { if (stack.itemId === null) uncertain.add(other.key); continue; }
+    if (!stack.apart?.includes(other.key) && !other.apart?.includes(stack.key)
+      && (stack.itemId === null || other.itemId === null || (stack.itemId === other.itemId && !together(stack, other)))) uncertain.add(other.key);
   }
-  const support = (moves: string[]) => moves.reduce((max, m) => Math.max(max, voters.get(m)?.size ?? 0), 0);
-  /** Longueur de la suite de cases voisines, autour de `i`, qui ont toutes ce décalage. */
-  const run = (i: number, move: string) => {
-    const at = voters.get(move)!;
-    let [from, to] = [i, i];
-    while (at.has(from - 1)) from -= 1;
-    while (at.has(to + 1)) to += 1;
-    for (const n of anchors.get(move) ?? []) if (n >= from && n <= to) return to - from + 1;
-    return 0;
-  };
-  const kept = pairs.filter((p) => p.near || (p.d <= p.limit.max && p.moves.some((m) => run(p.i, m) >= p.limit.run)));
-  kept.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
-  const found: typeof pairs = [];
-  const used = new Set<number>();
-  const done = new Set<number>();
-  for (const p of kept) {
-    if (done.has(p.i) || used.has(p.j)) continue;
-    done.add(p.i);
-    used.add(p.j);
-    found.push(p);
+  return [...uncertain];
+}
+const hasUnproven = (stack: IconStack, stacks: IconStack[]): boolean => unresolvedKeys(stack, stacks).length > 0;
+export const unprovenPiles = (stacks: IconStack[]): number => stacks.filter((s) => !s.removed && hasUnproven(s, stacks)).length;
+
+// Une ressemblance est un motif de doute, pas une preuve. Les seuils de l'empreinte et du garde-fou sont ceux de #8.
+const similarImage = (a: readonly number[], b: readonly number[], limit = MOVED): boolean => {
+  const { d, fine } = compare(a, b);
+  return d <= limit && (!fine || plainGap(a, b) <= PLAIN_MOVED);
+};
+const strictImage = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === PRINT_SIZE && b.length === PRINT_SIZE && almostSame(a, b) && plainGap(a, b) <= PLAIN;
+const compatibleCounts = (a: CaptureSlot, b: CaptureSlot): boolean => a.qty === null || b.qty === null || a.qty === b.qty;
+
+function ranked(grid: GridView): Map<number, number> | null {
+  const { columns, rows, side, area } = grid;
+  // Le lecteur n'émet que des grilles d'au moins 3 colonnes, 4 rangées et 26 points par case.
+  // L'aire OCR est agrandie (pas réduite) par rapport aux points de la grille : vérifier seulement une borne inférieure.
+  if (!Number.isSafeInteger(columns) || columns! < 3 || !Number.isSafeInteger(rows) || rows! < 4
+    || !Number.isSafeInteger(side) || side! < 26 || !area || ![area.x0, area.x1, area.y0, area.y1].every(Number.isFinite)
+    || area.x1 - area.x0 < columns! * (side! - 1) || area.y1 - area.y0 < rows! * (side! - 1)) return null;
+  const out = new Map<number, number>();
+  for (const [i, slot] of grid.slots.entries()) {
+    const r = slot.rank;
+    if (!Number.isSafeInteger(r) || r! < 0 || r! >= columns! * rows! || out.has(r!)) return null;
+    out.set(r!, i);
   }
-  const chosen = new Map<string, number>();
-  for (const p of found) for (const move of p.moves) chosen.set(move, (chosen.get(move) ?? 0) + 1);
-  const moved = [...chosen.values()].some((n) => n >= 3);
-  return new Map(found.filter((p) => !moved || !p.moves.length || p.moves.some((m) => chosen.get(m)! >= 2)).map((p) => [p.i, p.j]));
+  return out.size ? out : null;
 }
 
-/** Ajoute les cases d'une capture à celles déjà vues. Chaque pile ne sert qu'une fois : deux cases restent deux piles. */
-export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): IconStack[] {
+// L'arrondi seul est toléré. Le rôle et le coin de la grille empêchent de confondre deux panneaux de même taille.
+const sameGrid = (a: GridView, b: GridView): boolean => a.role === b.role && a.columns === b.columns && a.rows === b.rows
+  && Math.abs(a.side! - b.side!) <= 1 && Math.abs(a.area.x0 - b.area.x0) <= 1 && Math.abs(a.area.y0 - b.area.y0) <= 1
+  && Math.abs(a.area.x1 - b.area.x1) <= 1 && Math.abs(a.area.y1 - b.area.y1) <= 1;
+
+/** Cherche un seul déplacement de rangées. Toutes les cases communes, pas un sous-motif choisi, doivent convenir. */
+function rowMatches(old: SeenGrid, now: GridView, recognize: (print: number[]) => Recognition,
+  known: { id: number; print: number[] }[], twins: Pick<ReadonlySet<number>, 'has'>, byKey: Map<number, IconStack>): Map<number, number> {
+  const before = ranked(old.grid), after = ranked(now);
+  if (!before || !after || !sameGrid(old.grid, now)) return new Map();
+  const cols = now.columns!;
+  const prev = old.grid.slots, curr = now.slots;
+  const nRows = (ranks: Map<number, number>) => Math.floor(Math.max(...ranks.keys()) / cols) + 1;
+  const [aRows, bRows] = [nRows(before), nRows(after)];
+  const anchor = (i: number, j: number): boolean => {
+    const [a, b] = [prev[i].print, curr[j].print];
+    if (!strictImage(a, b)) return false;
+    const [left, right] = [recognize(a).id, recognize(b).id];
+    if (left !== right || (left !== null && twins.has(left))) return false;
+    // Un nom seulement proposé par une empreinte ancienne/voisine n'est pas une ancre connue. Une réponse stricte doit convenir aux deux images.
+    if (left !== null && !known.some((s) => s.id === left && strictImage(a, s.print) && strictImage(b, s.print))) return false;
+    // La même image dans une autre place ne constitue pas une ancre, même si sa quantité ou son nom diffère.
+    if (prev.some((s, k) => k !== i && (similarImage(a, s.print) || similarImage(b, s.print)))
+      || curr.some((s, k) => k !== j && (similarImage(a, s.print) || similarImage(b, s.print)))) return false;
+    // Plusieurs apprentissages du même objet ne sont pas plusieurs objets ; toute autre image voisine est un rival.
+    return !known.some((s) => s.id !== left && (similarImage(a, s.print) || similarImage(b, s.print)));
+  };
+  const possible: { pairs: Map<number, number>; anchors: number; anchorRows: Set<number> }[] = [];
+  for (let offset = 1 - aRows; offset < bRows; offset += 1) {
+    const first = Math.max(0, -offset), last = Math.min(aRows, bRows - offset);
+    if (last - first < 2) continue;
+    const pairs = new Map<number, number>(), anchorRows = new Set<number>();
+    let anchors = 0, invalid = false;
+    for (let r = first; r < last && !invalid; r += 1) for (let c = 0; c < cols; c += 1) {
+      const i = before.get(r * cols + c), j = after.get((r + offset) * cols + c);
+      if (i === undefined || j === undefined || old.keys[i] === undefined) { invalid = true; break; }
+      const a = prev[i], b = curr[j];
+      const remembered = byKey.get(old.keys[i]);
+      const lastRead = remembered?.read === undefined ? remembered?.qty : remembered.read;
+      const ar = recognize(a.print).id, br = recognize(b.print).id;
+      // Sans mouvement de rangée, trois objets inchangés ne prouvent pas que les voisins n'ont pas été remplacés (tri/filtre).
+      const imageAgrees = offset === 0 ? a.print.length === PRINT_SIZE && b.print.length === PRINT_SIZE
+        && a.print.every((v, k) => v === b.print[k]) : similarImage(a.print, b.print, ar === null ? MOVED_UNSURE : MOVED);
+      if (!remembered || (lastRead != null && b.qty !== null && lastRead !== b.qty) || !compatibleCounts(a, b) || ar !== br || !imageAgrees) { invalid = true; break; }
+      pairs.set(j, old.keys[i]);
+      if (anchor(i, j)) { anchors += 1; anchorRows.add(r); }
+    }
+    if (!invalid && new Set(pairs.values()).size === pairs.size) possible.push({ pairs, anchors, anchorRows });
+  }
+  // Même un autre alignement seulement plausible suffit à rendre le déplacement incertain.
+  return possible.length === 1 && possible[0].anchors >= 3 && possible[0].anchorRows.size >= 2 ? possible[0].pairs : new Map();
+}
+
+/** Lit les grilles successives sans les aplatir avant la preuve ; aucune fusion en l'absence de métadonnées. */
+export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<number>, 'has'> = new Set()) {
+  const naming = createRecognizer(memory, twins);
+  const known = memory.map(([id, print]) => ({ id, print: decode(print) }));
+  return (state: GridReadState, grids: GridView[]): GridReadState => {
+    const cache = new Map<number[], Recognition>();
+    const recognize = (print: number[]) => {
+      if (!cache.has(print)) cache.set(print, naming(print));
+      return cache.get(print)!;
+    };
+    const index = new Map(state.stacks.map((s, i) => [s.key, i]));
+    const byKey = new Map(state.stacks.map((s) => [s.key, s]));
+    const matched = new Map<number, number>(), unresolved = new Map<number, number[]>();
+    const slots: CaptureSlot[] = [];
+    for (const grid of grids) {
+      const start = slots.length;
+      const same = state.views.filter((v) => ranked(v.grid) && ranked(grid) && sameGrid(v.grid, grid));
+      const pairs = same.length === 1 && grids.filter((g) => ranked(g) && sameGrid(same[0].grid, g)).length === 1
+        ? rowMatches(same[0], grid, recognize, known, twins, byKey) : new Map<number, number>();
+      // Une paire absente ou déjà utilisée invalide la preuve pour la grille entière.
+      if ([...pairs.values()].every((key) => index.has(key) && ![...matched.values()].includes(index.get(key)!))) {
+        for (const [j, key] of pairs) matched.set(start + j, index.get(key)!);
+      }
+      slots.push(...grid.slots);
+    }
+    // Les piles prouvées présentes dans cette capture sont distinctes des autres cases vues en même temps.
+    const present = new Set(matched.values());
+    slots.forEach((s, j) => {
+      if (matched.has(j)) return;
+      const rivals = state.stacks.filter((old, i) => !present.has(i) && similarImage(old.print, s.print)).map((old) => old.key);
+      if (rivals.length) unresolved.set(j, rivals);
+    });
+    const next = applySlotMatches(state.stacks, slots, recognize, matched, unresolved);
+    let start = 0;
+    const views = grids.map((grid) => {
+      const keys = next.keys.slice(start, start + grid.slots.length);
+      start += grid.slots.length;
+      return { grid, keys };
+    });
+    return { stacks: next.stacks, views };
+  };
+}
+
+/** Applique la preuve déjà calculée ; chaque pile ne sert qu'une fois. Exposé pour tester les corrections manuelles. */
+export function applySlotMatches(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition,
+  matched: Map<number, number>, unresolved = new Map<number, number[]>()): { stacks: IconStack[]; keys: number[] } {
   const shot = stacks.reduce((max, s) => Math.max(max, ...s.shots), 0) + 1;
-  const matched = alreadySeen(stacks, slots, recognize);
   const next = [...stacks];
+  const keys: number[] = [];
   const present = new Set(matched.values());
   let key = stacks.reduce((max, s) => Math.max(max, s.key), 0);
   slots.forEach((slot, i) => {
     const j = matched.get(i);
     if (j === undefined) {
       const { id, guesses } = recognize(slot.print);
+      // Une nouvelle case ressemblante sans preuve ne peut ni disparaître, ni hériter d'un nom automatique.
+      const unproven = unresolved.get(i);
+      const proposed = unproven && id !== null ? [id, ...guesses] : guesses;
       key += 1;
-      next.push({ key, print: slot.print, icon: slot.icon, qty: slot.qty, read: slot.qty, shots: [shot], at: { [shot]: i }, itemId: id, ...(guesses.length ? { guesses } : {}) });
+      next.push({ key, print: slot.print, icon: slot.icon, qty: slot.qty, read: slot.qty, shots: [shot], at: { [shot]: i }, itemId: unproven ? null : id, ...(unproven ? { unproven } : {}), ...(proposed.length ? { guesses: proposed } : {}) });
+      keys.push(key);
       return;
     }
+    keys.push(next[j].key);
     next[j] = { ...next[j], shots: [...next[j].shots, shot], at: { ...next[j].at, [shot]: i }, read: slot.qty ?? next[j].read };
     // Une pile que le joueur a réunie à une autre compte pour elle
     const into = next[j].sameAs === undefined ? -1 : next.findIndex((s) => s.key === next[j].sameAs);
@@ -358,7 +439,12 @@ export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (
     if (at !== j) next[at] = { ...next[at], shots: [...next[at].shots, shot] };
     if (!next[at].edited) next[at] = { ...next[at], ...bestOf(next[at], slot) };
   });
-  return next;
+  return { stacks: next, keys };
+}
+
+/** Sans géométrie, ce sont des observations distinctes : aucune fusion implicite. */
+export function addSlots(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): IconStack[] {
+  return applySlotMatches(stacks, slots, recognize, new Map()).stacks;
 }
 
 const together = (a: IconStack, b: IconStack) =>
@@ -386,7 +472,7 @@ export function samePile(stacks: IconStack[], key: number, into: number): IconSt
     if (s.key === into) return { ...s, shots: [...new Set([...s.shots, ...gone.shots])], ...(s.edited ? {} : bestOf(s, gone)) };
     if (s.key === key) {
       const other = stacks.find((o) => o.key === into)!;
-      return { ...s, removed: true, sameAs: into, kept: { qty: other.qty, atLeast: other.atLeast } };
+      return { ...s, removed: true, unproven: [], sameAs: into, kept: { qty: other.qty, atLeast: other.atLeast } };
     }
     return s.sameAs === key ? { ...s, sameAs: into } : s;
   });
@@ -394,7 +480,7 @@ export function samePile(stacks: IconStack[], key: number, into: number): IconSt
 
 /** « C'est une pile en plus » : les deux s'additionnent. */
 export function otherPile(stacks: IconStack[], key: number, from: number): IconStack[] {
-  return stacks.map((s) => (s.key === key ? { ...s, apart: [...(s.apart ?? []), from] } : s));
+  return stacks.map((s) => (s.key === key ? { ...s, unproven: s.unproven?.filter((k) => k !== from), apart: [...(s.apart ?? []), from] } : s));
 }
 
 /**
@@ -408,6 +494,10 @@ export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog,
   // Une case sans réponse peut être n'importe lequel des objets proposés, ou leur sosie
   const same = lookalikes(catalog);
   const unsure = new Set(live.filter((s) => s.itemId === null).flatMap((s) => (s.guesses ?? []).flatMap((id) => same.get(id) ?? [id])));
+  const uncertainKeys = new Set(live.flatMap((s) => {
+    const refs = unresolvedKeys(s, stacks);
+    return refs.length ? [s.key, ...refs] : [];
+  }));
   const groups = new Map<number, IconStack[]>();
   for (const s of live) if (s.itemId !== null && byId.has(s.itemId)) groups.set(s.itemId, [...(groups.get(s.itemId) ?? []), s]);
   return [...groups].map(([id, group]) => {
@@ -417,7 +507,7 @@ export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog,
       : Math.max(...[...new Set(group.flatMap((s) => s.shots))].map((shot) => sum(group.filter((s) => s.shots.includes(shot)))));
     const name = byId.get(id)![1];
     if (group.every((s) => s.qty === null)) return { id, name };
-    const atLeast = doubtful || unsure.has(id) || group.some((s) => s.atLeast || s.qty === null);
+    const atLeast = doubtful || unsure.has(id) || group.some((s) => s.atLeast || s.qty === null || uncertainKeys.has(s.key));
     return { id, name, qty: total, ...(atLeast ? { atLeast: true } : {}) };
   });
 }

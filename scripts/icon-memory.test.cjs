@@ -9,7 +9,7 @@ const file = path.join(__dirname, '..', 'src', 'services', 'iconMemory.ts');
 const mod = new Module(file, module);
 mod.filename = file;
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { addSlots, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
+const { addSlots, applySlotMatches, createGridReader, emptyGridRead, interruptGridRead, unprovenPiles, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
 
 // Empreintes inventées : 100 blocs de 4 valeurs. Aucune image de jeu.
 const BASE = Array.from({ length: 400 }, (_, i) => [200, 90, 110, 70][i % 4]);
@@ -22,6 +22,8 @@ const slot = (p, qty) => ({ print: p, qty, icon: '' });
 const b64 = (p) => Buffer.from(p).toString('base64');
 const memory = (...entries) => entries.map(([id, p]) => [id, b64(p)]);
 const read = (stacks, slots, known = [], twins) => addSlots(stacks, slots, createRecognizer(known, twins));
+// Pour les essais des corrections manuelles seulement : la preuve a déjà été établie par le lecteur de grille.
+const proved = (stacks, slots, pairs) => applySlotMatches(stacks, slots, createRecognizer([]), new Map(pairs)).stacks;
 const name = (stacks, ...ids) => stacks.map((s, i) => (ids[i] ? { ...s, itemId: ids[i] } : s));
 const totals = (stacks) => stacksToItems(stacks, catalog).map((i) => [i.id, i.qty, !!i.atLeast]);
 
@@ -98,7 +100,7 @@ test('« même pile » est annulée quand les deux piles sont vues ensemble', ()
   const [[key, firstPile]] = [...doubleDoubts(stacks)];
   const merged = samePile(stacks, key, firstPile.key);
   assert.deepEqual(totals(merged), [[1, 10, false]]);
-  assert.deepEqual(totals(read(merged, [slot(ME, 10), slot(again, 10)])), [[1, 20, false]]);
+  assert.deepEqual(totals(proved(merged, [slot(ME, 10), slot(again, 10)], [[0, 0], [1, 1]])), [[1, 20, false]]);
 });
 
 test('une case sans réponse rend incertains tous les objets proposés', () => {
@@ -107,12 +109,13 @@ test('une case sans réponse rend incertains tous les objets proposés', () => {
   assert.deepEqual(totals(name(stacks, 1)), [[1, 10, true]]);
 });
 
-test('une case à la même image qui n’a pas suivi le défilement est une autre pile', () => {
+test('sans rangs de grille, aucune case ressemblante ne disparaît', () => {
   const other = (n) => slot(print(100, 10 * n), 1);
   const first = read([], [slot(ME, 1), other(1), other(2), other(3), other(4), other(5)]);
   // Les trois dernières remontent de trois places ; l'image de la première reparaît plus loin
   const stacks = read(first, [other(3), other(4), other(5), slot(ME, 1)]);
-  assert.equal(stacks.length, 7);
+  assert.equal(stacks.length, 10);
+  assert.ok(stacks.every((s) => s.shots.length === 1));
 });
 
 test('beaucoup d’images d’un même objet n’en font pas oublier d’autres', () => {
@@ -126,12 +129,12 @@ test('beaucoup d’images d’un même objet n’en font pas oublier d’autres'
   assert.ok(after.some((e) => e[0] === 2));
 });
 
-test('la même image relue après un défilement ne compte pas double', () => {
+test('une image relue sans preuve reste distincte, seul le minimum est compté', () => {
   const known = memory([1, ME], [2, AR]);
   let stacks = read([], [slot(ME, 5), slot(AR, 7)], known);
   stacks = read(stacks, [slot(AR, 7)], known);
-  assert.deepEqual(totals(stacks), [[1, 5, false], [2, 7, false]]);
-  assert.equal(doubleDoubts(stacks).size, 0);
+  assert.deepEqual(totals(stacks), [[1, 5, false], [2, 7, true]]);
+  assert.equal(doubleDoubts(stacks).size, 1);
 });
 
 test('la même image avec un autre nombre peut être un autre objet : la pile reste à part', () => {
@@ -142,7 +145,8 @@ test('la même image avec un autre nombre peut être un autre objet : la pile re
 });
 
 test('deux cases à la même image vues ensemble restent deux piles', () => {
-  const stacks = read(read([], [slot(ME, 3), slot(ME, 4)]), [slot(ME, 4), slot(ME, 3)]);
+  const first = read([], [slot(ME, 3), slot(ME, 4)]);
+  const stacks = proved(first, [slot(ME, 4), slot(ME, 3)], [[0, 1], [1, 0]]);
   assert.deepEqual(stacks.map((s) => s.qty), [3, 4]);
   assert.deepEqual(totals(name(stacks, 1, 1)), [[1, 7, false]]);
 });
@@ -162,7 +166,7 @@ test('deux piles d’un objet jamais vues ensemble : ni additionnées ni remplac
 
 test('une pile retirée ne revient pas, une quantité saisie n’est pas relue', () => {
   const first = read([], [slot(ME, 5), slot(AR, 7)]);
-  const stacks = read([{ ...first[0], removed: true }, { ...first[1], edited: true, qty: 9 }], [slot(ME, 5), slot(AR, 7)]);
+  const stacks = proved([{ ...first[0], removed: true }, { ...first[1], edited: true, qty: 9 }], [slot(ME, 5), slot(AR, 7)], [[0, 0], [1, 1]]);
   assert.equal(stacks.length, 2);
   assert.deepEqual(totals(name(stacks, 1, 2)), [[2, 9, false]]);
 });
@@ -228,19 +232,19 @@ test('une réponse d’avant, sans empreinte fine, sert toujours, et la nouvelle
   assert.equal(read([], [slot(print, 3)], both)[0].itemId, null);
 });
 
-test('après un défilement, les cases revues ne font pas de nouvelles piles', () => {
+test('des cases dessinées sans géométrie de rangées communes restent distinctes', () => {
   const shots = (at) => [0, 1, 2, 3, 4].map((mark) => slot(cell(64, { ...at, mark }), 10 + mark));
   const stacks = read(read([], shots({})), shots({ dy: 0.5 }).slice(1));
-  assert.equal(stacks.length, 5);
-  assert.ok(stacks.slice(1).every((s) => s.shots.length === 2));
+  assert.equal(stacks.length, 9);
+  assert.ok(stacks.every((s) => s.shots.length === 1));
 });
 
-test('une case arrivée par le défilement n’est pas fondue dans une pile sortie de l’écran, même à l’image identique', () => {
+test('une case à l’image identique ne suffit pas à prouver un déplacement sans grille', () => {
   // Images franchement différentes, sauf la dernière, identique à la première
   const of = (n) => slot(print(20, 150, n * 20), 1);
   const stacks = read(read([], [0, 1, 2, 3, 4].map(of)), [1, 2, 3, 4].map(of).concat(of(0)));
-  assert.equal(stacks.length, 6);
-  assert.deepEqual(stacks.map((s) => s.shots.length), [1, 2, 2, 2, 2, 1]);
+  assert.equal(stacks.length, 10);
+  assert.ok(stacks.every((s) => s.shots.length === 1));
 });
 
 test('les images presque identiques à une autre sont toujours demandées', () => {
@@ -282,69 +286,260 @@ test('après une réponse d’avant, un objet proche appris depuis fait toujours
   assert.equal(stack.itemId, null);
 });
 
-// Cas de régression du lot D4. Les deux rangées représentent des objets distincts ; les signes de la seconde
-// ne sont que ressemblants. Leur ordre et leur quantité, à eux seuls, ne prouvent aucun défilement.
-const neighbourPrint = (n, shift = 0, plain = 60) => [
-  ...print(), ...Array.from({ length: 256 }, (_, i) => (Math.floor(i / 16) === n ? 120 : 40) + shift), ...Array(144).fill(plain),
+// --- Continuité géométrique : empreintes synthétiques sans aucune image de jeu ---
+const gridPrint = (n, shift = 0) => [
+  ...Array.from({ length: 400 }, (_, i) => Math.floor(i / 12) === n ? 180 : 40),
+  ...Array.from({ length: 256 }, (_, i) => (Math.floor(i / 8) === n ? 180 : 40) + shift),
+  ...Array(144).fill(60),
 ];
-const neighbourSlots = (ids, shift = 0) => ids.map((n) => slot(neighbourPrint(n, shift), 1));
+const gridOf = (slots, patch = {}) => ({ role: 'inventaire', columns: 5, rows: 4, side: 64, dim: 0,
+  area: { x0: 10, y0: 20, x1: 346, y1: 288 }, slots: slots.map((s, rank) => ({ rank, ...s })), ...patch });
+const seq = (from, length, shift = 0, qty = (n) => n + 1) => Array.from({ length }, (_, i) => slot(gridPrint(from + i, shift), qty(from + i)));
+const firstView = () => seq(0, 20);
+const nextView = (anchorRanks = [0, 6, 12]) => seq(5, 20, 2).map((s, i) => anchorRanks.includes(i) ? slot(gridPrint(i + 5), i + 6) : s);
+const twoViews = (a, b, known = [], twins) => {
+  const reader = createGridReader(known, twins);
+  return reader(reader(emptyGridRead(), [a]), [b]);
+};
+const common = (state) => state.stacks.filter((s) => s.shots.length > 1).length;
+const actions = (state) => { const doubts = doubleDoubts(state.stacks); return state.stacks.filter((s) => !s.removed && (s.itemId === null || s.qty === null || s.atLeast || doubts.has(s.key))).length; };
 
-for (const length of [4, 5, 6, 12]) test(`rangées de ${length} sosies sans ancre : aucune pile oubliée, aucun nom inventé`, () => {
-  const ids = Array.from({ length }, (_, i) => i);
-  const first = read([], neighbourSlots(ids));
-  const both = read(first, neighbourSlots(ids, 2));
-  assert.equal(both.length, 2 * length);
-  assert.ok(both.every((s) => s.shots.length === 1 && s.itemId === null));
+test('cinq nouvelles voisines : les deux rangées distinctes restent séparées, quantité lue ou illisible', () => {
+  for (const qty of [() => 1, () => null]) {
+    const a = gridOf(seq(0, 5, 0, qty)), b = gridOf(seq(0, 5, 2, qty));
+    const state = twoViews(a, b);
+    assert.equal(state.stacks.length, 10);
+    assert.equal(common(state), 0);
+    assert.equal(unprovenPiles(state.stacks), 5);
+    assert.ok(state.stacks.every((s) => s.itemId === null));
+  }
 });
 
-test('faux décalage d’une case : les sosies sans ancre restent distincts', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
-  const both = read(first, neighbourSlots([1, 2, 3, 4, 5], 2));
-  assert.equal(both.length, 10);
-  assert.ok(both.every((s) => s.shots.length === 1 && s.itemId === null));
+test('trois ancres sûres sur des rangées différentes prouvent les quinze cases communes', () => {
+  const state = twoViews(gridOf(firstView()), gridOf(nextView()));
+  assert.equal(state.stacks.length, 25);
+  assert.equal(common(state), 15);
+  assert.equal(unprovenPiles(state.stacks), 0);
 });
 
-test('vrai décalage avec une ancre unique : les quatre piles déjà vues ne sont pas redemandées', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
-  const next = [slot(neighbourPrint(1), 1), ...neighbourSlots([2, 3, 4, 5], 2)];
-  const both = read(first, next);
-  assert.equal(both.length, 6);
-  assert.deepEqual(both.map((s) => s.shots.length), [1, 2, 2, 2, 2, 1]);
+test('vrai défilement sans trois ancres réparties : 40 piles et doute explicite', () => {
+  for (const anchors of [[], [0,1], [0,1,2]]) {
+    const state = twoViews(gridOf(firstView()), gridOf(nextView(anchors)));
+    assert.equal(state.stacks.length, 40);
+    assert.equal(common(state), 0);
+    assert.equal(unprovenPiles(state.stacks), 15);
+  }
 });
 
-test('une ancre indépendante de la suite ne justifie pas les sosies à côté', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3, 4, 5]));
-  const next = [slot(neighbourPrint(0), 1), slot(neighbourPrint(7), 1), ...neighbourSlots([2, 3, 4, 5], 2)];
-  const both = read(first, next);
-  assert.equal(both.length, 11);
-  assert.deepEqual(both.filter((s) => s.shots.length === 2).map((s) => s.key), [1]);
+test('quantité illisible ne bloque pas la preuve ; une contradiction même hors ancres l’invalide', () => {
+  const a = gridOf(firstView()), b = nextView();
+  b[0].qty = b[4].qty = null;
+  const yes = twoViews(a, gridOf(b));
+  assert.equal(common(yes), 15);
+  assert.equal(yes.stacks[5].qty, 6);
+  const contradiction = nextView(); contradiction[4].qty = 9999;
+  const no = twoViews(a, gridOf(contradiction));
+  assert.equal(common(no), 0);
+  assert.equal(no.stacks.length, 40);
 });
 
-test('un quatrième vote hors seuil ne peut pas faire fondre trois sosies', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3]));
-  const next = [...neighbourSlots([0, 1, 2], 2), slot(neighbourPrint(3, 3), 1)];
-  const both = read(first, next);
-  assert.equal(both.length, 8);
+test('pas de rang compacté, pas de défilement entre deux grilles de rôle, position ou côté différent', () => {
+  const a = gridOf(firstView()), b = gridOf(nextView());
+  for (const altered of [{ ...b, role: 'banque' }, { ...b, area: { ...b.area, x0: 50 } }, { ...b, side: 66 }, { ...b, columns: 4 }, { ...b, slots: b.slots.filter((s) => s.rank !== 4), dim: 1 }, { ...b, slots: b.slots.map(({rank, ...s}) => s) }]) {
+    const s = twoViews(a, altered);
+    assert.equal(common(s), 0);
+    assert.equal(s.stacks.length, a.slots.length + altered.slots.length);
+  }
 });
 
-test('même dessin fin mais garde-fou divergent : ce ne sont pas des ancres ni des piles identiques', () => {
-  const first = read([], [slot(neighbourPrint(0), 1)]);
-  const both = read(first, [slot(neighbourPrint(0, 0, 240), 1)]);
-  assert.equal(both.length, 2);
+test('une interruption retire toute preuve et deux panneaux identiques ne peuvent se prêter des ancres', () => {
+  const reader = createGridReader([]), a = gridOf(firstView()), b = gridOf(nextView());
+  const stopped = interruptGridRead(reader(emptyGridRead(), [a]));
+  assert.equal(common(reader(stopped, [b])), 0);
+  const doubled = reader(reader(emptyGridRead(), [a, a]), [b]);
+  assert.equal(common(doubled), 0);
 });
 
-test('une ancre ambiguë vue dans deux anciennes cases ne prouve pas le déplacement de ses voisines', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3, 4, 0]));
-  const next = [slot(neighbourPrint(0), 1), ...neighbourSlots([1, 2, 3, 4], 2)];
-  const both = read(first, next);
-  assert.equal(both.length, 10);
-  assert.equal(both.filter((s) => s.shots.length === 2).length, 1);
+test('si une ancre a un sosie dans une vue, elle ne vote pas, même avec une autre quantité', () => {
+  const a = firstView(), b = nextView();
+  a[1] = slot(gridPrint(5), 99); // rival de l’ancre old rank 5
+  const no = twoViews(gridOf(a), gridOf(b));
+  assert.equal(common(no), 0);
 });
 
-test('la partie fine seule ne donne pas une ancre si l’ancienne partie change nettement', () => {
-  const first = read([], neighbourSlots([0, 1, 2, 3, 4]));
-  const misleading = neighbourPrint(0).map((v, i) => i < 400 ? (v + 100) % 256 : v);
-  const next = [slot(misleading, 1), ...neighbourSlots([1, 2, 3, 4], 2)];
-  const both = read(first, next);
-  assert.equal(both.length, 10);
+test('une mémoire pleine n’autorise pas un nom automatique pour une nouvelle voisine non prouvée', () => {
+  const known = memory(...Array.from({length: 25}, (_,i) => [i+1, gridPrint(i)]), ...Array.from({length: 1475}, (_,i) => [1000+i, Array(800).fill(255)]));
+  assert.equal(known.length, 1500);
+  const yes = twoViews(gridOf(firstView()), gridOf(nextView()), known);
+  assert.equal(common(yes), 15);
+  assert.equal(yes.stacks.length, 25);
+  assert.equal(actions(yes), 0);
+  const a = gridOf(seq(0, 5, 0, () => 1)), b = gridOf(seq(0, 5, 2, () => 1));
+  const no = twoViews(a, b, known);
+  assert.equal(no.stacks.length, 10);
+  assert.deepEqual(no.stacks.slice(0,5).map((s) => s.itemId), [1,2,3,4,5]);
+  assert.ok(no.stacks.slice(5).every((s) => s.itemId === null && s.unproven?.length));
+  assert.equal(actions(no), 5);
+  const items = stacksToItems(no.stacks, {items:Array.from({length:5},(_,i)=>[i+1,`Objet ${i}`,i+100])});
+  assert.equal(items.length, 5);
+  assert.ok(items.every((i) => i.qty === 1 && i.atLeast));
+});
+
+test('une icône connue voisine dans la mémoire empêche une ancre', () => {
+  const known = memory([1000, gridPrint(5, 2)]);
+  const state = twoViews(gridOf(firstView()), gridOf(nextView()), known);
+  assert.equal(common(state), 0);
+});
+
+test('une nouvelle case identique à une case sortie reste une autre pile si la rangée est prouvée', () => {
+  const a = firstView(), b = nextView();
+  b[19] = slot(gridPrint(0), 1);
+  const state = twoViews(gridOf(a), gridOf(b));
+  assert.equal(common(state), 15);
+  assert.equal(state.stacks.length, 25);
+  assert.equal(state.stacks[0].shots.length, 1);
+  assert.equal(state.stacks[24].shots.length, 1);
+});
+
+
+test('une pile retirée manuellement ne revient jamais nommée sans nouvelle preuve', () => {
+  const known = memory(...Array.from({length: 5}, (_,i) => [i+1, gridPrint(i)]));
+  const reader = createGridReader(known);
+  const a = gridOf(seq(0,5));
+  const first = reader(emptyGridRead(), [a]);
+  first.stacks[0] = { ...first.stacks[0], removed: true };
+  const after = reader(first, [a]);
+  assert.equal(after.stacks.length, 10);
+  assert.equal(after.stacks[0].removed, true);
+  assert.equal(after.stacks.filter((s) => !s.removed && s.itemId === 1).length, 0);
+  assert.equal(after.stacks[5].itemId, null);
+  assert.ok(after.stacks[5].unproven.includes(first.stacks[0].key));
+  assert.equal(unprovenPiles(after.stacks), 5);
+});
+
+test('une lecture illisible ne fait pas oublier la dernière quantité lue avant contradiction', () => {
+  const reader = createGridReader([]);
+  const a = firstView(), b = firstView(), c = firstView();
+  b[1].qty = null; c[1].qty = 300;
+  const first = reader(emptyGridRead(), [gridOf(a)]);
+  const second = reader(first, [gridOf(b)]);
+  assert.equal(second.stacks.length, 20);
+  assert.equal(second.stacks[1].read, 2);
+  const third = reader(second, [gridOf(c)]);
+  assert.equal(third.stacks.length, 40);
+  assert.ok(third.stacks.slice(0,20).every((s) => s.shots.length === 2));
+  assert.equal(unprovenPiles(third.stacks), 20);
+});
+
+
+test('trois ancres immobiles ne prouvent pas les dix-sept cases remplacées par un tri ou filtre', () => {
+  const a = firstView(), b = seq(0,20,2).map((s,i) => [0,6,12].includes(i) ? a[i] : s);
+  const state = twoViews(gridOf(a), gridOf(b));
+  assert.equal(common(state), 0);
+  assert.equal(state.stacks.length, 40);
+  assert.equal(unprovenPiles(state.stacks), 20);
+  // Deux vues immobiles entièrement strictes gardent la preuve si elles ont assez d’ancres uniques.
+  assert.equal(common(twoViews(gridOf(a), gridOf(a))), 20);
+});
+
+test('changement du nombre de rangées ou de l’étendue de grille : aucune preuve, même si les cases concordent', () => {
+  const a = gridOf(firstView()), b = gridOf(nextView());
+  for (const altered of [{ ...b, rows: 6, area: { ...b.area, y1: 420 } }, { ...b, area: { ...b.area, x1: 352 } }]) {
+    const state = twoViews(a, altered);
+    assert.equal(common(state), 0);
+    assert.equal(state.stacks.length, 40);
+  }
+});
+
+
+test('la preuve réelle de défilement garde le retrait et la quantité corrigée à la main', () => {
+  const reader = createGridReader([]);
+  const first = reader(emptyGridRead(), [gridOf(firstView())]);
+  first.stacks[5] = { ...first.stacks[5], removed: true };
+  first.stacks[6] = { ...first.stacks[6], edited: true, qty: 999, itemId: 77 };
+  const after = reader(first, [gridOf(nextView())]);
+  assert.equal(common(after), 15);
+  assert.equal(after.stacks.length, 25);
+  assert.equal(after.stacks[5].removed, true);
+  assert.equal(after.stacks[6].qty, 999);
+  assert.equal(after.stacks[6].itemId, 77);
+  assert.equal(after.stacks[6].read, 7);
+});
+
+test('après « même pile », revoir deux tas sans preuve sur la clé ancienne ne crée pas un total exact avant réponse', () => {
+  const reader = createGridReader([]);
+  const a = firstView(), b = seq(20,20);
+  // Deux tas de même image jamais vus ensemble au début. Les autres dessins sont distincts.
+  a[0] = slot(gridPrint(0), 5); b[5] = slot(gridPrint(0), 5);
+  // Ne pas produire des signatures répétées après n=31 : garder un autre motif pour les cases supplémentaires.
+  for(let i=12;i<20;i++) b[i] = slot(gridPrint(i-11, 12), 21+i);
+  const first = reader(emptyGridRead(), [gridOf(a)]);
+  let second = reader(first, [gridOf(b)]);
+  assert.equal(second.stacks.length, 40);
+  const [old, recent] = [second.stacks[0], second.stacks[25]];
+  second = {...second, stacks: second.stacks.map(s=>s.key===old.key||s.key===recent.key ? {...s,itemId:1} : s)};
+  second = {...second, stacks: samePile(second.stacks, recent.key, old.key)};
+  // Déplacement prouvé entre les deux dernières vues : le tas B suit ses rangées, un autre tas identique entre.
+  const c = [...b.slice(5), ...seq(26,4), slot(gridPrint(0),5)];
+  let third = reader(second, [gridOf(c)]);
+  assert.equal(third.stacks.length, 45);
+  const newPile = third.stacks.at(-1);
+  assert.equal(newPile.itemId, null);
+  assert.ok(newPile.unproven?.includes(old.key));
+  assert.deepEqual(totals(third.stacks), [[1,5,true]]);
+  // Le joueur nomme le nouveau tas : ils sont désormais vus ensemble, sans réutiliser la vieille clé par ressemblance.
+  third = {...third, stacks: third.stacks.map(s=> s.key===newPile.key ? {...s,itemId:1}:s)};
+  assert.deepEqual(totals(third.stacks), [[1,10,false]]);
+});
+
+
+test('géométrie impossible du lecteur IPC : aucune preuve de rangées', () => {
+  const a = gridOf(firstView()), b = gridOf(nextView());
+  for (const patch of [{side: 1}, {area:{...a.area,x1:a.area.x0+1}}, {rows: 2}, {columns: 1}]) {
+    const state = twoViews({...a,...patch}, {...b,...patch});
+    assert.equal(common(state), 0);
+  }
+});
+
+
+test('sans déplacement, un seul octet différent des silhouettes voisines enlève la preuve', () => {
+  const a = firstView(), b = a.map((s, i) => {
+    if ([0,6,12].includes(i)) return s;
+    const print = [...s.print]; print[400] += 1;
+    return {...s, print};
+  });
+  const state = twoViews(gridOf(a), gridOf(b));
+  assert.equal(common(state), 0);
+  assert.equal(state.stacks.length, 40);
+  assert.equal(unprovenPiles(state.stacks), 20);
+});
+
+
+test('une nouvelle case ressemblant à un alias fusionné garde le doute sur la pile canonique', () => {
+  const reader = createGridReader([]);
+  const old = gridOf([slot(Array(800).fill(10),5)]), similar = gridOf([slot(Array(800).fill(100),5)]);
+  let first = reader(reader(emptyGridRead(), [old]), [similar]);
+  first = {...first, stacks:first.stacks.map(s=>({...s,itemId:1}))};
+  first = {...first, stacks:samePile(first.stacks, first.stacks[1].key, first.stacks[0].key)};
+  const after = reader(interruptGridRead(first), [similar]);
+  assert.equal(after.stacks.length, 3);
+  assert.equal(after.stacks[2].itemId, null);
+  assert.equal(unprovenPiles(after.stacks), 1);
+  assert.deepEqual(totals(after.stacks), [[1,5,true]]);
+});
+
+
+test('alias successifs et lien cyclique : le doute survit sans boucle ni total exact', () => {
+  const reader = createGridReader([]);
+  let first = reader(reader(reader(emptyGridRead(), [gridOf([slot(Array(800).fill(10),5)])]), [gridOf([slot(Array(800).fill(100),5)])]), [gridOf([slot(Array(800).fill(200),5)])]);
+  first = {...first, stacks:first.stacks.map(s=>({...s,itemId:1}))};
+  first = {...first, stacks:samePile(samePile(first.stacks, 2, 1), 1, 3)};
+  const after = reader(interruptGridRead(first), [gridOf([slot(Array(800).fill(100),5)])]);
+  assert.equal(unprovenPiles(after.stacks), 1);
+  assert.deepEqual(totals(after.stacks), [[1,5,true]]);
+  const cyc = after.stacks.map(s=>s.key===1?{...s,removed:true,sameAs:2}:s.key===2?{...s,removed:true,sameAs:1}:s);
+  assert.equal(unprovenPiles(cyc), 1);
+  // Une clarification « pile en plus » vise la clé canonique et non l'alias retiré.
+  const named = after.stacks.map(s=>s.key===4?{...s,itemId:1}:s);
+  assert.deepEqual(totals(otherPile(named,4,3)), [[1,10,false]]);
 });

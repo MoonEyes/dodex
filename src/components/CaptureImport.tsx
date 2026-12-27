@@ -3,10 +3,10 @@ import { Check, CheckCircle2, ScanLine, X } from 'lucide-react';
 import type { CharacterProfile, DofusWindowInfo } from '../types/dofus';
 import {
   type CaptureCatalog, type CaptureFindings, type DraftKey, NO_FINDINGS, createNameSpotter, createReader, draftToPatch, showsForeignItems, settleAchievements, settlePending, toDraft,
-  isStorageGrid, checkDofusWindow, loweredItems, lowerKey, mergeItems, normalize, pickDofusWindow, windowKey,
+  storageGridRole, checkDofusWindow, loweredItems, lowerKey, mergeItems, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
-  type IconStack, addSlots, createRecognizer, learnIcons, loadIconMemory, saveIconMemory, stacksToItems, askedItems,
+  type IconStack, type GridView, createGridReader, emptyGridRead, interruptGridRead, unprovenPiles, learnIcons, loadIconMemory, saveIconMemory, stacksToItems, askedItems,
 } from '../services/iconMemory';
 import { IconStacks } from './IconStacks';
 
@@ -50,7 +50,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   const [status, setStatus] = useState<Status>('loading');
   const [chosenKey, setChosenKey] = useState('');
   const [rejected, setRejected] = useState<ReadonlySet<DraftKey>>(new Set());
-  const [stacks, setStacks] = useState<IconStack[]>([]);
+  const [captured, setCaptured] = useState(emptyGridRead);
+  const stacks = captured.stacks;
   const [hovering, setHovering] = useState(false);
   const [tooSmall, setTooSmall] = useState(false);
   const [skippedGrid, setSkippedGrid] = useState(false);
@@ -97,7 +98,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     // Autre fenêtre, ou jeu relancé : ce qui a été lu avant n'appartient peut-être pas au même personnage
     if (sourceKey && lastKey.current && lastKey.current !== sourceKey) {
       setFindings(NO_FINDINGS);
-      setStacks([]);
+      setCaptured(emptyGridRead());
       setRejected(new Set());
       setTyped({});
       setConfirmed(false);
@@ -108,6 +109,8 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
       setDim(0);
     }
     if (sourceKey) lastKey.current = sourceKey;
+    // Même fenêtre revenue après une interruption : aucune preuve de continuité avec une ancienne vue.
+    setCaptured(interruptGridRead);
     return () => { generation.current += 1; };
   }, [sourceKey]);
 
@@ -122,7 +125,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
     const started = generation.current;
     const readLines = createReader(catalog);
     const showsItemName = createNameSpotter(catalog);
-    const recognize = createRecognizer(loadIconMemory(), askedItems(catalog));
+    const readGrids = createGridReader(loadIconMemory(), askedItems(catalog));
     (async () => {
       while (active) {
         const reading = await window.krosmoAPI?.readDofusWindow?.({ title, id, handle, fresh }).catch(() => null);
@@ -133,14 +136,20 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           setFindings((previous) => readLines(lines, previous, profile.name, reading.questTab, reading.grids?.map((g) => g.area)));
           // Une infobulle cache des cases : tant qu'un nom d'objet est affiché, la grille n'est pas relue
           const grids = reading.grids ?? [];
-          const owned = grids.filter((g) => isStorageGrid(lines, g.area, grids.filter((o) => o !== g).map((o) => o.area)));
-          const slots = owned.flatMap((g) => g.slots);
-          const covered = slots.length > 0 && showsItemName(lines);
+          const owned: GridView[] = grids.flatMap((g) => {
+            const role = storageGridRole(lines, g.area, grids.filter((o) => o !== g).map((o) => o.area));
+            return role ? [{ ...g, role }] : [];
+          });
+          const hasSlots = owned.some((g) => g.slots.length > 0);
+          const covered = hasSlots && showsItemName(lines);
           setHovering(covered);
           setDim(owned.reduce((sum, g) => sum + g.dim, 0));
           setSkippedGrid(owned.length > 0 && owned.length < grids.length);
-          setTooSmall(slots.length > 0 && !!reading.tooSmall);
-          if (slots.length && !covered && !showsForeignItems(lines)) setStacks((previous) => addSlots(previous, slots, recognize));
+          setTooSmall(hasSlots && !!reading.tooSmall);
+          if (hasSlots && !covered && !showsForeignItems(lines)) setCaptured((previous) => readGrids(previous, owned));
+          else setCaptured(interruptGridRead);
+        } else if (reading?.status !== 'unchanged') {
+          setCaptured(interruptGridRead);
         }
         if (reading?.status === 'blank' || reading?.status === 'ambiguous') setStatus(reading.status);
         else if (reading?.status === 'not-found') setStatus('searching');
@@ -159,12 +168,13 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
   };
   // Un objet retiré de la liste l'est aussi parmi les icônes, même lues plus tard
   const shown = stacks.map((s) => (s.itemId !== null && rejected.has(`items:${s.itemId}`) ? { ...s, removed: true } : s));
+  const unproven = unprovenPiles(shown);
   const changeStacks = (next: IconStack[]) => {
     // Nommer soi-même une icône annule le retrait de cet objet
     const before = new Map(shown.map((s) => [s.key, s.itemId]));
     const named = next.filter((s) => s.itemId !== null && s.itemId !== before.get(s.key)).map((s): DraftKey => `items:${s.itemId!}`);
     if (named.length) setRejected((set) => new Set([...set].filter((key) => !named.includes(key))));
-    setStacks(next);
+    setCaptured((previous) => ({ ...previous, stacks: next }));
   };
   const draft = read && {
     ...read,
@@ -242,6 +252,7 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
 
         <p role="status" style={{ fontSize: 12.5, color: status === 'reading' ? 'var(--kg-secondary)' : 'var(--kg-text-muted)', lineHeight: 1.5 }}>
           {!source && dofusWindows.length > 0 ? `Aucune fenêtre ouverte n'est reconnue comme celle de ${profile.name}. Clique celle à lire.` : STATUS_TEXT[status]}
+          {unproven > 0 && ` ${unproven} ${unproven === 1 ? 'pile ressemblante' : 'piles ressemblantes'} à vérifier ; total minimal pour les objets concernés tant que le doute subsiste.`}
         </p>
 
         {stranger && (

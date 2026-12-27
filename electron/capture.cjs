@@ -13,7 +13,7 @@ let lastWindow = '';
 let session = newSession();
 function newSession() {
   let stop;
-  const stopped = new Promise((resolve) => { stop = () => resolve({ status: 'unchanged' }); });
+  const stopped = new Promise((resolve) => { stop = () => resolve({ status: 'interrupted' }); });
   return { stop, stopped };
 }
 /** À prendre avant de préparer une lecture : si l'import se ferme entre-temps, elle ne redémarre pas les moteurs. */
@@ -199,8 +199,9 @@ async function readGrids(nativeImage, image, engines) {
     const last = grid.cells[grid.cells.length - 1];
     pending.push(...cells.map((c, i) => ({ strip: c.strip, slot: i, grid: grids.length })).filter(({ slot }) => quantities[slot] === null));
     grids.push({
-      dim,
+      dim, columns: grid.columns, rows: grid.rows, side: grid.side,
       slots: cells.map((cell, i) => ({
+        rank: cell.rank,
         print: cell.print,
         qty: quantities[i],
         icon: image.crop({ x: cell.x, y: cell.y, width: grid.side, height: grid.side }).resize({ width: 48, height: 48 }).toDataURL(),
