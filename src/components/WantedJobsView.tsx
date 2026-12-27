@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MapPin, Search } from 'lucide-react';
 import { CheckCircle2, Circle, Coins, Flame, Loader2, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
-import { WANTED_MONSTERS } from '../data/wantedAndJobs';
+import { currentWantedIds, WANTED_MONSTERS, rewardText } from '../data/wantedAndJobs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
 import { CinematicBackdrop } from './CinematicMedia';
@@ -20,7 +20,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
   const wantedStorageKey = `dodex_wanted_captured_${profile.id}`;
   const [capturedIds, setCapturedIds] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(wantedStorageKey) || '[]');
+      return currentWantedIds(JSON.parse(localStorage.getItem(wantedStorageKey) || '[]'));
     } catch {
       return [];
     }
@@ -31,7 +31,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
 
   useEffect(() => {
     try {
-      setCapturedIds(JSON.parse(localStorage.getItem(wantedStorageKey) || '[]'));
+      setCapturedIds(currentWantedIds(JSON.parse(localStorage.getItem(wantedStorageKey) || '[]')));
     } catch {
       setCapturedIds([]);
     }
@@ -59,16 +59,15 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
       return (
         w.name.toLowerCase().includes(q) ||
         w.region.toLowerCase().includes(q) ||
-        w.subarea.toLowerCase().includes(q) ||
-        (w.dofusTag || '').toLowerCase().includes(q)
+        w.subarea.toLowerCase().includes(q)
       );
     });
   }, [wantedQuery, regionFilter, onlyMissing, capturedIds]);
 
-  const totalRemainingDoplons = useMemo(
+  const remainingAvitons = useMemo(
     () =>
       WANTED_MONSTERS.filter((w) => !capturedIds.includes(w.id)).reduce(
-        (acc, w) => acc + w.doplons,
+        (acc, w) => acc + (w.rewards.find((r) => r.name === 'Aviton')?.count ?? 0),
         0
       ),
     [capturedIds]
@@ -106,7 +105,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
             Avis de recherche
           </h2>
           <p style={{ fontSize: 12, color: 'var(--kg-text-muted)', marginTop: 2 }}>
-            Suivi des {WANTED_MONSTERS.length} avis de recherche officiels · Zones de recherche et doplons à récupérer.
+            Suivi des {WANTED_MONSTERS.length} avis de recherche du jeu (zone, milice et récompense).
           </p>
         </div>
 
@@ -124,11 +123,11 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
             </div>
             <div className="dodex-surface-quiet" style={{ padding: '11px 13px' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
-                Doplons encore à prendre
+                Avitons encore à prendre
               </div>
               <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 2, display: 'flex', alignItems: 'center', gap: 7 }}>
                 <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
-                {totalRemainingDoplons.toLocaleString('fr-FR')}
+                {remainingAvitons.toLocaleString('fr-FR')}
               </div>
             </div>
             <div className="dodex-surface-quiet" style={{ padding: '11px 13px' }}>
@@ -137,8 +136,8 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               </div>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
                 <CoordChip x={5} y={-19} label="Astrub" onTravel={onTravel} compact />
-                <CoordChip x={-33} y={-56} label="Bonta" onTravel={onTravel} compact />
-                <CoordChip x={-77} y={-42} label="Frigost" onTravel={onTravel} compact />
+                <CoordChip x={6} y={-6} label="Amakna" onTravel={onTravel} compact />
+                <CoordChip x={-76} y={-42} label="Frigost" onTravel={onTravel} compact />
               </div>
             </div>
           </div>
@@ -195,9 +194,6 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{w.name}</span>
                         <span className="dofus-badge tabular-nums">Niv. {w.level}</span>
-                        {w.dofusTag && (
-                          <span className="dofus-badge dofus-badge-gold">Dofus {w.dofusTag}</span>
-                        )}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
                         <MapPin size={11} style={{ color: 'var(--kg-accent)' }} />
@@ -216,16 +212,13 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                     </button>
                   </div>
 
-                  <p style={{ fontSize: 11, color: 'var(--kg-text-muted)', lineHeight: 1.4 }}>{w.tip}</p>
-
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      <CoordChip x={w.spawnCoord.x} y={w.spawnCoord.y} label="Zone spawn" onTravel={onTravel} compact />
-                      <CoordChip x={w.questCoord.x} y={w.questCoord.y} label={w.questCoord.npc} onTravel={onTravel} compact />
+                      {w.spawnCoord && <CoordChip x={w.spawnCoord.x} y={w.spawnCoord.y} label={w.subarea} onTravel={onTravel} compact />}
+                      {w.questCoord && <CoordChip x={w.questCoord.x} y={w.questCoord.y} label="Milice" onTravel={onTravel} compact />}
                     </div>
                     <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 700, color: '#fbbf24', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
-                      {w.doplons}
+                      {rewardText(w)}
                     </span>
                   </div>
                 </div>

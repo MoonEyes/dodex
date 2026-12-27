@@ -228,6 +228,8 @@ export interface ChatMessage {
   /** Réponse en erreur ou arrêtée : elle n'est pas renvoyée à l'IA. */
   failed?: boolean;
   code?: string;
+  /** Pages d'où viennent les faits cités. */
+  sources?: { label: string; url: string }[];
 }
 
 export interface CustomGuide {
@@ -281,6 +283,13 @@ export interface DplnWalkthroughStep {
   kind: QuestActionKind;
 }
 
+/** Mécanique et stratégie d'un donjon, lues sur sa page Dofus pour les Noobs. */
+export interface DungeonGuide {
+  url: string;
+  access?: string;
+  sections: { kind: 'boss' | 'spells' | 'principle' | 'strategy' | 'success'; title: string; lines: string[] }[];
+}
+
 export interface DplnQuestGuide {
   url: string;
   slug: string;
@@ -320,6 +329,18 @@ export interface AiChatRequest {
   ollamaUrl?: string;
 }
 
+export interface LocalAiStatus {
+  supported: boolean;
+  installed: boolean;
+  model: string;
+  totalBytes: number;
+  progress: { step: 'engine' | 'model' | 'verify' | 'prepare'; received: number } | null;
+  /** Un téléchargement commencé attend d'être repris. */
+  paused: boolean;
+  running: boolean;
+  error: string;
+}
+
 /** Les clés et les jetons restent dans le processus principal : la page ne les relit jamais. */
 export interface AiBridge {
   status: () => Promise<AiResult<AiStatus>>;
@@ -333,6 +354,14 @@ export interface AiBridge {
   chat: (request: AiChatRequest) => Promise<AiResult<{ text: string; model: string }>>;
   cancel: (requestId: string) => Promise<AiResult<void>>;
   onDelta: (cb: (delta: { requestId: string; text: string }) => void) => () => void;
+  /** IA gratuite installée en un clic et lancée par DODEX sur ce PC. */
+  local: {
+    status: () => Promise<AiResult<LocalAiStatus>>;
+    install: () => Promise<AiResult<LocalAiStatus>>;
+    cancel: () => Promise<AiResult<LocalAiStatus>>;
+    remove: () => Promise<AiResult<LocalAiStatus>>;
+    onChange: (cb: (status: LocalAiStatus) => void) => () => void;
+  };
 }
 
 export interface KrosmoAPI {
@@ -367,6 +396,7 @@ export interface KrosmoAPI {
   readClipboardText?: () => Promise<string>;
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
+  fetchDungeonGuide?: (page: string) => Promise<DungeonGuide | null>;
   onHudShortcut?: (cb: (action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void) => () => void;
   openHintBubble?: (payload: {
     images: DplnHintImage[];

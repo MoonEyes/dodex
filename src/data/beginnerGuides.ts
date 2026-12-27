@@ -590,7 +590,7 @@ export const BEGINNER_ROADMAP_STAGES: BeginnerStage[] = [
       {
         id: 'st7-m2',
         label: 'Découvrir les Dimensions Divines & Dofus des Veilleurs',
-        detail: 'Enutrosor, Srambad, Xélorium et Écaflipus : profite des Portails Dimensionnels sur l’Accueil DODEX.',
+        detail: 'Enutrosor, Srambad, Xélorium et Écaflipus : les positions des portails changent, demande-les en jeu ou à ta guilde.',
         coord: { x: -22, y: -24, label: 'Tour des Voyageurs' },
       },
     ],

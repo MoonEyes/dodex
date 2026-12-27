@@ -11,7 +11,7 @@ import {
 } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
-import { DUNGEON_BOSSES } from '../data/dungeons';
+import { dungeonIn } from '../data/dungeons';
 import { findNearestZaap, Zaap } from '../data/zaaps';
 import { getOfficialActionIcon } from '../data/uiIcons';
 
@@ -157,17 +157,10 @@ function computeRouteInfo(target: Coord, prevCoord?: Coord): WalkthroughRouteInf
   };
 }
 
-function findMatchingBossDelock(text: string, dungeonName?: string): string | undefined {
-  const hay = `${text} ${dungeonName || ''}`.toLowerCase();
-  for (const boss of DUNGEON_BOSSES) {
-    const bn = boss.name.toLowerCase();
-    const dn = boss.dungeonName.toLowerCase();
-    if ((bn.length >= 4 && hay.includes(bn)) || (dn.length >= 5 && hay.includes(dn))) {
-      const firstDelock = boss.delockSteps[0];
-      return firstDelock ? `Délock ${boss.name} : ${firstDelock}` : undefined;
-    }
-  }
-  return undefined;
+/** Renvoie vers la fiche du boss cité : sa mécanique y est lue sur la page de guide. */
+function bossSheetTip(text: string, dungeonName?: string): string | undefined {
+  const boss = dungeonIn(`${dungeonName || ''} ${text}`);
+  return boss && `Mécanique de ${boss.name} : voir sa fiche dans Donjons (${boss.dungeonName}, niv. ${boss.level}).`;
 }
 
 function inferActionFromText(text: string): QuestActionKind {
@@ -234,7 +227,7 @@ function buildObjectiveGuidanceTips(
   }
 
   if (actionKind === 'dungeon') {
-    const delock = findMatchingBossDelock(obj.text, obj.dungeonName);
+    const delock = bossSheetTip(obj.text, obj.dungeonName);
     if (delock) {
       tips.push({ tone: 'combat', text: delock });
     } else {
@@ -402,7 +395,7 @@ export function buildUnifiedWalkthrough(
 
       // 4. Boss delock / monster spell breakdown
       if (actionKind === 'dungeon') {
-        const delock = findMatchingBossDelock(st.detail);
+        const delock = bossSheetTip(st.detail);
         if (delock) guidanceTips.push({ tone: 'combat', text: delock });
       }
       for (const note of st.combatNotes.slice(0, 4)) {
@@ -462,13 +455,8 @@ export function buildUnifiedWalkthrough(
     let usedProTip = false;
 
     liveDetail.steps.forEach((st, sIdx) => {
-      if (st.rewards.kamas) totalKamas += st.rewards.kamas;
-      for (const rit of st.rewards.items) {
-        if (!seenRewardIds.has(rit.id)) {
-          seenRewardIds.add(rit.id);
-          rewardItems.push(rit);
-        }
-      }
+      // Les récompenses officielles sont déjà agrégées plus haut, avant le
+      // choix du mode d'affichage. Ne pas les recompter dans la branche live.
 
       const parentStepKey = `live-${liveDetail.id}-${st.id}`;
       const objs = st.objectives || [];

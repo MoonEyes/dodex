@@ -45,6 +45,9 @@ function normalize(s: string): string {
     .trim();
 }
 
+/** Mots entiers seulement : « moonlight » n'est pas le boss Moon. */
+const hasWords = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
+
 export function parseSmartClipboard(rawText: string): SmartClipboardMatch | null {
   const raw = rawText.trim();
   if (!raw || raw.length < 3 || raw.length > 320) return null;
@@ -72,7 +75,7 @@ export function parseSmartClipboard(rawText: string): SmartClipboardMatch | null
 
   // 3. Boss ou Donjon connu
   const boss = BOSS_INDEX.find(
-    (b) => b.normName === norm || b.normDungeon === norm || (norm.length >= 6 && (b.normName.includes(norm) || norm.includes(b.normName)))
+    (b) => b.normName === norm || b.normDungeon === norm || (norm.length >= 6 && (hasWords(b.normName, norm) || hasWords(norm, b.normName)))
   );
   if (boss) {
     return { kind: 'boss', bossId: boss.bossId, name: boss.name, dungeonName: boss.dungeonName, level: boss.level, raw };
@@ -80,7 +83,7 @@ export function parseSmartClipboard(rawText: string): SmartClipboardMatch | null
 
   // 4. Quête connue (exacte ou correspondance forte >= 7 caractères)
   const quest = QUEST_INDEX.find(
-    (q) => q.norm === norm || (norm.length >= 7 && (q.norm.includes(norm) || norm.includes(q.norm)))
+    (q) => q.norm === norm || (norm.length >= 7 && (hasWords(q.norm, norm) || hasWords(norm, q.norm)))
   );
   if (quest) {
     return { kind: 'quest', questId: quest.questId, name: quest.name, roadmapId: quest.roadmapId, raw };

@@ -729,8 +729,95 @@ async function fetchDplnQuestGuide(questName, dplnSlug, cacheDir) {
   }
 }
 
+const plainText = (html) => decodeHtml(
+  String(html).replace(/<br\s*\/?>|<\/(li|p)>/gi, '\n').replace(/<[^>]+>/g, ' ')
+).replace(/&deg;/g, '°').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&[lr]dquo;/g, '"').replace(/[\u200b\ufeff]/g, '')
+  .split('\n').map((l) => l.replace(/\s+/g, ' ').replace(/\s+([.,)])/g, '$1').trim()).filter(Boolean).join('\n');
+
+/** Rôle d'un titre : ce qui parle du combat est gardé, monstres, salles et expéditions de guilde sont écartés. */
+function dungeonSectionKind(title) {
+  const t = normalizeQuestName(title);
+  if (/score-\d+/.test(t)) return null;
+  if (/^tactique-pour-le-succes/.test(t)) return 'success';
+  if (/expedition|^conseils$|^sorts$|^sorts-du-boss-et-des-monstres|recompense|familier|bouclier/.test(t)) return null;
+  if (/sorts?-du-boss/.test(t)) return 'spells';
+  if (/principe-du-combat|vulnerable|mecanique|fonctionnement|etats?-/.test(t)) return 'principle';
+  if (/strategie|conseils|tactiques-pour-ce-combat/.test(t)) return 'strategy';
+  if (/^(presentation-du-)?boss$/.test(t)) return 'boss';
+  return null;
+}
+
+/**
+ * Mécanique, stratégie et tactique de chaque succès d'une page de donjon.
+ * @returns {{url:string, access?:string, sections:{kind:string,title:string,lines:string[]}[]}|null}
+ */
+function parseDplnDungeonHtml(html, url) {
+  let body = String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, '');
+  const start = body.search(/id=["']wsite-content["']/i);
+  if (start >= 0) body = body.slice(start);
+
+  const sections = [];
+  let access;
+  let current = null;
+  const open = (raw, allowed = true) => {
+    const title = raw.replace(/\n/g, ' ').replace(/^[IVX]+\s*-\s*/, '').replace(/\s*:$/, '');
+    const kind = allowed ? dungeonSectionKind(title) : null;
+    current = kind ? { kind, title: title.replace(/^Tactique pour le succès\s*/i, 'Succès '), lines: [] } : null;
+    if (current) sections.push(current);
+  };
+  let guild = false; // une expédition a ses propres monstres, sorts et conseils
+  for (const m of body.matchAll(/<h([234])[^>]*>([\s\S]*?)<\/h\1>|<div class="paragraph"[^>]*>([\s\S]*?)<\/div>/gi)) {
+    const text = plainText(m[2] ?? m[3]);
+    if (!text) continue;
+    if (isFooterBoundary(text)) break;
+    if (m[1]) {
+      if (/exp[ée]dition/i.test(text)) guild = true;
+      else if (m[1] !== '4') guild = false;
+      open(text, !guild);
+      continue;
+    }
+    access ??= /(?:position du donjon|entrée du donjon)\s*:?\s*([^\n]+)/i.exec(text)?.[1]?.trim();
+    // Les vieilles pages collent l'expédition au paragraphe du boss, sans titre.
+    if (current && /cette expédition/i.test(text)) current = null;
+    if (guild || /^(quêtes liées|recette de la clef|informations complémentaires)/i.test(text)) continue;
+    for (const line of text.split('\n')) {
+      // Certaines pages gardent leurs titres dans le texte (« Stratégie globale du donjon : »).
+      if (line.length < 70 && /:$/.test(line) && (dungeonSectionKind(line.replace(/\s*:$/, '')) || /^tactique pour/i.test(line))) open(line);
+      else current?.lines.push(line);
+    }
+  }
+  const kept = sections.filter((s) => s.lines.join('').length > 30);
+  return kept.length ? { url, ...(access && { access }), sections: kept } : null;
+}
+
+async function fetchDplnDungeonGuide(page, cacheDir) {
+  const slug = String(page || '');
+  if (!/^[a-z0-9-]{3,120}$/i.test(slug)) return null;
+  const file = cacheDir ? path.join(cacheDir, 'dpln-dungeons', `${slug}.v1.json`) : null;
+  let old = null;
+  try {
+    old = file && JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (old && Date.now() - old.fetchedAt < CACHE_TTL_MS) return old.data;
+  } catch {
+    // pas encore enregistré
+  }
+  try {
+    const url = `${DPLN_BASE}/${slug}.html`;
+    const data = parseDplnDungeonHtml(await httpGetText(url), url);
+    if (data && file) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ fetchedAt: Date.now(), data }), 'utf8');
+    }
+    return data;
+  } catch {
+    return old?.data || null; // hors ligne : la dernière version lue
+  }
+}
+
 module.exports = {
   fetchDplnQuestGuide,
+  fetchDplnDungeonGuide,
+  parseDplnDungeonHtml,
   parseDplnQuestHtml,
   normalizeDplnSlug,
   normalizeQuestName,

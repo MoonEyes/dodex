@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Bot, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { AiModel, AiStatus, AppSettings } from '../types/dofus';
 import { CHATGPT_USAGE_URL, pickModel } from '../services/aiAssistant';
+import { LocalAiCard } from './LocalAiCard';
 
 const note: React.CSSProperties = { margin: 0, fontSize: 11.5, color: 'var(--kg-text-muted)', lineHeight: 1.5 };
 const label: React.CSSProperties = { fontSize: 11, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 4 };
@@ -101,13 +102,15 @@ export const OracleSettings: React.FC<OracleSettingsProps> = ({ settings, onUpda
           value={provider}
           onChange={(e) => onUpdateSettings({ aiProvider: e.target.value as AppSettings['aiProvider'], aiModel: '' })}
         >
-          <option value="local">Moteur Krosmoz Local (gratuit, sans compte)</option>
+          <option value="local">IA locale DODEX (gratuite, sans compte)</option>
           <option value="chatgpt">ChatGPT (mon abonnement)</option>
           <option value="openai">OpenAI (clé API)</option>
           <option value="gemini">Google Gemini (clé API)</option>
           <option value="ollama">Ollama (sur mon PC)</option>
         </select>
       </div>
+
+      {provider === 'local' && <LocalAiCard manage />}
 
       {provider !== 'local' && !ai && <p style={note}>Ce fournisseur fonctionne dans l’application de bureau DODEX.</p>}
 

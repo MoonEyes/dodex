@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
+const { AiError } = require('./ai-error.cjs');
 
 const DEFAULT_ENDPOINTS = {
   discovery: 'https://auth.openai.com/.well-known/openid-configuration',
@@ -13,20 +14,13 @@ const DEFAULT_ENDPOINTS = {
 const PLAN_SCOPE = 'chatgpt.tokens.use.direct';
 const SCOPES = `openid profile email offline_access resource.invoke ${PLAN_SCOPE}`;
 const DEAD_REFRESH = ['invalid_grant', 'invalid_refresh_token', 'token_expired', 'refresh_token_expired', 'refresh_token_invalidated', 'refresh_token_reused'];
-const PROVIDER_NAMES = { chatgpt: 'ChatGPT', openai: 'OpenAI', gemini: 'Gemini', ollama: 'Ollama' };
-
-class AiError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
+const PROVIDER_NAMES = { chatgpt: 'ChatGPT', openai: 'OpenAI', gemini: 'Gemini', ollama: 'Ollama', local: 'L’IA locale' };
 
 const b64url = (buffer) => Buffer.from(buffer).toString('base64url');
 const randomToken = () => b64url(crypto.randomBytes(32));
 const emptyState = () => ({ version: 1, hostId: `urn:uuid:${crypto.randomUUID()}`, activeId: '', welcomeSeen: false, accounts: [], keys: {} });
 
-function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, endpoints = {}, callbackPort = 1455, now = Date.now, idleMs = 60000, signInMs = 5 * 60000 }) {
+function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, localAi, endpoints = {}, callbackPort = 1455, now = Date.now, idleMs = 60000, signInMs = 5 * 60000 }) {
   const urls = { ...DEFAULT_ENDPOINTS, ...endpoints };
   const file = path.join(dir, 'ai-accounts.bin');
   let discovery = null;
@@ -87,6 +81,7 @@ function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, endpoints =
     } catch (error) {
       if (init.signal?.aborted) throw error;
       if (provider === 'ollama') throw new AiError('network', 'Ollama ne répond pas : vérifie qu’il est lancé et que son adresse est bonne.');
+      if (provider === 'local') throw new AiError('failed', 'L’IA locale s’est arrêtée. Repose ta question : elle redémarrera.');
       throw new AiError('network', `Impossible de joindre ${PROVIDER_NAMES[provider]} : vérifie ta connexion internet.`);
     }
   }
@@ -394,9 +389,13 @@ function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, endpoints =
   }
 
   // ---------- conversation ----------
-  function chatRequest({ provider, model, instructions, messages, ollamaUrl }) {
+  function chatRequest({ provider, model, instructions, messages, ollamaUrl, server }) {
     const json = (url, body) => ({ url, init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } });
     const chatMessages = [{ role: 'system', content: instructions }, ...messages];
+    if (provider === 'local') {
+      const { url, init } = json(`${server.base}/v1/chat/completions`, { messages: chatMessages, stream: true, max_tokens: 900, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } });
+      return { url, init: { ...init, headers: { ...init.headers, Authorization: `Bearer ${server.key}` } } };
+    }
     if (provider === 'chatgpt') return json(`${urls.api}/responses`, { model, instructions, input: messages, store: false, stream: true });
     if (provider === 'openai') return json(`${urls.api}/chat/completions`, { model, messages: chatMessages, stream: true });
     if (provider === 'ollama') return json(`${ollamaBase(ollamaUrl)}/api/chat`, { model, messages: chatMessages, stream: true });
@@ -426,19 +425,25 @@ function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, endpoints =
       return {};
     }
     if (event.error) throw streamError(provider, event.error.code, 0, event.error.message || String(event.error));
-    if (provider === 'openai') return { text: event.choices?.[0]?.delta?.content || '', done: Boolean(event.choices?.[0]?.finish_reason) };
+    if (provider === 'openai' || provider === 'local') return { text: event.choices?.[0]?.delta?.content || '', done: Boolean(event.choices?.[0]?.finish_reason) };
     if (provider === 'ollama') return { text: event.message?.content || '', done: Boolean(event.done) };
     const candidate = event.candidates?.[0];
     return { text: candidate?.content?.parts?.map((p) => p.text || '').join('') || '', done: Boolean(candidate?.finishReason) };
   }
 
-  async function chat(input, { signal, onDelta } = {}) {
+  async function chat(input, options = {}) {
+    if (input?.provider !== 'local') return converse(input, options);
+    if (!localAi) throw new AiError('unavailable', 'L’IA locale n’est pas disponible.');
+    return localAi.use((server) => converse({ ...input, model: localAi.status().model, server }, options), options.signal);
+  }
+
+  async function converse(input, { signal, onDelta } = {}) {
     const { provider, model } = input || {};
     if (!PROVIDER_NAMES[provider]) throw new AiError('failed', 'Fournisseur inconnu.');
     if (!model) throw new AiError('model', 'Choisis un modèle dans les réglages de l’Oracle.');
     const messages = (input.messages || []).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content) }));
     const controller = new AbortController();
-    const wait = provider === 'ollama' ? idleMs * 3 : idleMs;
+    const wait = provider === 'ollama' || provider === 'local' ? idleMs * 3 : idleMs;
     let timedOut = false;
     let timer;
     const alive = () => {
@@ -505,7 +510,7 @@ function createAiBridge({ dir, encrypt, decrypt, fetch, openBrowser, endpoints =
   return { status, signIn, cancelSignIn, signOut, useAccount, setKey, listModels, chat, ackWelcome };
 }
 
-function registerAiIpc({ ipcMain, bridge, isTrusted, around = (run) => run() }) {
+function registerAiIpc({ ipcMain, bridge, localAi, isTrusted, around = (run) => run() }) {
   const chats = new Map();
   const handle = (name, run) =>
     ipcMain.handle(`ai:${name}`, async (event, payload) => {
@@ -525,6 +530,10 @@ function registerAiIpc({ ipcMain, bridge, isTrusted, around = (run) => run() }) 
   handle('ack-welcome', () => bridge.ackWelcome());
   handle('set-key', (payload) => bridge.setKey(payload?.provider, payload?.key));
   handle('models', (payload) => bridge.listModels(payload));
+  handle('local-status', () => localAi.status());
+  handle('local-install', () => localAi.start());
+  handle('local-cancel', () => localAi.cancel());
+  handle('local-remove', () => localAi.remove());
   handle('chat', async (payload, event) => {
     const id = String(payload?.requestId || '');
     const controller = new AbortController();

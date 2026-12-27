@@ -10,6 +10,8 @@ function isMotionPaused(): boolean {
   if (typeof document === 'undefined') return true;
   if (document.hidden) return true;
   if (document.documentElement.classList.contains('ec-lite')) return true;
+  // Au lancement, la classe n'est pas encore posée : on lit le réglage enregistré.
+  if (localStorage.getItem('dodex-lite') === '1') return true;
   if (
     localStorage.getItem('dodex_respect_os_motion') === '1' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches

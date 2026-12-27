@@ -1,3 +1,4 @@
+import { currentAchievementId } from '../data/dungeons';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { AppSettings, CharacterProfile, CustomGuide } from '../types/dofus';
 import { DEFAULT_SETTINGS, getThemePreset } from '../data/themes';
@@ -61,7 +62,10 @@ export function useAppState() {
 
   const [profiles, setProfiles] = useState<CharacterProfile[]>(() => {
     const loaded = loadJson<CharacterProfile[]>(STORAGE_PROFILES, DEFAULT_PROFILES);
-    return loaded.length > 0 ? loaded : DEFAULT_PROFILES;
+    return (loaded.length > 0 ? loaded : DEFAULT_PROFILES).map((p) => ({
+      ...p,
+      completedAchievements: [...new Set((p.completedAchievements || []).map(currentAchievementId))],
+    }));
   });
 
   const [activeProfileId, setActiveProfileId] = useState<string>(() => {

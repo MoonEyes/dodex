@@ -70,6 +70,10 @@
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+  z-index: -1; /* derrière le texte, devant le fond du bloc */
+}
+
+.cinema-stage.scene-ambient {
   z-index: 0;
   --px: 0px;
   --py: 0px;
@@ -80,6 +84,12 @@
   inset: -16px;
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
   will-change: transform;
+}
+
+.ec-hero,
+.dodex-cinematic-banner,
+.boss-sheet {
+  isolation: isolate;
 }
 
 .cinema-still-img {

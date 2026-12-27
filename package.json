@@ -9,6 +9,8 @@
     "dev": "concurrently -k \"npm run dev:vite\" \"wait-on http://localhost:5173 && npm run dev:electron\"",
     "build": "tsc && vite build",
     "check:data": "node scripts/check-data.cjs",
+    "build:dungeons": "node scripts/build-dungeons.cjs",
+    "build:wanted": "node scripts/build-wanted.cjs",
     "dist:delta": "npm run check:data && npm run build && node scripts/build-delta.cjs",
     "dist:win": "npm run check:data && npm run build && node scripts/build-delta.cjs && electron-builder --win nsis --x64",
     "start": "npm run build && electron .",
