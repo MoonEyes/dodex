@@ -57,9 +57,9 @@ const FINE = { sure: 5.5, like: 45, clear: 4 };
 const OLD = { sure: 1.5, like: 45, clear: 8 };
 /** Case relue : deux images plus éloignées restent deux piles, sauf si les cases voisines ont défilé avec elle. */
 const SAME = 1.5;
-const SAME_MOVED = 6;
-/** Cases consécutives qui doivent se retrouver au même décalage pour suivre un défilement. */
-const RUN = 3;
+/** Cases voisines : écart admis et longueur de suite exigée, selon que la case est reconnue avec certitude ou non. */
+const MOVED = { max: 6, run: 3 };
+const MOVED_UNSURE = { max: 5, run: 4 };
 const MAX_GUESSES = 3;
 
 /**
@@ -245,12 +245,12 @@ function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (prin
       const before = stack.read === undefined ? stack.qty : stack.read;
       if (before !== null && slot.qty !== null && before !== slot.qty) return [];
       const d = distance(stack.print, slot.print);
-      if (d > SAME_MOVED) return [];
+      if (d > MOVED.max) return [];
       if (id === undefined) id = recognize(slot.print).id;
       if (id !== idOf(j)) return [];
       // Décalages depuis les lectures où la pile a été vue
       const moves = Object.entries(stack.at ?? {}).map(([shot, rank]) => `${shot}:${i - rank}`);
-      return [{ i, j, d, moves, near: almostSame(stack.print, slot.print), other: before === slot.qty ? 0 : 1 }];
+      return [{ i, j, d, moves, limit: id === null ? MOVED_UNSURE : MOVED, near: almostSame(stack.print, slot.print), other: before === slot.qty ? 0 : 1 }];
     });
   });
   const voters = new Map<string, Set<number>>();
@@ -264,7 +264,7 @@ function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (prin
     while (at.has(to + 1)) to += 1;
     return to - from + 1;
   };
-  const kept = pairs.filter((p) => p.near || p.moves.some((m) => run(p.i, m) >= RUN));
+  const kept = pairs.filter((p) => p.near || (p.d <= p.limit.max && p.moves.some((m) => run(p.i, m) >= p.limit.run)));
   kept.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
   const found: typeof pairs = [];
   const used = new Set<number>();

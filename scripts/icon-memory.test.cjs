@@ -223,9 +223,9 @@ test('une réponse d’avant, sans empreinte fine, sert toujours, et la nouvelle
 });
 
 test('après un défilement, les cases revues ne font pas de nouvelles piles', () => {
-  const shots = (at) => [0, 1, 2, 3].map((mark) => slot(cell(64, { ...at, mark }), 10 + mark));
-  const stacks = read(read([], shots({}).slice(0, 4)), shots({ dy: 0.5 }).slice(1));
-  assert.equal(stacks.length, 4);
+  const shots = (at) => [0, 1, 2, 3, 4].map((mark) => slot(cell(64, { ...at, mark }), 10 + mark));
+  const stacks = read(read([], shots({})), shots({ dy: 0.5 }).slice(1));
+  assert.equal(stacks.length, 5);
   assert.ok(stacks.slice(1).every((s) => s.shots.length === 2));
 });
 
@@ -245,4 +245,11 @@ test('les images presque identiques à une autre sont toujours demandées', () =
   assert.deepEqual([...asked], [1]);
   const print = cell(64);
   assert.equal(read([], [slot(print, 1)], learnt(1, print), asked)[0].itemId, null);
+});
+
+test('des voisines presque pareilles, à un autre endroit du sac, ne sont pas fondues pour trois cases de suite', () => {
+  // Écart fin de 3 entre chaque case et sa jumelle : assez proche pour un défilement, pas identique
+  const fine = (n, shift) => [...print(), ...Array.from({ length: 256 }, (_, i) => (Math.floor(i / 32) === n ? 120 : 40) + shift)];
+  const first = read([], [0, 1, 2, 3, 4].map((n) => slot(fine(n, 0), 1)));
+  assert.equal(read(first, [0, 1, 2].map((n) => slot(fine(n, 3), 1))).length, 8);
 });
