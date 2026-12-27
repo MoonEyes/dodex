@@ -4,6 +4,9 @@ const path = require('node:path');
 const Module = require('node:module');
 const esbuild = require('esbuild');
 
+const { buildDungeonFacts } = require('./build-dungeons.cjs');
+const { buildWantedFacts } = require('./build-wanted.cjs');
+
 const root = path.join(__dirname, '..');
 const BASE = 'https://api.dofusdb.fr';
 
@@ -118,6 +121,20 @@ async function checkGuides(data, errors, warnings) {
   for (const q of mislinked) errors.push(`chapitre « ${q.name} » relié à la quête « ${names.get(q.dofusdbId)?.name?.fr} »`);
 }
 
+/** Un fichier généré doit être celui que DofusDB donne aujourd'hui. */
+async function checkFacts(file, build, command, errors) {
+  const saved = require(`../src/data/${file}`);
+  const live = new Map((await build()).map((d) => [d.id, d]));
+  for (const row of saved) {
+    const real = live.get(row.id);
+    const fields = real ? [...new Set([...Object.keys(real), ...Object.keys(row)])].filter((k) => JSON.stringify(real[k]) !== JSON.stringify(row[k])) : ['fiche'];
+    if (fields.length) errors.push(`${row.dungeonName || row.name} : ${fields.join(', ')} à refaire (npm run ${command})`);
+    live.delete(row.id);
+  }
+  for (const missing of live.values()) errors.push(`${missing.dungeonName || missing.name} manque (npm run ${command})`);
+  return saved.length;
+}
+
 async function main() {
   // Le service DofusDB de l'app utilise le navigateur : ces deux objets suffisent sous Node.
   globalThis.window = { dispatchEvent() {} };
@@ -160,7 +177,11 @@ async function main() {
   }
 
   const stuffErrors = errors.length;
-  await checkGuides(data, errors, warnings);
+  const [dungeons, wanted] = await Promise.all([
+    checkFacts('dungeonFacts.json', buildDungeonFacts, 'build:dungeons', errors),
+    checkFacts('wantedFacts.json', buildWantedFacts, 'build:wanted', errors),
+    checkGuides(data, errors, warnings),
+  ]);
 
   // 3. Avertissements : le stuff existe mais n'est pas jouable ou pas ce qu'il annonce.
   const details = await data.fetchItemsBatch(refs.map((r) => r.dofusdbId));
@@ -181,7 +202,7 @@ async function main() {
     }
   }
 
-  console.log(`${data.META_STUFFS.length} stuffs, ${refs.length} objets et ${quests.length} quêtes vérifiés.`);
+  console.log(`${data.META_STUFFS.length} stuffs, ${refs.length} objets, ${quests.length} quêtes, ${dungeons} donjons et ${wanted} avis vérifiés.`);
   warnings.forEach((w) => console.log(`  à corriger : ${w}`));
   errors.forEach((e) => console.error(`  ERREUR : ${e}`));
   if (errors.length) process.exitCode = 1;

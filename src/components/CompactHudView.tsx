@@ -15,19 +15,19 @@ import {
 } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
-import { DUNGEON_BOSSES } from '../data/dungeons';
+import { DUNGEON_BOSSES, findDungeon, searchDungeons } from '../data/dungeons';
+import { useDungeonGuide } from '../services/dungeonGuide';
+import { DungeonTactics } from './DungeonTactics';
 import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
 import { getClassById } from '../data/classes';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import {
-  fetchAllDungeons,
   fetchDungeonLiveDetail,
   fetchQuestCategories,
   fetchQuestsByCategory,
   LiveDungeonDetail,
-  LiveDungeonSummary,
   searchQuests,
 } from '../services/dofusdb';
 import { buildSeriesQuestsFromRoadmap, sortCategoryQuests } from '../services/questGuideEngine';
@@ -133,10 +133,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   // Boss & Zaaps
   const [bossId, setBossId] = useState<string>(DUNGEON_BOSSES[0].id);
   const [bossSearch, setBossSearch] = useState('');
-  const [liveDungeons, setLiveDungeons] = useState<LiveDungeonSummary[]>([]);
-  const [selectedLiveDungeon, setSelectedLiveDungeon] = useState<LiveDungeonSummary | null>(null);
   const [liveDungeonDetail, setLiveDungeonDetail] = useState<LiveDungeonDetail | null>(null);
-  const [loadingHudDungeon, setLoadingHudDungeon] = useState(false);
   const [zaapFilter, setZaapFilter] = useState('');
 
   useEffect(() => {
@@ -187,30 +184,23 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
     }
   };
 
-  // Load dungeons when opening Boss tab
+  // Boss choisi : caractéristiques et guide, chargés à l'ouverture de l'onglet
+  const activeBoss = findDungeon(bossId) || DUNGEON_BOSSES[0];
+  const shownBoss = subTab === 'boss' ? activeBoss : undefined;
+  const { guide: bossGuide, loading: loadingBossGuide } = useDungeonGuide(shownBoss);
   useEffect(() => {
-    if (subTab !== 'boss' || liveDungeons.length > 0) return;
-    fetchAllDungeons().then(setLiveDungeons).catch(() => {});
-  }, [subTab, liveDungeons.length]);
-
-  useEffect(() => {
-    if (!selectedLiveDungeon) {
-      setLiveDungeonDetail(null);
-      return;
-    }
+    if (!shownBoss) return;
     let mounted = true;
-    setLoadingHudDungeon(true);
-    fetchDungeonLiveDetail(selectedLiveDungeon)
+    setLiveDungeonDetail(null);
+    fetchDungeonLiveDetail(shownBoss)
       .then((d) => {
         if (mounted) setLiveDungeonDetail(d);
       })
-      .finally(() => {
-        if (mounted) setLoadingHudDungeon(false);
-      });
+      .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, [selectedLiveDungeon?.id]);
+  }, [shownBoss?.id]);
 
   // Live Quest & Series Search
   useEffect(() => {
@@ -407,7 +397,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const kamasPerHour = farmSeconds >= 10 && farmKamas > 0 ? Math.round(farmKamas / farmHours) : 0;
   const fightsPerHour = farmSeconds >= 10 && farmFights > 0 ? Math.round(farmFights / farmHours) : 0;
 
-  const activeBoss = DUNGEON_BOSSES.find((b) => b.id === bossId) || DUNGEON_BOSSES[0];
+  const hudBoss = liveDungeonDetail?.bosses[0];
   const completedAch = profile.completedAchievements || [];
   const recommendedStuff =
     META_STUFFS.filter((s) => s.recommendedClassIds.includes(profile.classId) && requiredLevel(s) <= profile.level)
@@ -445,7 +435,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const tool=isMicro?'guide':subTab;
   const fullName={guide:'Guide',search:'Quêtes',cart:'Panier HDV',hunt:'Chasse',stuff:'Studio 3D',boss:'Donjon',zaaps:'Carte'}[tool];
   const expandTool=()=>tool==='guide'?onOpenInGuides(guideFocus):
-    onExpand(tool,selectedLiveDungeon?'live:'+selectedLiveDungeon.id:bossId);
+    onExpand(tool,bossId);
 
 
   return (
@@ -1276,112 +1266,85 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                 type="text"
                 className="dofus-input"
                 style={{ padding: '5px 8px 5px 27px', fontSize: 11 }}
-                placeholder={`Rechercher parmi ${liveDungeons.length || 147} donjons…`}
+                placeholder={`Rechercher parmi ${DUNGEON_BOSSES.length} donjons…`}
                 value={bossSearch}
                 onChange={(e) => setBossSearch(e.target.value)}
               />
             </div>
 
-            {bossSearch.trim().length > 0 && liveDungeons.length > 0 ? (
+            {bossSearch.trim().length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 165, overflowY: 'auto' }}>
-                {liveDungeons
-                  .filter((d) => d.name.toLowerCase().includes(bossSearch.toLowerCase()))
-                  .slice(0, 14)
-                  .map((d) => {
-                    const curated = DUNGEON_BOSSES.find(
-                      (b) =>
-                        d.name.toLowerCase().includes(b.name.toLowerCase()) ||
-                        b.dungeonName.toLowerCase().includes(d.name.toLowerCase())
-                    );
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        className="dofus-picker-option"
-                        style={{ padding: '5px 7px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
-                        onClick={() => {
-                          if (curated) {
-                            setBossId(curated.id);
-                            setSelectedLiveDungeon(null);
-                          } else {
-                            setSelectedLiveDungeon(d);
-                          }
-                          setBossSearch('');
-                        }}
-                      >
-                        <img src={DOFUS_UI_ICONS.dungeonKey} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
-                        <span style={{ flex: 1, textAlign: 'left', fontSize: 11, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {d.name}
-                        </span>
-                        {curated && <span className="dofus-badge dofus-badge-gold" style={{ fontSize: 8.5 }}>Pro</span>}
-                        <span className="dofus-badge" style={{ fontSize: 9 }}>N.{d.level}</span>
-                      </button>
-                    );
-                  })}
+                {searchDungeons(bossSearch).slice(0, 14).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className="dofus-picker-option"
+                    style={{ padding: '5px 7px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+                    onClick={() => {
+                      setBossId(d.id);
+                      setBossSearch('');
+                    }}
+                  >
+                    <img src={d.imgUrl || DOFUS_UI_ICONS.dungeonKey} alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
+                    <span style={{ flex: 1, textAlign: 'left', fontSize: 11, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {d.name} <small style={{ color: 'var(--kg-text-muted)', fontWeight: 400 }}>{d.dungeonName}</small>
+                    </span>
+                    <span className="dofus-badge" style={{ fontSize: 9 }}>N.{d.level}</span>
+                  </button>
+                ))}
               </div>
             ) : (
               <DofusPicker
                 compact
                 value={activeBoss.id}
                 options={bossOptions}
-                onChange={(val) => {
-                  setBossId(val);
-                  setSelectedLiveDungeon(null);
-                }}
+                onChange={setBossId}
               />
             )}
 
-            {selectedLiveDungeon ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <div className="dofus-panel" style={{ padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div className="dofus-panel" style={{ padding: 7, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                     <img
-                      src={liveDungeonDetail?.boss?.imgUrl || DOFUS_UI_ICONS.dungeonKey}
-                      alt={selectedLiveDungeon.name}
+                      src={activeBoss.imgUrl}
+                      alt={activeBoss.name}
                       style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(0,0,0,0.45)', objectFit: 'contain', flexShrink: 0 }}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {liveDungeonDetail?.boss?.name || selectedLiveDungeon.name}
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {activeBoss.name}
                       </div>
-                      <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>
-                        {selectedLiveDungeon.name} • Niv. {selectedLiveDungeon.level}
-                      </div>
+                      <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>{activeBoss.zone}</div>
                     </div>
                   </div>
-                  {typeof liveDungeonDetail?.posX === 'number' && typeof liveDungeonDetail?.posY === 'number' && (
-                    <CoordChip x={liveDungeonDetail.posX} y={liveDungeonDetail.posY} label={selectedLiveDungeon.name} onTravel={onTravel} compact />
-                  )}
+                  {activeBoss.entrance
+                    ? <CoordChip x={activeBoss.entrance.x} y={activeBoss.entrance.y} label={activeBoss.entrance.label} onTravel={onTravel} compact />
+                    : <span className="dofus-badge" style={{ fontSize: 9 }}>Zone à part</span>}
                 </div>
 
-                {loadingHudDungeon ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 14, fontSize: 11, color: 'var(--kg-text-muted)' }}>
-                    <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> Stats live…
-                  </div>
-                ) : liveDungeonDetail?.boss ? (
+                {hudBoss && (
                   <>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
                       <div style={{ padding: '4px 6px', borderRadius: 6, background: 'rgba(0,0,0,0.36)', textAlign: 'center', fontSize: 10 }}>
                         <div style={{ color: '#f87171', fontWeight: 700 }}>PV</div>
-                        <div style={{ color: '#fff', fontWeight: 800 }}>{liveDungeonDetail.boss.hp.toLocaleString('fr-FR')}</div>
+                        <div style={{ color: '#fff', fontWeight: 800 }}>{hudBoss.hp ? hudBoss.hp[1].toLocaleString('fr-FR') : '?'}</div>
                       </div>
                       <div style={{ padding: '4px 6px', borderRadius: 6, background: 'rgba(0,0,0,0.36)', textAlign: 'center', fontSize: 10 }}>
                         <div style={{ color: '#60a5fa', fontWeight: 700 }}>PA / PM</div>
-                        <div style={{ color: '#fff', fontWeight: 800 }}>{liveDungeonDetail.boss.ap} / {liveDungeonDetail.boss.mp}</div>
+                        <div style={{ color: '#fff', fontWeight: 800 }}>{hudBoss.ap} / {hudBoss.mp}</div>
                       </div>
                       <div style={{ padding: '4px 6px', borderRadius: 6, background: 'rgba(0,0,0,0.36)', textAlign: 'center', fontSize: 10 }}>
                         <div style={{ color: '#fbbf24', fontWeight: 700 }}>Esq. PM</div>
-                        <div style={{ color: '#fff', fontWeight: 800 }}>{liveDungeonDetail.boss.mpDodge}</div>
+                        <div style={{ color: '#fff', fontWeight: 800 }}>{hudBoss.mpDodge}</div>
                       </div>
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 3 }}>
                       {[
-                        { k: 'N', v: liveDungeonDetail.boss.resNeutral, c: '#94a3b8' },
-                        { k: 'T', v: liveDungeonDetail.boss.resEarth, c: '#d97706' },
-                        { k: 'F', v: liveDungeonDetail.boss.resFire, c: '#ef4444' },
-                        { k: 'E', v: liveDungeonDetail.boss.resWater, c: '#38bdf8' },
-                        { k: 'A', v: liveDungeonDetail.boss.resAir, c: '#22c55e' },
+                        { k: 'N', v: hudBoss.resNeutral, c: '#94a3b8' },
+                        { k: 'T', v: hudBoss.resEarth, c: '#d97706' },
+                        { k: 'F', v: hudBoss.resFire, c: '#ef4444' },
+                        { k: 'E', v: hudBoss.resWater, c: '#38bdf8' },
+                        { k: 'A', v: hudBoss.resAir, c: '#22c55e' },
                       ].map((r) => (
                         <div
                           key={r.k}
@@ -1398,69 +1361,10 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                         </div>
                       ))}
                     </div>
-
-                    {liveDungeonDetail.achievements.length > 0 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 700, color: 'var(--kg-text-muted)' }}>
-                          <Award size={11} style={{ color: 'var(--kg-accent)' }} /> Succès ({liveDungeonDetail.achievements.length})
-                        </div>
-                        {liveDungeonDetail.achievements.slice(0, 6).map((ach) => {
-                          const key = `live-ach-${ach.id}`;
-                          const done = completedAch.includes(key);
-                          return (
-                            <button type="button" className="dd-card dd-ach" aria-pressed={done}
-                              key={ach.id}
-                              onClick={() => onToggleAchievement(key)}
-                              style={{
-                                padding: '5px 7px',
-                                borderRadius: 6,
-                                cursor: 'pointer',
-                                background: 'rgba(0,0,0,0.34)',
-                                border: done ? '1px solid var(--kg-secondary)' : '1px solid rgba(255,255,255,0.06)',
-                                fontSize: 10,
-                              }}
-                            >
-                              <span style={{ fontWeight: 700, color: done ? 'var(--kg-secondary)' : '#fff' }}>
-                                {done ? '✓ ' : '○ '}{ach.name} ({ach.points} pts)
-                              </span>
-                              <span style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', marginTop: 1 }}>{ach.description}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                   </>
-                ) : null}
-              </div>
-            ) : (
-              <>
-                <div className="dofus-panel" style={{ padding: 7, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                    <img
-                      src={activeBoss.imgUrl}
-                      alt={activeBoss.name}
-                      style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(0,0,0,0.45)', objectFit: 'contain', flexShrink: 0 }}
-                    />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {activeBoss.name}
-                      </div>
-                      <div style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>{activeBoss.zone}</div>
-                    </div>
-                  </div>
-                  <CoordChip x={activeBoss.entrance.x} y={activeBoss.entrance.y} label={activeBoss.entrance.label} onTravel={onTravel} compact />
-                </div>
+                )}
 
-                <div className="dd-tactic" style={{ padding: 8, borderRadius: 8, background: 'color-mix(in srgb,var(--kg-accent) 9%,transparent)', border: '1px solid color-mix(in srgb,var(--kg-accent) 28%,transparent)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--kg-accent)', marginBottom: 4 }}>
-                    <Unlock size={11} /> Comment le rendre vulnérable
-                  </div>
-                  <ul style={{ paddingLeft: 14, fontSize: 10, color: '#f1f5f9', display: 'flex', flexDirection: 'column', gap: 3, lineHeight: 1.38 }}>
-                    {activeBoss.delockSteps.map((d, i) => (
-                      <li key={i}>{d}</li>
-                    ))}
-                  </ul>
-                </div>
+                <DungeonTactics compact boss={activeBoss} guide={bossGuide} loading={loadingBossGuide} />
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 700, color: 'var(--kg-text-muted)' }}>
@@ -1482,15 +1386,13 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                         }}
                       >
                         <span style={{ fontWeight: 700, color: done ? 'var(--kg-secondary)' : '#fff' }}>
-                          {done ? '✓ ' : '○ '}{ach.name} ({ach.difficulty})
+                          {done ? '✓ ' : '○ '}{ach.name} ({ach.points} pts)
                         </span>
                         <span style={{ fontSize: 9.5, color: 'var(--kg-text-muted)', marginTop: 1 }}>{ach.tip}</span>
                       </button>
                     );
                   })}
                 </div>
-              </>
-            )}
           </div>
         )}
 

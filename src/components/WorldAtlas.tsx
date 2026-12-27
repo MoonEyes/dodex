@@ -4,7 +4,7 @@ import { Search, Plus, Minus, Maximize2, Grid3X3, MapPin, Radar, Star, X, Crossh
 import { Compass, Navigation } from './DofusGlyphs';
 import {coord,drawMap,key,norm,resources,Spot,tiles,View,XY,zones} from './atlasTerrain';
 import {DOFUS_ZAAPS,findNearestZaap} from '../data/zaaps';
-import {DUNGEON_BOSSES} from '../data/dungeons';
+import {findDungeon} from '../data/dungeons';
 import {WANTED_MONSTERS} from '../data/wantedAndJobs';
 import {DOFUS_ROADMAPS} from '../data/roadmaps';
 import {PROGRESSION_GUIDES} from '../data/progressionGuides';
@@ -16,10 +16,10 @@ const categories:Record<string,[string,string]>={Zaaps:['✧','#70e7ee'],Donjons
 const base:Spot[]=[
  ...DOFUS_ZAAPS.map(p=>({...p,type:'Zaaps',detail:p.region})),
  ...atlas.dungeons.map(d=>{
-   const boss=DUNGEON_BOSSES.find(b=>norm(d.name).includes(norm(b.name))||norm(b.dungeonName).includes(norm(d.name)));
+   const boss=findDungeon('live:'+d.id);
    return {...d,type:'Donjons',boss:boss?.id??'live:'+d.id,detail:(boss?boss.name+' · ':'')+'Niv. '+d.level};
  }),
- ...WANTED_MONSTERS.flatMap(w=>[{...w.spawnCoord,type:'Avis',name:w.name,detail:'Zone indicative · '+w.subarea},{...w.questCoord,type:'Quêtes',name:w.questCoord.npc,detail:'Avis · '+w.name}]),
+ ...WANTED_MONSTERS.flatMap(w=>w.spawnCoord?[{...w.spawnCoord,type:'Avis',name:w.name,detail:'Milieu de la zone · '+w.subarea}]:[]),
  ...[...DOFUS_ROADMAPS,...PROGRESSION_GUIDES].flatMap(g=>g.phases.flatMap(p=>p.quests.flatMap(q=>q.steps.flatMap(s=>(s.coords??[]).map(c=>({...c,type:'Quêtes',name:s.npcName||c.label||q.name,quest:q.dofusdbId>0?q.dofusdbId:undefined,detail:q.name+' · '+s.title})))))),
 ];
 const labels:Spot[]=zones.map(z=>({x:z.x,y:z.y,type:'Zone',name:z.name,zone:z.id,detail:z.region+' · Niv. '+z.level}));

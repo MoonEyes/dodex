@@ -1,15 +1,18 @@
+import facts from './wantedFacts.json';
+
+/** Avis de recherche du jeu, tirés de DofusDB (`npm run build:wanted`). */
 export interface WantedMonster {
   id: string;
+  questId: number;
   name: string;
   level: number;
   region: string;
   subarea: string;
-  spawnCoord: { x: number; y: number };
-  questCoord: { x: number; y: number; npc: string };
-  doplons: number;
-  kamas: number;
-  dofusTag?: string;
-  tip: string;
+  /** Milieu de la zone ; absent quand elle n'est pas sur la carte du monde. */
+  spawnCoord?: { x: number; y: number };
+  /** Milice où enfermer la cible ; absente quand DofusDB ne la donne pas. */
+  questCoord?: { x: number; y: number };
+  rewards: { name: string; count: number }[];
 }
 
 export interface JobStep {
@@ -30,40 +33,18 @@ export interface DofusJobGuide {
   steps: JobStep[];
 }
 
-export const WANTED_MONSTERS: WantedMonster[] = [
-  { id: 'w-fouduglen', name: 'Fouduglen le Écureuil', level: 30, region: 'Astrub', subarea: "Forêt d'Astrub", spawnCoord: { x: 2, y: -23 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 30, kamas: 4200, tip: 'Respawn rapide en Forêt d’Astrub. Parfait pour les premiers Doplons en monocompte.' },
-  { id: 'w-frako', name: 'Frakacia Leukocytine', level: 30, region: 'Astrub', subarea: "Champs d'Astrub", spawnCoord: { x: 5, y: -26 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 30, kamas: 4200, tip: 'Fait partie des 3 avis faciles autour d’Astrub, faisable solo très tôt.' },
-  { id: 'w-ogivol', name: 'Ogivol Scalarcin', level: 50, region: 'Amakna', subarea: 'Campement des Bworks', spawnCoord: { x: -4, y: 7 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 60, kamas: 9800, tip: 'Surveille les maps au nord du Campement Bwork, tape fort au CàC.' },
-  { id: 'w-brumen', name: 'Brumen Tinctorias', level: 50, region: 'Amakna', subarea: 'Landes de Sidimote', spawnCoord: { x: -24, y: 12 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 60, kamas: 9800, tip: 'Aussi requis pour une quête de l’alignement Brâkmar.' },
-  { id: 'w-qilbil', name: 'Qil Bil', level: 60, region: 'Astrub', subarea: 'Souterrains profonds', spawnCoord: { x: 4, y: -18 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 75, kamas: 12500, tip: 'Zone fermée petite : facile à trouver en faisant une boucle rapide.' },
-  { id: 'w-marzwel', name: 'Marzwel le Gobelin', level: 60, region: 'Cania', subarea: 'Campement des Gobelins', spawnCoord: { x: -5, y: 4 }, questCoord: { x: 5, y: -19, npc: "Milice d'Astrub" }, doplons: 75, kamas: 12500, tip: 'Prends l’avis avant d’aller farm les Bworks/Gobelins.' },
-  { id: 'w-aermyne', name: 'Aermyne Braco Scalptaras', level: 80, region: 'Amakna', subarea: "Forêt d'Amakna", spawnCoord: { x: 4, y: 12 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 110, kamas: 22000, dofusTag: 'Émeraude', tip: 'Très utile pour les Doplons du début de serveur et la quête Émeraude (avis).' },
-  { id: 'w-musha', name: "Musha l'Oni", level: 90, region: 'Amakna', subarea: 'Territoire des Bandits', spawnCoord: { x: 13, y: 18 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 130, kamas: 26000, tip: 'Faisable en duo ou solo distance dès le niveau 100.' },
-  { id: 'w-rok', name: 'Rok Gnorok', level: 90, region: 'Amakna', subarea: 'Péninsule des Gelées', spawnCoord: { x: 10, y: 29 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 130, kamas: 26000, tip: 'Zone très petite : rentable à vérifier à chaque passage aux Gelées.' },
-  { id: 'w-zatman', name: 'Zatman', level: 100, region: 'Cania', subarea: 'Plaines Rocheuses', spawnCoord: { x: -20, y: -25 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 160, kamas: 34000, dofusTag: 'Émeraude', tip: 'Un des avis les plus accessibles pour la quête Émeraude.' },
-  { id: 'w-padgref', name: 'Padgref Demoël', level: 110, region: 'Cania', subarea: 'Bois de Litneg', spawnCoord: { x: -16, y: -44 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 180, kamas: 38000, dofusTag: 'Émeraude', tip: 'Excellent ratio Doplons/temps : vérifie Litneg autour du Zaap Bonta.' },
-  { id: 'w-shushu', name: 'Shushu de Rushu', level: 110, region: 'Amakna', subarea: 'Cimetière des Torturés', spawnCoord: { x: -13, y: 36 }, questCoord: { x: -26, y: 36, npc: 'Milice de Brâkmar' }, doplons: 180, kamas: 38000, tip: 'Attention aux renvois et poisons : prévois du clean rapide.' },
-  { id: 'w-nomekop', name: 'Nomekop le Crapoteur', level: 120, region: 'Cania', subarea: 'Routes Rocailleuses', spawnCoord: { x: -24, y: -20 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 210, kamas: 44000, dofusTag: 'Émeraude', tip: 'Fréquemment annoncé en canal Recrutement : prends toujours l’avis à l’avance !' },
-  { id: 'w-edasse', name: 'Edasse le Trouble Fête', level: 120, region: 'Cania', subarea: 'Plaine des Porkass', spawnCoord: { x: -5, y: -24 }, questCoord: { x: -33, y: -56, npc: 'Milice de Bonta' }, doplons: 210, kamas: 44000, dofusTag: 'Émeraude', tip: 'Se croise souvent pendant les Chasses au Trésor autour des Porkass.' },
-  { id: 'w-katigrou', name: 'Katigrou', level: 120, region: 'Otomaï', subarea: 'Plaine Herbeuse', spawnCoord: { x: -54, y: 15 }, questCoord: { x: -55, y: 15, npc: 'Village Côtier' }, doplons: 220, kamas: 46000, tip: 'Très rentable pendant le farm Archimonstres sur Otomaï.' },
-  { id: 'w-predagob', name: 'Prédagob', level: 130, region: 'Frigost I', subarea: 'Bourgade / Champs de Glace', spawnCoord: { x: -75, y: -42 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 250, kamas: 55000, dofusTag: 'Glaces', tip: 'Prends tous les avis de la Milice de Frigost en arrivant à la Bourgade !' },
-  { id: 'w-yoshi', name: 'Yosh', level: 130, region: 'Pandala', subarea: 'Akwadala / Plantala', spawnCoord: { x: 22, y: -28 }, questCoord: { x: 20, y: -29, npc: 'Village Pandala' }, doplons: 250, kamas: 55000, dofusTag: 'Domakuro', tip: 'Vérifie la zone pendant tes quêtes journalières Pandala.' },
-  { id: 'w-katrepat', name: 'Vengeuse Masquée', level: 140, region: 'Frigost I', subarea: 'Forêt des Pins Perdus', spawnCoord: { x: -64, y: -56 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 280, kamas: 62000, dofusTag: 'Glaces', tip: 'Garde tes distances ou retire des PM : très dangereuse au corps-à-corps.' },
-  { id: 'w-yechti', name: "Yech'Ti", level: 140, region: 'Frigost I', subarea: 'Lac Gelé', spawnCoord: { x: -68, y: -52 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 280, kamas: 62000, dofusTag: 'Glaces', tip: 'Tape fort en mêlée, facile en équipe pick-up 4 joueurs.' },
-  { id: 'w-fuji', name: 'Fuji Givrefoux Nourricière', level: 160, region: 'Frigost II', subarea: 'Caverne Givrefoux', spawnCoord: { x: -77, y: -72 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 360, kamas: 78000, dofusTag: 'Glaces', tip: 'Donne énormément de Doplons + drops utiles pour les stuffs 180–199.' },
-  { id: 'w-dremoan', name: 'Dremoan', level: 160, region: 'Frigost II', subarea: 'Forêt Pétrifiée', spawnCoord: { x: -75, y: -67 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 360, kamas: 78000, dofusTag: 'Glaces', tip: 'Attention aux poisons et soins : focus rapide ou érosion conseillée.' },
-  { id: 'w-flasho', name: 'Flasho', level: 170, region: 'Frigost II', subarea: 'Crevasse Perge', spawnCoord: { x: -75, y: -81 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 400, kamas: 85000, dofusTag: 'Glaces', tip: 'Recule les joueurs et tape en ligne : évite les alignements.' },
-  { id: 'w-viti', name: 'Viti Glourson', level: 180, region: 'Frigost II', subarea: 'Ruche des Gloursons', spawnCoord: { x: -64, y: -74 }, questCoord: { x: -77, y: -42, npc: 'Milice de Frigost' }, doplons: 460, kamas: 95000, dofusTag: 'Glaces', tip: 'Zone très farmée : annonce-le en canal Commerce/Recrutement pour trouver un groupe en 10s.' },
-  { id: 'w-chevalier', name: 'Chevalier de Glace', level: 190, region: 'Frigost III', subarea: 'Bastion des Froides Légions', spawnCoord: { x: -62, y: -79 }, questCoord: { x: -68, y: -75, npc: 'Tour de la Clepsydre' }, doplons: 540, kamas: 118000, dofusTag: 'Glaces', tip: 'Gros montant de Doplons (galets brasiliants faciles en monocompte !).' },
-  { id: 'w-sylargh-w', name: 'Mekamouth', level: 190, region: 'Frigost III', subarea: 'Tannerie Écarlate', spawnCoord: { x: -67, y: -83 }, questCoord: { x: -68, y: -75, npc: 'Tour de la Clepsydre' }, doplons: 540, kamas: 118000, dofusTag: 'Glaces', tip: 'Pense à contrôler ses invocations et ses déplacements.' },
-  { id: 'w-psyko', name: 'Psykopat', level: 200, region: 'Frigost III', subarea: 'Jardins d’Hiver', spawnCoord: { x: -65, y: -84 }, questCoord: { x: -68, y: -75, npc: 'Tour de la Clepsydre' }, doplons: 640, kamas: 145000, tip: 'Ultra rentable en Doplons/Galets sur serveur pionnier.' },
-  { id: 'w-cire', name: 'Gobreu', level: 200, region: 'Saharach', subarea: 'Canyon Sauvage', spawnCoord: { x: 15, y: -62 }, questCoord: { x: 15, y: -58, npc: 'Campement Saharach' }, doplons: 620, kamas: 138000, tip: 'Prends l’avis avant d’entamer les quêtes Saharach / Ivoire.' },
-  { id: 'w-nileza-w', name: 'Docteur Eggob', level: 200, region: 'Dimensions', subarea: 'Enutrosor — Retraite Éternelle', spawnCoord: { x: -3, y: -5 }, questCoord: { x: -2, y: -2, npc: 'Base Enutrosor' }, doplons: 680, kamas: 155000, tip: 'Pense à surveiller les portails dimensionnels ouverts.' },
-  { id: 'w-gein', name: 'Gein', level: 200, region: 'Dimensions', subarea: 'Srambad — Catacombres', spawnCoord: { x: 2, y: 2 }, questCoord: { x: 1, y: 1, npc: 'Avant-poste Srambad' }, doplons: 720, kamas: 165000, tip: 'Un des meilleurs avis 200 pour farmer les Orichors & Doplons.' },
-  { id: 'w-xelorium', name: 'Trukikol', level: 200, region: 'Dimensions', subarea: 'Xélorium — Présent', spawnCoord: { x: 4, y: 3 }, questCoord: { x: 2, y: 2, npc: 'Avant-poste Xélorium' }, doplons: 720, kamas: 165000, tip: 'Attention au retour de position Xélorium : joue sécurisé à distance.' },
-  { id: 'w-ecaflipus', name: 'Crapaud Mufle', level: 200, region: 'Dimensions', subarea: 'Ecaflipus — Chalœil', spawnCoord: { x: -1, y: 5 }, questCoord: { x: -1, y: 2, npc: 'Avant-poste Ecaflipus' }, doplons: 740, kamas: 170000, tip: 'Gros jackpot d’Orichors et Kamas : à faire en équipe de 4.' },
-  { id: 'w-abyssal', name: 'Amy l’Empoisonneuse', level: 200, region: 'Sufokia', subarea: 'Profondeurs de Sufokia', spawnCoord: { x: 21, y: 26 }, questCoord: { x: 23, y: 24, npc: 'Base Abyssale' }, doplons: 680, kamas: 158000, dofusTag: 'Abyssal', tip: 'Prends l’avis dès ton accès aux Profondeurs pendant la quête du Dofus Abyssal.' },
-];
+export const WANTED_MONSTERS: WantedMonster[] = facts;
+
+const OLD_WANTED: Record<string, number> = {
+  'w-fouduglen': 34, 'w-frako': 30, 'w-ogivol': 35, 'w-brumen': 33, 'w-qilbil': 32, 'w-marzwel': 117, 'w-aermyne': 119,
+  'w-musha': 116, 'w-rok': 115, 'w-padgref': 29, 'w-katigrou': 546, 'w-predagob': 1857, 'w-katrepat': 548, 'w-yechti': 549,
+  'w-fuji': 550, 'w-dremoan': 551, 'w-flasho': 552, 'w-viti': 553, 'w-chevalier': 1292, 'w-sylargh-w': 1290, 'w-psyko': 1291,
+  'w-nileza-w': 1332, 'w-gein': 1563, 'w-xelorium': 1674, 'w-abyssal': 1436,
+};
+
+/** Reprend les captures cochées avant la 2.13, quand l'avis existe vraiment. */
+export const currentWantedIds = (ids: string[]): string[] =>
+  [...new Set(ids.map((id) => (OLD_WANTED[id] ? `w-${OLD_WANTED[id]}` : id)))].filter((id) => WANTED_MONSTERS.some((w) => w.id === id));
 
 export const DOFUS_JOB_GUIDES: DofusJobGuide[] = [
   {

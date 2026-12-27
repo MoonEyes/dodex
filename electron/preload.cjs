@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
     },
   },
   fetchDplnGuide: (payload) => ipcRenderer.invoke('dpln:fetch-quest', payload),
+  fetchDungeonGuide: (page) => ipcRenderer.invoke('dpln:fetch-dungeon', page),
   openHintBubble: (payload) => ipcRenderer.invoke('hint:open-bubble', payload),
   closeHintBubble: () => ipcRenderer.invoke('hint:close-bubble'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),

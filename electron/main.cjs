@@ -6,7 +6,7 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const readline = require('readline');
-const { fetchDplnQuestGuide } = require('./dplnScraper.cjs');
+const { fetchDplnQuestGuide, fetchDplnDungeonGuide } = require('./dplnScraper.cjs');
 const { createAiBridge, registerAiIpc } = require('./ai-bridge.cjs');
 
 const GITHUB_REPO = 'haylowof-pixel/dodex';
@@ -1264,6 +1264,9 @@ app.whenReady().then(async () => {
       return null;
     }
   });
+
+  ipcMain.handle('dpln:fetch-dungeon', (_e, page) =>
+    fetchDplnDungeonGuide(page, path.join(app.getPath('userData'), 'dpln-cache')));
 
   ipcMain.handle('hint:open-bubble', (_e, payload) => {
     return openOrUpdateHintBubble(payload);

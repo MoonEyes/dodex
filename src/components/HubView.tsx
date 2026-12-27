@@ -574,7 +574,7 @@ export const HubView: React.FC<HubViewProps> = ({
           },
           {
             title: 'Donjons & Boss',
-            desc: `147 donjons live, délocks, succès & ${DUNGEON_BOSSES.length} strats Pro`,
+            desc: `${DUNGEON_BOSSES.length} donjons : mécanique, stratégie, butin & succès`,
             img: DOFUS_UI_ICONS.dungeonKey,
             accent: '#EF4444',
             tab: 'dungeons' as const,

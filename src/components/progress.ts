@@ -2,7 +2,9 @@ import type {CharacterProfile} from '../types/dofus';
 import {DOFUS_ROADMAPS} from '../data/roadmaps';
 import {DUNGEON_BOSSES} from '../data/dungeons';
 
-export const challenges=DUNGEON_BOSSES.flatMap(b=>b.achievements.map(a=>({...a,boss:b})));
+export const challenges=DUNGEON_BOSSES.flatMap(b=>b.achievements.map(a=>({...a,boss:b,kind:/\(([^)]+)\)$/.exec(a.name)?.[1].replace('Propres','propres')??'Victoire'})));
+/** Les défis qui reviennent dans plusieurs donjons, du plus courant au plus rare. */
+export const challengeKinds=Object.entries(challenges.reduce<Record<string,number>>((n,a)=>({...n,[a.kind]:(n[a.kind]??0)+1}),{})).filter(([,n])=>n>=5).sort((a,b)=>b[1]-a[1]).map(([kind])=>kind);
 export function progress(p:CharacterProfile){
  const quests=new Set(p.completedQuestIds), wins=new Set(p.completedAchievements);
  const eggs=DOFUS_ROADMAPS.map(r=>{

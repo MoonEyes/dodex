@@ -1,4 +1,5 @@
 import { cachedJson } from './offlineCache';
+import { DungeonBoss, findDungeon } from '../data/dungeons';
 import { Coord, DofusCategory, LiveQuestDetail, LiveQuestSummary, LiveStep, QuestActionKind } from '../types/dofus';
 
 const BASE = 'https://api.dofusdb.fr';
@@ -172,6 +173,9 @@ async function resolveMapCoord(mapId: number): Promise<{ x: number; y: number; s
 
 async function resolveDungeonEntranceCoord(dungeonId: number): Promise<{ x: number; y: number; name?: string } | null> {
   if (!dungeonId || dungeonId <= 0) return null;
+  // Entrées vérifiées : DofusDB donne parfois une salle intérieure ou une carte d'une autre dimension.
+  const known = findDungeon(`live:${dungeonId}`);
+  if (known) return known.entrance ? { x: known.entrance.x, y: known.entrance.y, name: known.dungeonName } : null;
   if (dungeonCoordCache.has(dungeonId)) return dungeonCoordCache.get(dungeonId) || null;
   try {
     const d = await fetchJson<any>(`${BASE}/dungeons/${dungeonId}`);
@@ -624,23 +628,12 @@ export interface LiveItemSet {
   bonusesByCount: Record<number, { stats: string[]; numericStats: Record<number, number> }>;
 }
 
-export interface LiveDungeonSummary {
-  id: number;
-  name: string;
-  level: number;
-  difficulty: number;
-  entranceMapId: number;
-  bossIds: number[];
-  achievementIds: number[];
-  keyItemId?: number;
-}
-
 export interface LiveBossStats {
   id: number;
   name: string;
   imgUrl: string;
-  level: number;
-  hp: number;
+  /** Vie du boss, du plus petit au plus grand groupe ; absente quand DofusDB ne la donne pas pour ce donjon. */
+  hp?: [number, number];
   ap: number;
   mp: number;
   xp: number;
@@ -654,20 +647,9 @@ export interface LiveBossStats {
   drops: { itemId: number; name: string; iconUrl: string; rate: number }[];
 }
 
-export interface LiveDungeonAchievement {
-  id: number;
-  name: string;
-  description: string;
-  points: number;
-  iconUrl: string;
-}
-
-export interface LiveDungeonDetail extends LiveDungeonSummary {
-  posX?: number;
-  posY?: number;
+export interface LiveDungeonDetail {
   keyItem?: { id: number; name: string; iconUrl: string };
-  boss?: LiveBossStats;
-  achievements: LiveDungeonAchievement[];
+  bosses: LiveBossStats[];
 }
 
 const CHARAC_LABELS: Record<number, string> = {
@@ -827,134 +809,67 @@ export async function fetchItemSetsBatch(setIds: number[]): Promise<Map<number, 
   return result;
 }
 
-let allDungeonsCache: LiveDungeonSummary[] | null = null;
 const dungeonDetailCache = new Map<number, LiveDungeonDetail>();
 
-export async function fetchAllDungeons(): Promise<LiveDungeonSummary[]> {
-  if (allDungeonsCache) return allDungeonsCache;
-  try {
-    const first = await fetchJson<{ total: number; data: any[] }>(
-      `${BASE}/dungeons?$limit=50&$skip=0&$sort[optimalPlayerLevel]=1`
-    );
-    const pages: Promise<{ data: any[] }>[] = [];
-    for (let skip = 50; skip < Math.min(first.total, 260); skip += 50) {
-      pages.push(
-        fetchJson<{ data: any[] }>(`${BASE}/dungeons?$limit=50&$skip=${skip}&$sort[optimalPlayerLevel]=1`)
-      );
-    }
-    const rest = await Promise.all(pages);
-    const allRaw = [...first.data, ...rest.flatMap((p) => p.data)];
-
-    const seen = new Set<string>();
-    const list: LiveDungeonSummary[] = [];
-    for (const d of allRaw) {
-      const name = d.name?.fr;
-      if (!name || !Array.isArray(d.bosses) || d.bosses.length === 0) continue;
-      if (seen.has(name.toLowerCase())) continue;
-      seen.add(name.toLowerCase());
-      list.push({
-        id: d.id,
-        name,
-        level: d.optimalPlayerLevel || d.minLevel || 1,
-        difficulty: d.difficulty || 1,
-        entranceMapId: d.entranceMapId || 0,
-        bossIds: d.bosses,
-        achievementIds: Array.isArray(d.achievements) ? d.achievements : [],
-        keyItemId: d.requiredObjects?.[0]?.id,
-      });
-    }
-    allDungeonsCache = list.sort((a, b) => a.level - b.level);
-    return allDungeonsCache;
-  } catch {
-    return [];
-  }
+/**
+ * Paliers d'un boss qui correspondent au donjon. DofusDB range ensuite dans la même liste ceux
+ * d'autres modes de jeu (Wa Wabbit : 5 500 PV au niveau 200 alors que son donjon est au niveau 60).
+ */
+export function dungeonGrades(grades: any[], dungeonLevel: number): any[] {
+  const base = (grades || []).slice(0, 5);
+  const close = base.filter((g) => Math.abs(g.level - dungeonLevel) <= 25);
+  if (close.length) return close;
+  return base.length === 5 && base[0].level > dungeonLevel * 1.5 && dungeonLevel >= 100 ? base : [];
 }
 
-export async function fetchDungeonLiveDetail(dungeon: LiveDungeonSummary): Promise<LiveDungeonDetail> {
-  if (dungeonDetailCache.has(dungeon.id)) return dungeonDetailCache.get(dungeon.id)!;
-
-  const [mapRes, bossRes, achRes, keyRes] = await Promise.all([
-    dungeon.entranceMapId
-      ? fetchJson<any>(`${BASE}/map-positions/${dungeon.entranceMapId}`).catch(() => null)
-      : Promise.resolve(null),
-    dungeon.bossIds[0]
-      ? fetchJson<any>(`${BASE}/monsters/${dungeon.bossIds[0]}`).catch(() => null)
-      : Promise.resolve(null),
-    dungeon.achievementIds.length > 0
-      ? fetchJson<{ data: any[] }>(
-          `${BASE}/achievements?$limit=20&${dungeon.achievementIds
-            .slice(0, 15)
-            .map((id) => `id[$in][]=${id}`)
-            .join('&')}`
-        ).catch(() => ({ data: [] }))
-      : Promise.resolve({ data: [] }),
-    dungeon.keyItemId ? resolveItemInfo(dungeon.keyItemId).catch(() => null) : Promise.resolve(null),
-  ]);
-
-  let boss: LiveBossStats | undefined;
-  if (bossRes) {
-    const g = Array.isArray(bossRes.grades) && bossRes.grades.length > 0 ? bossRes.grades[bossRes.grades.length - 1] : null;
-    const rawDrops: any[] = Array.isArray(bossRes.drops)
-      ? bossRes.drops.filter((dr: any) => !dr.isGlobal && dr.objectId > 0).slice(0, 8)
-      : [];
-    const drops = await Promise.all(
-      rawDrops.map(async (dr: any) => {
+async function fetchBossStats(id: number, dungeonLevel: number): Promise<LiveBossStats> {
+  const raw = await fetchJson<any>(`${BASE}/monsters/${id}`);
+  const grades = dungeonGrades(raw.grades, dungeonLevel);
+  const g = grades[grades.length - 1];
+  const life = grades.map((x) => Number(x.lifePoints)).filter((x) => x > 0);
+  const shown = g ?? raw.grades?.[0];
+  const drops = await Promise.all(
+    (Array.isArray(raw.drops) ? raw.drops : [])
+      .filter((dr: any) => !dr.isGlobal && dr.objectId > 0)
+      .slice(0, 8)
+      .map(async (dr: any) => {
         const info = await resolveItemInfo(dr.objectId);
-        const rate = Array.isArray(dr.percentDropsForGrades)
-          ? Number(dr.percentDropsForGrades[dr.percentDropsForGrades.length - 1] || dr.maxPercentDrop || 0)
-          : Number(dr.maxPercentDrop || 0);
-        return {
-          itemId: dr.objectId,
-          name: info.name,
-          iconUrl: info.iconUrl || '',
-          rate: Math.round(rate * 10) / 10,
-        };
+        const rate = Number(dr.percentDropsForGrades?.[Math.max(0, grades.length - 1)] || dr.maxPercentDrop || 0);
+        return { itemId: dr.objectId, name: info.name, iconUrl: info.iconUrl || '', rate: Math.round(rate * 10) / 10 };
       })
-    );
-
-    boss = {
-      id: bossRes.id,
-      name: bossRes.name?.fr || dungeon.name,
-      imgUrl: bossRes.img || '',
-      level: g?.level || dungeon.level,
-      hp: g?.lifePoints || 0,
-      ap: g?.actionPoints || 0,
-      mp: g?.movementPoints || 0,
-      xp: g?.xp || 0,
-      resNeutral: g?.reductionNeutral ?? 0,
-      resEarth: g?.reductionEarth ?? 0,
-      resFire: g?.reductionFire ?? 0,
-      resWater: g?.reductionWater ?? 0,
-      resAir: g?.reductionAir ?? 0,
-      apDodge: g?.paLostDodge ?? 0,
-      mpDodge: g?.mpLostDodge ?? 0,
-      drops,
-    };
-  }
-
-  const achievements: LiveDungeonAchievement[] = (achRes?.data || []).map((a: any) => ({
-    id: a.id,
-    name: a.name?.fr || `Succès #${a.id}`,
-    description: String(a.description?.fr || '')
-      .replace(/le challenge\s+\[challenge,\d+\]/gi, 'le challenge demandé')
-      .replace(/\[challenge,\d+\]/g, 'le challenge demandé'),
-    points: a.points || 10,
-    iconUrl: a.img || '',
-  }));
-
-  const detail: LiveDungeonDetail = {
-    ...dungeon,
-    posX: typeof mapRes?.posX === 'number' ? mapRes.posX : undefined,
-    posY: typeof mapRes?.posY === 'number' ? mapRes.posY : undefined,
-    keyItem:
-      dungeon.keyItemId && keyRes
-        ? { id: dungeon.keyItemId, name: keyRes.name, iconUrl: keyRes.iconUrl || '' }
-        : undefined,
-    boss,
-    achievements,
+  );
+  return {
+    id: raw.id,
+    name: raw.name?.fr || `Boss #${raw.id}`,
+    imgUrl: raw.img || '',
+    hp: life.length ? [Math.min(...life), Math.max(...life)] : undefined,
+    ap: shown?.actionPoints || 0,
+    mp: shown?.movementPoints || 0,
+    xp: g?.xp || 0,
+    resNeutral: shown?.reductionNeutral ?? 0,
+    resEarth: shown?.reductionEarth ?? 0,
+    resFire: shown?.reductionFire ?? 0,
+    resWater: shown?.reductionWater ?? 0,
+    resAir: shown?.reductionAir ?? 0,
+    apDodge: shown?.paLostDodge ?? 0,
+    mpDodge: shown?.mpLostDodge ?? 0,
+    drops,
   };
+}
 
-  dungeonDetailCache.set(dungeon.id, detail);
+/** Caractéristiques, butin et clé d'un donjon. Rejette hors ligne : la fiche reste lisible sans. */
+export async function fetchDungeonLiveDetail(dungeon: DungeonBoss): Promise<LiveDungeonDetail> {
+  const known = dungeonDetailCache.get(dungeon.dungeonId);
+  if (known) return known;
+  const [bosses, key] = await Promise.all([
+    Promise.all(dungeon.bossIds.map((id) => fetchBossStats(id, dungeon.level))),
+    dungeon.keyItemId ? resolveItemInfo(dungeon.keyItemId).catch(() => null) : null,
+  ]);
+  const detail: LiveDungeonDetail = {
+    bosses,
+    keyItem: key ? { id: dungeon.keyItemId!, name: key.name, iconUrl: key.iconUrl || '' } : undefined,
+  };
+  dungeonDetailCache.set(dungeon.dungeonId, detail);
   return detail;
 }
 

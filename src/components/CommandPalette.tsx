@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
-import { DUNGEON_BOSSES } from '../data/dungeons';
+import { DUNGEON_BOSSES, searchDungeons } from '../data/dungeons';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_ZAAPS } from '../data/zaaps';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
@@ -115,7 +115,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         else if(e.id.startsWith('guide-'))onSelectGuide(id);
         else if(e.id.startsWith('liveq-'))onOpenLiveQuest(+id);
         else if(e.id.startsWith('wanted-')){
-          const w=WANTED_MONSTERS.find(w=>String(w.id)===id);if(w)onTravel(w.spawnCoord.x,w.spawnCoord.y,w.name);
+          const w=WANTED_MONSTERS.find(w=>String(w.id)===id);if(w?.spawnCoord)onTravel(w.spawnCoord.x,w.spawnCoord.y,w.name);
         }else if(e.id.startsWith('zaap-')||e.id.startsWith('coord-')){
           const m=id.match(/^(-?\d+)-(-?\d+)$/);if(m)onTravel(+m[1],+m[2],e.title);
         }else if(e.id.startsWith('dream-'))onOpenDreams?.();
@@ -285,22 +285,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     // 3. Boss & Donjons
-    const matchedBosses = (q
-      ? DUNGEON_BOSSES.filter(
-          (b) =>
-            norm(b.name).includes(q) ||
-            norm(b.zone).includes(q) ||
-            norm(b.dungeonName).includes(q)
-        )
-      : DUNGEON_BOSSES.slice(0, 3)
-    ).slice(0, 5);
+    const matchedBosses = (q ? searchDungeons(q) : DUNGEON_BOSSES.slice(0, 3)).slice(0, 5);
 
     for (const b of matchedBosses) {
       list.push({
         id: `boss-${b.id}`,
         group: 'Donjons & Boss',
         title: b.name,
-        subtitle: `${b.dungeonName} • [${b.entrance.x},${b.entrance.y}]`,
+        subtitle: `${b.dungeonName} • ${b.entrance ? `[${b.entrance.x},${b.entrance.y}]` : b.zone}`,
         badge: `Niv. ${b.level}`,
         iconUrl: b.imgUrl,
         onSelect: () => {
@@ -345,11 +337,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           id: `wanted-${w.id}`,
           group: 'Avis de Recherche (Auto-Travel)',
           title: w.name,
-          subtitle: `${w.region} · ${w.subarea} [${w.spawnCoord.x},${w.spawnCoord.y}] • ${w.doplons} doplons`,
+          subtitle: `${w.region} · ${w.subarea}${w.spawnCoord ? ` [${w.spawnCoord.x},${w.spawnCoord.y}]` : ''}`,
           badge: `Niv. ${w.level}`,
           isCoord: true,
           onSelect: () => {
-            onTravel(w.spawnCoord.x, w.spawnCoord.y, w.name);
+            if (w.spawnCoord) onTravel(w.spawnCoord.x, w.spawnCoord.y, w.name);
             onClose();
           },
         });

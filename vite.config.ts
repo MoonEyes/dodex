@@ -9,14 +9,17 @@ function dplnDevProxyPlugin(): Plugin {
   return {
     name: 'dodex-dpln-dev-proxy',
     configureServer(server) {
-      const { fetchDplnQuestGuide } = require('./electron/dplnScraper.cjs');
+      const { fetchDplnQuestGuide, fetchDplnDungeonGuide } = require('./electron/dplnScraper.cjs');
       const cacheDir = path.resolve(process.cwd(), '.dpln-dev-cache');
       server.middlewares.use('/api/dpln-guide', async (req, res) => {
         try {
           const urlObj = new URL(req.url || '/', 'http://localhost');
           const questName = urlObj.searchParams.get('name') || '';
           const dplnSlug = urlObj.searchParams.get('slug') || '';
-          const data = await fetchDplnQuestGuide(questName, dplnSlug, cacheDir);
+          const dungeon = urlObj.searchParams.get('dungeon');
+          const data = dungeon
+            ? await fetchDplnDungeonGuide(dungeon, cacheDir)
+            : await fetchDplnQuestGuide(questName, dplnSlug, cacheDir);
           res.statusCode = 200;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.end(JSON.stringify({ ok: Boolean(data), data: data || null }));

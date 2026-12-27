@@ -281,6 +281,13 @@ export interface DplnWalkthroughStep {
   kind: QuestActionKind;
 }
 
+/** Mécanique et stratégie d'un donjon, lues sur sa page Dofus pour les Noobs. */
+export interface DungeonGuide {
+  url: string;
+  access?: string;
+  sections: { kind: 'boss' | 'spells' | 'principle' | 'strategy' | 'success'; title: string; lines: string[] }[];
+}
+
 export interface DplnQuestGuide {
   url: string;
   slug: string;
@@ -366,6 +373,7 @@ export interface KrosmoAPI {
   copyText: (text: string) => Promise<boolean>;
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
+  fetchDungeonGuide?: (page: string) => Promise<DungeonGuide | null>;
   onHudShortcut?: (cb: (action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void) => () => void;
   openHintBubble?: (payload: {
     images: DplnHintImage[];

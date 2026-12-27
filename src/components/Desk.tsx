@@ -225,7 +225,7 @@ export function Details({e}:{e:Entry}){
  const boss=DUNGEON_BOSSES.find(b=>'boss-'+b.id===e.id);
  const build=META_STUFFS.find(b=>'stuff-'+b.id===e.id);
  const guide=[...DOFUS_ROADMAPS,...PROGRESSION_GUIDES].find(g=>'guide-'+g.id===e.id);
- const lines=boss?[...boss.delockSteps,...boss.combatStrategy]:build?build.items.map(it=>it.slot+' · '+it.name):guide?guide.phases.flatMap(p=>p.quests.map(q=>q.name)):remote.length?remote:e.lines;
+ const lines=boss?[boss.dungeonName+' · '+boss.zone,...boss.achievements.map(a=>a.name+' · '+a.tip)]:build?build.items.map(it=>it.slot+' · '+it.name):guide?guide.phases.flatMap(p=>p.quests.map(q=>q.name)):remote.length?remote:e.lines;
  return <article className="ds-detail">
   {e.iconUrl&&<img src={e.iconUrl} alt=""/>}
   <small>{e.group} {e.badge}</small><h3>{e.title}</h3><p>{e.subtitle}</p>
