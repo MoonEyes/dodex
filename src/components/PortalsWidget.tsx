@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Edit3, ExternalLink } from 'lucide-react';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { CoordChip } from './CoordChip';
@@ -219,6 +219,18 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
   const [draft, setDraft] = useState<PortalDraft | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [readyReset, setReadyReset] = useState(false);
+  const recoveryGate = useRef<{ ready: boolean; pointer: boolean; repeatedKey: boolean } | null>(null);
+  useEffect(() => {
+    if (!confirmReset) return;
+    const gate = recoveryGate.current;
+    const timeout = setTimeout(() => {
+      if (!gate || recoveryGate.current !== gate) return;
+      gate.ready = true;
+      setReadyReset(true);
+    }, 750);
+    return () => clearTimeout(timeout);
+  }, [confirmReset]);
   const { portals, error, corruptRaw } = state;
 
   const replaceState = (result: PortalsState) => {
@@ -257,15 +269,44 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
       if (event.key === 'Enter') saveDraft(); else cancelEdit();
     }
   };
-  const retryReading = () => {
+  const cancelRecovery = () => {
+    recoveryGate.current = null;
+    setReadyReset(false);
     setConfirmReset(false);
+  };
+  const startRecovery = () => {
+    if (recoveryGate.current || corruptRaw === undefined) return;
+    recoveryGate.current = { ready: false, pointer: false, repeatedKey: false };
+    setReadyReset(false);
+    setConfirmReset(true);
+  };
+  const retryReading = () => {
+    cancelRecovery();
     cancelEdit();
     replaceState(readPortals(portalStorage(), storageKey));
   };
-  const confirmRecovery = () => {
-    if (!confirmReset || corruptRaw === undefined) return;
-    setConfirmReset(false);
+  const confirmRecovery = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const gate = recoveryGate.current;
+    if (!confirmReset || !readyReset || !gate?.ready || corruptRaw === undefined) return;
+    // Un clic retargeté n'est pas un nouveau geste de confirmation. Le clic
+    // clavier / lecteur d'écran (detail=0) reste accessible après le délai.
+    const freshPointer = gate.pointer;
+    gate.pointer = false;
+    if (event.detail > 1 || (event.detail !== 0 && !freshPointer) || (event.detail === 0 && gate.repeatedKey)) return;
+    cancelRecovery();
     replaceState(resetPortals(portalStorage(), storageKey, corruptRaw));
+  };
+  const recoveryPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const gate = recoveryGate.current;
+    if (gate) gate.pointer = gate.ready && event.button === 0 && event.isPrimary;
+  };
+  const clearRecoveryPointer = () => { if (recoveryGate.current) recoveryGate.current.pointer = false; };
+  const recoveryKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const gate = recoveryGate.current;
+    if (!gate) return;
+    gate.repeatedKey = event.repeat || !gate.ready;
+    if (gate.repeatedKey) event.preventDefault();
   };
 
   return (
@@ -300,18 +341,22 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
                 style={{ width: '100%', boxSizing: 'border-box', marginTop: 4 }} />
             </details>
           )}
-          {confirmReset ? (
-            <>
+          {/* Conserver exactement la ligne d'ouverture dans le flux. Un second clic
+              au même point ne peut pas atteindre le bouton de destruction. */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <button type="button" className="dofus-btn" onClick={retryReading}>Réessayer la lecture</button>
+            {corruptRaw !== undefined && <button type="button" className="dofus-btn" disabled={confirmReset} onClick={startRecovery}>Repartir des valeurs initiales</button>}
+          </div>
+          {confirmReset && (
+            <div role="group" aria-label="Confirmation de réinitialisation" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--kg-border, #555)' }}
+              onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRecovery(); } }}>
               <p style={{ margin: 0, fontSize: 11 }}>Cette action remplace la sauvegarde locale de {server} par les valeurs initiales. Conservez une copie des anciennes données si vous le souhaitez.</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button type="button" className="dofus-btn" onClick={confirmRecovery}>Confirmer la réinitialisation</button>
-                <button type="button" className="dofus-btn" onClick={() => setConfirmReset(false)}>Annuler</button>
+                <button type="button" className="dofus-btn" autoFocus onClick={cancelRecovery}>Annuler</button>
+                <button type="button" className="dofus-btn" disabled={!readyReset} onClick={confirmRecovery}
+                  onPointerDown={recoveryPointerDown} onPointerCancel={clearRecoveryPointer} onBlur={clearRecoveryPointer}
+                  onKeyDown={recoveryKeyDown}>Confirmer la réinitialisation</button>
               </div>
-            </>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <button type="button" className="dofus-btn" onClick={retryReading}>Réessayer la lecture</button>
-              {corruptRaw !== undefined && <button type="button" className="dofus-btn" onClick={() => setConfirmReset(true)}>Repartir des valeurs initiales</button>}
             </div>
           )}
         </div>
