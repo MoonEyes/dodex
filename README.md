@@ -234,7 +234,7 @@ Pose une question sur un boss, une quête, un Dofus ou un avis de recherche :
 - **IA gratuite en un clic** : bouton *Activer l'IA gratuite* (2,9 Go à télécharger une seule fois). Ni compte, ni clé, ni abonnement. Tes questions restent sur ton PC.
 - **Réponses basées sur les données du jeu** : l'Oracle cherche d'abord dans les donjons, quêtes et avis de DODEX, et répond même sans IA quand l'information est déjà connue.
 - **Ou ton propre compte** : ChatGPT, Gemini ou Ollama, avec clés chiffrées par Windows.
-- L'IA tourne sur la carte graphique. Compte 30 à 45 secondes pour une stratégie de boss sur un PC moyen avec le jeu ouvert, et vérifie les détails importants sur la fiche du donjon.
+- L'IA tourne sur la carte graphique. Compte 30 à 50 secondes pour une stratégie de boss sur un PC moyen avec le jeu ouvert, et vérifie les détails importants sur la fiche du donjon.
 
 <p align="center">
   <img src="docs/screenshots/v213-oracle.png" alt="Oracle IA et IA gratuite locale" width="100%" />
