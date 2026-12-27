@@ -543,7 +543,7 @@ function parseProposal(proposal: string, questRules: LandmarkRule[], quoted: str
   // « Libérer l'âme de X chez Y », « Prendre le bateau vers Y » : Y est l'endroit où aller.
   const home = /\s(?:chez|vers|auprès d(?:e|u|es)|jusqu['’](?:à|au|aux))\s+(.+)$/iu.exec(text)
     ?? /^part(?:ir|ez)\s+(?:pour|à|au|aux)\s+(.+)$/iu.exec(text);
-  if (home) return destination(recipientHead(home[1], questRules, 'dialogue', quoted));
+  if (home) return destination(NOMINAL_LOCATION.test(home[1]) ? home[1] : recipientHead(home[1], questRules, 'dialogue', quoted));
   const named = namedTarget(text, questRules, quoted);
   if (named !== undefined) return { text: named, kind: 'named' };
   // Les objets, sujets et actions sans destinataire/lieu explicite
