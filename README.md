@@ -5,7 +5,7 @@
 # DODEX — Compagnon & Overlay Dofus 3 Unity
 
 **Le compagnon desktop tout-en-un nouvelle génération pour Dofus 3 Unity.**  
-Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 147 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
+Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guides Dofus · 142 Donjons · 1 899 Cosmétiques · Poutch DPS · Chasse au Trésor · Éternelle Moisson.
 
 [![Release](https://img.shields.io/badge/Release-v2.13.0-A855F7?style=for-the-badge&logo=github)](https://github.com/haylowof-pixel/dodex/releases/latest)
 [![Site Officiel](https://img.shields.io/badge/Site%20Vitrine-GitHub%20Pages-EC4899?style=for-the-badge&logo=vercel)](https://haylowof-pixel.github.io/dodex/)
@@ -36,16 +36,16 @@ Auto-Travel 1-clic en ~0.3s · Modèles WebGL Dofus 3 Unity en direct · 14 Guid
   - [2. Créateur de personnage Unity & Profils séparés](#2-créateur-de-personnage-unity--profils-séparés)
   - [3. Hub Monocompte, Almanax 7 jours & Auto-Travel 1-clic](#3-hub-monocompte-almanax-7-jours--auto-travel-1-clic)
   - [4. Guides Dofus, Parcours 1→200 & 1 998 Quêtes Live](#4-guides-dofus-parcours-1200--1-998-quêtes-live)
-  - [5. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées](#5-encyclopédie-des-147-donjons-stratégies--quêtes-liées)
+  - [5. Encyclopédie des 142 Donjons, Stratégies & Quêtes liées](#5-encyclopédie-des-142-donjons-stratégies--quêtes-liées)
   - [6. Atelier Équipements, Modèles Unity Live & Carte PNG](#6-atelier-équipements-modèles-unity-live--carte-png)
   - [7. Showroom Cosmétique Dofus 3 Unity (1 899 cosmétiques)](#7-showroom-cosmétique-dofus-3-unity-1-899-cosmétiques)
   - [8. Simulateur Poutch DPS avec les vrais sorts Dofus 3](#8-simulateur-poutch-dps-avec-les-vrais-sorts-dofus-3)
   - [9. Comparateur visuel de builds & Catalogue communautaire](#9-comparateur-visuel-de-builds--catalogue-communautaire)
   - [10. Assistant Chasse au Trésor & Phorreurs](#10-assistant-chasse-au-trésor--phorreurs)
   - [11. Éternelle Moisson — Suivi des 286 Archimonstres](#11-éternelle-moisson--suivi-des-286-archimonstres)
-  - [12. Avis de Recherche, Brisage & Panier HDV Global](#12-avis-de-recherche-brisage--panier-hdv-global)
-  - [13. Assistant Songes Infinis (PvM 200)](#13-assistant-songes-infinis-pvm-200)
-  - [14. Assistant Forgemagie & Calculateur de Puits (Reliquat)](#14-assistant-forgemagie--calculateur-de-puits-reliquat)
+  - [12. Avis de Recherche & Panier HDV Global](#12-avis-de-recherche--panier-hdv-global)
+  - [13. Assistant Forgemagie & Calculateur de Puits (Reliquat)](#13-assistant-forgemagie--calculateur-de-puits-reliquat)
+  - [14. Oracle IA, avec une IA gratuite sur ton PC](#14-oracle-ia-avec-une-ia-gratuite-sur-ton-pc)
 - [Raccourcis Clavier & Mode Overlay](#raccourcis-clavier--mode-overlay)
 - [Développement & Build](#développement--build)
 - [Avertissement légal](#avertissement-légal)
@@ -60,7 +60,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 | :--- | :--- |
 | **Auto-Travel 1-clic (`~0.3s`)** | Clique n'importe quelle coordonnée `[x, y]` dans un guide, un donjon, l'Almanax ou une chasse → DODEX envoie `/travel x y` directement dans ta fenêtre Dofus Unity. |
 | **Vrais modèles WebGL Dofus 3 Unity** | Les **20 classes officielles** (Forgelance et Bellaphone 3.8 incluses) animées en temps réel, pivotables à 360°, avec tes vraies couleurs et tes cosmétiques. |
-| **Synchronisation DofusDB & Dofusdu Live** | 1 998 quêtes, 147 donjons, jets d'items, sorts officiels, indices de chasse, 286 Archimonstres et Almanax 7 jours à jour en direct. |
+| **Synchronisation DofusDB & Dofusdu Live** | 1 998 quêtes, 142 donjons, jets d'items, sorts officiels, indices de chasse, 286 Archimonstres et Almanax 7 jours à jour en direct. |
 | **Pensé pour le Monocompte & le confort** | Anticipation HDV Almanax sur 7 jours, quêtes liées à chaque donjon avant d'entrer, mode **HUD Overlay** transparent, **Split-View** (`Alt+S`) et recherche globale (`Ctrl+K`). |
 | **Direction Artistique OLED** | 6 thèmes sombres OLED, ambiance lumineuse adaptative par classe/Dofus, 0 surcharge visuelle et progression 100 % séparée par personnage. |
 | **Mises à jour intelligentes** | DODEX propose le patch avec les portraits et les aperçus si le moteur est compatible, ou l’installeur Windows complet dans les autres cas. |
@@ -83,7 +83,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 ### 1. Mode Overlay HUD Compact en jeu (par-dessus Dofus 3 Unity)
 Passe en **Mode HUD Compact** (`Alt+H` ou bouton *HUD In-Game*) pour superposer DODEX directement sur ton écran de jeu Dofus 3 Unity sans jamais faire de Alt+Tab :
 - **Opacité réglable en direct** via le slider OLED, **toujours au premier plan** et mode **clic traversant (`Alt+L`)**.
-- **6 onglets rapides intégrés** : `Guides` (avec mode **Enchaînement Auto-Travel `⚡ Auto-Next`**), `Quêtes`, `Chasse`, `Boss`, `HDV` (Panier Ressources), `Stuff` et `Zaaps`, plus **Chrono Session Farm (`Kamas/h` & `Combats/h`)** dépliable dans le footer.
+- **6 onglets rapides intégrés** : `Guide` (avec mode **Enchaînement Auto-Travel `⚡ Auto-Next`**), `Séries`, `Chasse`, `Boss`, `HDV` (Panier Ressources) et `Stuff`, plus **Chrono Session Farm (`Kamas/h` & `Combats/h`)** dépliable dans le footer.
 - S'intègre naturellement au-dessus de la minimap sans gêner la lecture de la carte ni le gameplay.
 
 <p align="center">
@@ -129,14 +129,14 @@ Ton tableau de bord quotidien rassemble l'essentiel au démarrage :
 
 ---
 
-### 5. Encyclopédie des 147 Donjons, Stratégies & Quêtes liées
-- **100 % des 147 donjons officiels** synchronisés en direct : PV, PA, PM, résistances élémentaires, butins et taux de drop.
-- **Guides stratégiques** (invulnérabilités, délocks, placement, dangers, classes recommandées) et suivi des **succès Boss**.
+### 5. Encyclopédie des 142 Donjons, Stratégies & Quêtes liées
+- **142 donjons** avec leur position d'entrée vérifiée : PV, PA, PM, résistances élémentaires, butins et taux de drop.
+- **Mécanique et stratégie de chaque boss** lues en direct sur Dofus pour les Noobs, avec le lien vers la page d'origine, et suivi des **succès Boss** du jeu.
 - **Synergie Donjon ↔ Quêtes** : affiche automatiquement les quêtes officielles DofusDB qui demandent le donjon sélectionné pour ne jamais entrer sans les avoir lancées.
 - **Recette de clé & Craft HDV** intégrés dans une fenêtre superposée, sans quitter l'application.
 
 <p align="center">
-  <img src="docs/screenshots/04-dungeons.png" alt="Encyclopédie des 147 donjons et stratégies Boss" width="100%" />
+  <img src="docs/screenshots/v213-dungeons.png" alt="Encyclopédie des 142 donjons et stratégies Boss" width="100%" />
 </p>
 
 ---
@@ -206,35 +206,18 @@ Compare n'importe quels deux builds (Méta, Créateur, Low-Cost ou builds sauveg
 
 ---
 
-### 12. Avis de Recherche, Brisage & Panier HDV Global
+### 12. Avis de Recherche & Panier HDV Global
 La boîte à outils Kamas & progression pensée pour le monocompte :
-- **32 Avis de Recherche officiels** (`Niv. 30 → 200`) : suivi par personnage, compteur de Doplons restants, tag Dofus et Auto-Travel 1-clic vers les milices & zones de spawn.
+- **82 Avis de Recherche** : suivi par personnage, récompenses, zone où chercher le monstre et milice où prendre l'avis, avec Auto-Travel 1-clic.
 - **Panier Ressources HDV Global** (accessible via `Alt+S` Split-View et dans le HUD Compact) : envoie les ressources de n'importe quel craft, clé de donjon ou Almanax 7 jours en 1 clic, fusionne les quantités automatiquement et voyage vers les HDV Bonta / Brâkmar / Astrub.
-- **Simulateur de Brisage / Runes** connecté en direct sur DofusDB (calcul de rentabilité, ROI et coefficient minimum rentable avec ou sans Focus).
 
 <p align="center">
   <img src="docs/screenshots/13-wanted-cart.png" alt="Avis de Recherche et Panier Ressources HDV Global" width="100%" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/14-brisage-roi.png" alt="Calculateur de Brisage et Runes DofusDB Live" width="100%" />
-</p>
-
 ---
 
-### 13. Assistant Songes Infinis (PvM 200)
-Prépare et sécurise tes runs Songes Infinis :
-- **Suivi d'étage & Reflets Oniriques** par personnage avec indicateur de scaling des monstres.
-- **Encyclopédie des 16 Modificateurs** (`Rêves`, `Paradoxes`, `Cauchemars`) avec niveau de danger (`Sûr`, `Prudence`, `Mortel`) et contre-stratégies.
-- **Tier-List Boss** (`Free Loot`, `Gérable`, `À éviter 300+` avec alertes de duos dangereux) et **Priorités d'achat des Bonus** par archétype (`Distance`, `Mêlée`, `Tank / Panda`).
-
-<p align="center">
-  <img src="docs/screenshots/15-dreams-songes.png" alt="Assistant Songes Infinis PvM 200" width="100%" />
-</p>
-
----
-
-### 14. Assistant Forgemagie & Calculateur de Puits (Reliquat)
+### 13. Assistant Forgemagie & Calculateur de Puits (Reliquat)
 Un véritable compagnon d'atelier FM intégré dans **Atelier Équipements → Forgemagie** :
 - **Jauge de Puits (Reliquat) en temps réel** avec déclencheurs rapides `+100 PA`, `+90 PM`, `+51 PO`, `+30 Invo` et console de 17 runes cliquables (SN/EC `-poids`, `Shift+Clic` pour SC) + historique annulable.
 - **Inspecteur de poids d'items DofusDB** : consulte le poids unitaire et total de chaque ligne d'un équipement avant de commencer ta FM.
@@ -242,6 +225,19 @@ Un véritable compagnon d'atelier FM intégré dans **Atelier Équipements → F
 
 <p align="center">
   <img src="docs/screenshots/16-forgemagie-puits.png" alt="Assistant Forgemagie et Calculateur de Puits Live" width="100%" />
+</p>
+
+---
+
+### 14. Oracle IA, avec une IA gratuite sur ton PC
+Pose une question sur un boss, une quête, un Dofus ou un avis de recherche :
+- **IA gratuite en un clic** : bouton *Activer l'IA gratuite* (2,9 Go à télécharger une seule fois). Ni compte, ni clé, ni abonnement. Tes questions restent sur ton PC.
+- **Réponses basées sur les données du jeu** : l'Oracle cherche d'abord dans les donjons, quêtes et avis de DODEX, et répond même sans IA quand l'information est déjà connue.
+- **Ou ton propre compte** : ChatGPT, Gemini ou Ollama, avec clés chiffrées par Windows.
+- L'IA tourne sur la carte graphique. Compte 30 à 45 secondes pour une stratégie de boss sur un PC moyen avec le jeu ouvert, et vérifie les détails importants sur la fiche du donjon.
+
+<p align="center">
+  <img src="docs/screenshots/v213-oracle.png" alt="Oracle IA et IA gratuite locale" width="100%" />
 </p>
 
 ---
