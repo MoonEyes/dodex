@@ -166,3 +166,118 @@ test('une pile retirée ne revient pas, une quantité saisie n’est pas relue',
   assert.equal(stacks.length, 2);
   assert.deepEqual(totals(name(stacks, 1, 2)), [[2, 9, false]]);
 });
+
+// --- Empreinte fine : vraie lecture d'icônes dessinées (formes lissées, aucune image de jeu) ---
+
+const { fingerprint } = require('../electron/slots.cjs');
+const { nearIcons, askedItems } = mod.exports;
+
+/**
+ * Case encadrée de `side` points, décalée de `dx`, `dy` fraction de point avec son cadre : un disque, un carré et un
+ * signe `mark`, plus les formes de `extra`. `scale` réduit l'icône dans sa case.
+ */
+function cell(side, { dx = 0, dy = 0, mark = 0, back = 58, extra = [], scale = 1 } = {}) {
+  const width = side + 8;
+  const pixels = Buffer.alloc(width * width * 4, 30);
+  const inside = [
+    (x, y) => ((x - 0.45) ** 2 + (y - 0.6) ** 2 < 0.22 ** 2 ? [40, 170, 220] : null),
+    (x, y) => (x > 0.52 && x < 0.76 && y > 0.36 && y < 0.58 ? [200, 120, 40] : null),
+    (x, y) => (mark && Math.abs(x - 0.4 - mark * 0.06) < 0.05 && Math.abs(y - 0.62) < 0.07 ? [30, 30, 240] : null),
+    ...extra,
+  ].reverse();
+  const at = (px, py) => {
+    const [x, y] = [px - 4 - dx, py - 4 - dy];
+    if (x < 0 || y < 0 || x >= side || y >= side) return [30, 30, 30];
+    if (x < 1.2 || y < 1.2 || x >= side - 1.2 || y >= side - 1.2) return [104, 104, 104];
+    const [u, v] = [(x / side - 0.5) / scale + 0.5, (y / side - 0.6) / scale + 0.6];
+    return inside.map((shape) => shape(u, v)).find(Boolean) ?? [back, back, back];
+  };
+  for (let y = 0; y < width; y += 1) for (let x = 0; x < width; x += 1) {
+    const sum = [0, 0, 0];
+    for (let s = 0; s < 16; s += 1) at(x + ((s % 4) + 0.5) / 4, y + (Math.floor(s / 4) + 0.5) / 4).forEach((c, i) => { sum[i] += c / 16; });
+    pixels.set(sum.map(Math.round), (y * width + x) * 4);
+  }
+  return fingerprint(pixels, width, { x: 4, y: 4 }, side);
+}
+const VIEWS = [[64, {}], [64, { dx: 0.4, dy: 0.7 }], [64, { dy: 0.5 }], [52, {}], [86, { dx: 0.3 }]];
+const learnt = (id, print) => learnIcons([], name(read([], [slot(print, 1)]), id));
+
+test('après un défilement ou à une autre taille : l’objet nommé est reconnu, celui au petit signe différent est demandé', () => {
+  const memory = learnt(1, cell(64, { mark: 1 }));
+  for (const [side, at] of VIEWS) {
+    const [same, other] = read([], [slot(cell(side, { ...at, mark: 1 }), 7), slot(cell(side, { ...at, mark: 3 }), 7)], memory);
+    assert.equal(same.itemId, 1, `${side} ${JSON.stringify(at)}`);
+    assert.equal(other.itemId, null, `${side} ${JSON.stringify(at)}`);
+  }
+});
+
+test('une réponse d’avant, sans empreinte fine, sert toujours, et la nouvelle la remplace', () => {
+  const print = cell(64);
+  const before = memory([1, print.slice(0, 400)]);
+  assert.ok(isLearned(before[0]));
+  assert.equal(read([], [slot(print, 3)], before)[0].itemId, 1);
+  assert.deepEqual(read([], [slot(cell(52), 3)], before)[0].guesses, [1]);
+  const after = learnIcons(before, name(read([], [slot(print, 3)], before), 1));
+  assert.equal(after.length, 1);
+  assert.equal(Buffer.from(after[0][1], 'base64').length, 800);
+  assert.ok(after.every(isLearned));
+  assert.equal(read([], [slot(cell(52), 3)], after)[0].itemId, 1);
+  // Un autre nom sur la même image : les deux réponses restent, et la question est posée
+  const both = learnIcons(before, name(read([], [slot(print, 3)]), 2));
+  assert.deepEqual(both.map((e) => e[0]), [1, 2]);
+  assert.equal(read([], [slot(print, 3)], both)[0].itemId, null);
+});
+
+test('après un défilement, les cases revues ne font pas de nouvelles piles', () => {
+  const shots = (at) => [0, 1, 2, 3, 4].map((mark) => slot(cell(64, { ...at, mark }), 10 + mark));
+  const stacks = read(read([], shots({})), shots({ dy: 0.5 }).slice(1));
+  assert.equal(stacks.length, 5);
+  assert.ok(stacks.slice(1).every((s) => s.shots.length === 2));
+});
+
+test('une case arrivée par le défilement n’est pas fondue dans une pile sortie de l’écran, même à l’image identique', () => {
+  // Images franchement différentes, sauf la dernière, identique à la première
+  const of = (n) => slot(print(20, 150, n * 20), 1);
+  const stacks = read(read([], [0, 1, 2, 3, 4].map(of)), [1, 2, 3, 4].map(of).concat(of(0)));
+  assert.equal(stacks.length, 6);
+  assert.deepEqual(stacks.map((s) => s.shots.length), [1, 2, 2, 2, 2, 1]);
+});
+
+test('les images presque identiques à une autre sont toujours demandées', () => {
+  assert.ok(nearIcons.size > 500);
+  const [icon] = nearIcons;
+  const items = { items: [[1, 'Sosie', icon], [2, 'Seul', 999999999]] };
+  const asked = askedItems(items);
+  assert.deepEqual([...asked], [1]);
+  const print = cell(64);
+  assert.equal(read([], [slot(print, 1)], learnt(1, print), asked)[0].itemId, null);
+});
+
+test('des voisines presque pareilles, à un autre endroit du sac, ne sont pas fondues pour trois cases de suite', () => {
+  // Écart fin de 3 entre chaque case et sa jumelle : assez proche pour un défilement, pas identique
+  const fine = (n, shift) => [...print(), ...Array.from({ length: 256 }, (_, i) => (Math.floor(i / 32) === n ? 120 : 40) + shift), ...Array(144).fill(60)];
+  const first = read([], [0, 1, 2, 3, 4].map((n) => slot(fine(n, 0), 1)));
+  assert.equal(read(first, [0, 1, 2].map((n) => slot(fine(n, 3), 1))).length, 8);
+});
+
+test('sur un fond sombre, deux icônes qui ne diffèrent que par la teinte d’une zone peu contrastée ne sont pas confondues', () => {
+  const back = 30;
+  const tint = (colour) => [(x, y) => (x > 0.14 && x < 0.4 && y > 0.66 && y < 0.9 ? colour : null)];
+  const memory = learnt(1, cell(64, { back, extra: tint([70, 30, 30]) }));
+  assert.equal(read([], [slot(cell(64, { back, extra: tint([70, 30, 30]) }), 1)], memory)[0].itemId, 1);
+  const [stack] = read([], [slot(cell(64, { back, extra: tint([30, 30, 70]) }), 300)], memory);
+  assert.equal(stack.itemId, null);
+  assert.deepEqual(stack.guesses, [1]);
+});
+
+test('la même forme dessinée plus petite dans sa case n’est pas nommée', () => {
+  const memory = learnt(1, cell(64));
+  assert.equal(read([], [slot(cell(64, { scale: 0.85 }), 300)], memory)[0].itemId, null);
+});
+
+test('après une réponse d’avant, un objet proche appris depuis fait toujours demander', () => {
+  const [a, b] = [print(), print(100, 1)];
+  const later = [...b, ...Array(400).fill(200)];
+  const [stack] = read([], [slot([...a, ...Array(400).fill(10)], 1)], [...memory([1, a]), ...memory([2, later])]);
+  assert.equal(stack.itemId, null);
+});

@@ -44,26 +44,109 @@ export interface Recognition {
 }
 
 export const ICON_MEMORY_KEY = 'dodex_icon_prints_v1';
-const PRINT_SIZE = 400;
+// Une empreinte a trois parties (voir `fingerprint`, electron/slots.cjs) : l'ancienne, la fine, puis le garde-fou. La
+// mémoire les garde ; une réponse d'avant n'a que l'ancienne et reste lue avec l'ancienne comparaison.
+const OLD_SIZE = 400;
+const FINE_SIZE = 256;
+const PLAIN_SIZE = 144;
+const PRINT_SIZE = OLD_SIZE + FINE_SIZE + PLAIN_SIZE;
 const MAX_ICONS = 1500;
 const PRINTS_PER_ITEM = 4;
-// Des icônes différentes peuvent être très proches (mesuré sur les icônes publiques de DofusDB) : seule
-// une image presque identique est tenue pour la même sans demander. Au-delà, on ne fait que proposer.
-/** Case relue : deux images plus éloignées restent deux piles. */
+// Des icônes différentes peuvent être très proches. La comparaison fine ne suffit pas à les départager : selon la couleur
+// des cases, des images différentes passent sous son seuil. Un objet n'est donc nommé sans demander que si le garde-fou,
+// qui garde la taille et ne pèse pas le contraste, concorde aussi. Cela a été mesuré sur des icônes publiques et des
+// fonds simulés, pas sur le jeu : ce n'est pas une preuve.
+/** Seuils de chaque comparaison : objet nommé sans demander, objet proposé, avance exigée sur le deuxième. */
+const FINE = { sure: 5.5, like: 45, clear: 4 };
+const OLD = { sure: 1.5, like: 45, clear: 8 };
+/** Case relue : deux images plus éloignées restent deux piles, sauf si les cases voisines ont défilé avec elle. */
 const SAME = 1.5;
-/** Objet nommé sans demander. */
-const SURE = 1.5;
-const LIKE = 45;
-const CLEAR = 8;
+/** Écart du garde-fou au-delà duquel ce sont peut-être deux images différentes. */
+const PLAIN = 6;
+/** Le même, pour des cases qui ont défilé ensemble : un décalage d'une fraction de point le fait monter. */
+const PLAIN_MOVED = 16;
+/** Cases voisines : écart admis et longueur de suite exigée, selon que la case est reconnue avec certitude ou non. */
+const MOVED = { max: 6, run: 3 };
+const MOVED_UNSURE = { max: 5, run: 4 };
 const MAX_GUESSES = 3;
 
-/** Écart moyen par bloc. Aucun bloc n'est écarté : une rune ne se distingue souvent d'une autre que par son signe. */
-export function distance(a: readonly number[], b: readonly number[]): number {
-  if (a.length !== b.length || !a.length) return Infinity;
-  let sum = 0;
-  for (let i = 0; i < a.length; i += 1) sum += Math.abs(a[i] - b[i]);
-  return sum / (a.length / 4);
+/**
+ * Images du catalogue qui ressemblent de très près à une autre image (écart fin de 9 au plus, mesuré de 48 à 100
+ * points, à plusieurs positions et sur des fonds colorés) : numéros d'images triés, chacun écrit en base 36 comme l'écart au précédent.
+ * Une image ajoutée au jeu après cette mesure n'y est pas.
+ */
+const NEAR_ICONS = [
+  'td n 1 2n n6 3 2 h 9 2 3 7 c 1 1 o 1 5 2 p4 1 2 2 5 q 1 1 1 1 1 1 2 3 2 2 2 5 3 x 1 p3 2 1 1 1 2 1 2 6 l 1 1 1 2',
+  '6 1 1 1 1 1 1 2 4 2 1 1 1 3 3 4 1 3 5 3 8 2 4 4 8 4 1 b a 1 3 1 1g1 11 1 1 1 ii 1 i 1 3 1 9 6 6n c 12 k im 8n p',
+  'pv a 1 1 c 5s 52 gf 1 z 1 9 4s i 2g j5 1 r 1 9a h1 d 15 7 1 1 1 2 1z 1 e 4 11 1 fb 72 1 3 si p 5 1 4 1 5 1 x 1 1',
+  '1 1 pb 5 t 1v 20 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1o 1 c 4p 1 11 15 12 1a a 24 18 l b b t 28 h 2z 2 1 1q h v 32 i 23',
+  '57 28 3 e 1 2 1 1b 3 1 1 2 1 i g 82 8 8 j 3 d 2 3 d 5 1 1 j 3 m 3 i 1 2 6 l 2 2 7 9 3 1 9 e 8 1h 2 7 14 5 g 8 n',
+  '7 5 1 9 9 j 6 4 5 2 1 9 3 n 4 1 4 9 f i 6 3 g 2 1 k 1g a 6 9 s 1 7 e dv 1s 1 kg 1 s5 1u 1h6 6 5 1j4 7 3 2 g 8 a',
+  '4 1 1 4 6 3 h 1 4 1 7 4 h 8 1 p p g 13 y 3w 2n 1i 1v 1v i 9 3 1 l 4 9 1 1 1 4 5 3 x 4 3 o 4 2 a 2 1k 4 1 16 2 b',
+  '2 1 11 3 1 45 17 2 o 18 kp 1jj 5 1 1 2cz 2cf 9v fu 2n 1e 1 2q l8 gy 7 14t 1 f0 k1 108 10w 3y 1 1 m 1 1l 3ba e3',
+  'bp 4w 4d 1i y1 1 5 1 pq 153 4 1ej 8t 7 f 9i 57 9z 32 1 f h 9 4 8f 30 2 24 l 8t 5g oo gi nn 9f z1 2 1jn 3j2 1 2 4',
+  '1n0 5wm 1 8 1 2 1 1k6 2 a 1 9 1 1 1 2k 1 1 1 1 1 5 1 1 1 1 1 5 1 1 1 3 3 1 1 4 1 5 1 2 1 2 1 1 1 1 1 1 1 1 1 1 1',
+  'f 1 1 1 1 g 2 2 2 2 2 2 2 2 ju 5 ro 13 1pw v 8i 12s 6 3um 382 2 1 e 1 1 1 1 1 4 1 e 1 1 1 1 1 1g 1 1 4 1 1 7 1 1',
+  '2 2 4 2 jc 8 8 2az c 1 1 1 1 1 2 a 1 2 1 1 1 1 4 2 3 1 4 1 2 3 2 3 1 1 3 1 5 1 1 1 1 2 1 1 3 5 5 6 3 1 1 1 1 2 1',
+  '3 5 2 1 1 2 b 7 2 1 9 1 1 4 f 2 2 4 1 1 1 1 3 4 1 2 2 2 1 2 1 2 1 2 2 3 1 1 2 1 3 1 2 1 3 2 1 1 1 1 1 1 1 1 2 2',
+  '1 2 1 2 1 1 1 1 2 2 3 1 1 1 1 2 2 1 3 1 1 1 1 2 2 1 3 1 1 2 1 2 2 2 1 1 1 2 2 3 1 3 1 2 2 5 1 2 1 2 2 5 1 2 2 2',
+  '5 1 oj 3pe 1 203 s4 3xm 1 1qs 1 1 1 1 3us 2 8 2 1ku 1 2 a 1 i 2 1 w 1 2 b 1e 3rw e 9 1 v 6 a 283 5gd z c 1 275 1',
+  '2 1 1 1 1 3 1 1 2 5 2 1 1 1 1 1 1 2 3 1 1 1 6xe 2 g 1 2ec 1 8 1 9x4 1a 4p 9 8 l m 1 a3 1 y 5 i s 1 j 1 5 1h 2 1q',
+  'j b 8 1 r 1p 1 5 5 1 1 1 1 1 a l 2 4g 2xe 4 8 1 1 1 5dw 3 33c 1 1m4 p0 7 2 2 1 1 2 1 1 r7 1 1 1 1 1 1 1 1 1 1 1',
+  '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 2 2 8 2 2 3 5 5 f 2 1 2 1 1 1 1 1 1 2 1 2 1 1 1 1 1 2 1',
+  '1 1 1 1 1 1 2 1 1 2 1 1 t 1 c 2 1 1 1 2 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 m7w 6xz',
+  '5 290j 3 1 2 1 1 1 7 2',
+].join(' ');
+
+export const nearIcons: ReadonlySet<number> = (() => {
+  let at = 0;
+  return new Set(NEAR_ICONS.split(' ').map((step) => (at += parseInt(step, 36))));
+})();
+
+/**
+ * Objets que l'image lue ne suffit pas à désigner : ceux de `lookalikes`, et ceux dont l'image ressemble de très près
+ * à une autre sans lui être identique. La reconnaissance ne les nomme jamais sans demander.
+ */
+export function askedItems(catalog: Pick<CaptureCatalog, 'items'>): Set<number> {
+  return new Set([...lookalikes(catalog).keys(), ...catalog.items.filter((i) => nearIcons.has(i[2])).map((i) => i[0])]);
 }
+
+const fineOf = (p: readonly number[]): readonly number[] | null => (p.length === PRINT_SIZE ? p.slice(OLD_SIZE, OLD_SIZE + FINE_SIZE) : null);
+
+/** Écart du garde-fou : moyenne des trois blocs de couleur les plus différents. */
+function plainGap(a: readonly number[], b: readonly number[]): number {
+  if (a.length !== PRINT_SIZE || b.length !== PRINT_SIZE) return Infinity;
+  const gaps = [];
+  for (let i = PRINT_SIZE - PLAIN_SIZE; i < PRINT_SIZE; i += 3) {
+    gaps.push((Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3);
+  }
+  gaps.sort((x, y) => y - x);
+  return (gaps[0] + gaps[1] + gaps[2]) / 3;
+}
+
+/**
+ * Écart entre deux empreintes. Fin : écart quadratique moyen par bloc. Ancien, quand l'une des deux n'a pas de partie
+ * fine : écart moyen par bloc. Aucun bloc n'est écarté : une rune ne se distingue souvent d'une autre que par son signe.
+ */
+function compare(a: readonly number[], b: readonly number[]): { d: number; fine: boolean } {
+  const [x, y] = [fineOf(a), fineOf(b)];
+  if (x && y) {
+    let sum = 0;
+    for (let i = 0; i < FINE_SIZE; i += 1) sum += (x[i] - y[i]) ** 2;
+    return { d: Math.sqrt(sum / (FINE_SIZE / 4)), fine: true };
+  }
+  const size = Math.min(a.length, b.length, OLD_SIZE);
+  if (!size || (size < OLD_SIZE && a.length !== b.length)) return { d: Infinity, fine: false };
+  let sum = 0;
+  for (let i = 0; i < size; i += 1) sum += Math.abs(a[i] - b[i]);
+  return { d: sum / (size / 4), fine: false };
+}
+
+export const distance = (a: readonly number[], b: readonly number[]): number => compare(a, b).d;
+
+/** Deux cases lues presque identiques, sur les deux parties de l'empreinte : un petit signe peut n'en changer qu'une. */
+const almostSame = (a: readonly number[], b: readonly number[]) =>
+  distance(a, b) <= SAME && distance(a.slice(0, OLD_SIZE), b.slice(0, OLD_SIZE)) <= SAME;
 
 const encode = (print: number[]) => btoa(String.fromCharCode(...print));
 const decode = (text: string) => Array.from(atob(text), (c) => c.charCodeAt(0));
@@ -71,7 +154,8 @@ const decode = (text: string) => Array.from(atob(text), (c) => c.charCodeAt(0));
 export function isLearned(e: unknown): e is IconMemory[number] {
   if (!Array.isArray(e) || !Number.isInteger(e[0]) || typeof e[1] !== 'string') return false;
   try {
-    return decode(e[1]).length === PRINT_SIZE;
+    const size = decode(e[1]).length;
+    return size === OLD_SIZE || size === PRINT_SIZE;
   } catch {
     return false;
   }
@@ -140,10 +224,22 @@ export function createRecognizer(memory: IconMemory, twins: Pick<ReadonlySet<num
   // Les réponses les plus récentes d'abord
   const known = memory.map(([id, print]) => ({ id, print: decode(print) })).reverse();
   return (print) => {
-    const near = known.map(({ id, print: p }) => ({ id, d: distance(print, p) })).filter((n) => n.d <= LIKE).sort((a, b) => a.d - b.d);
+    const near = known.map(({ id, print: p }) => {
+      const { d, fine } = compare(print, p);
+      return { id, d, limits: fine ? FINE : OLD, stored: p };
+    }).filter((n) => n.d <= n.limits.like)
+      // Les deux comparaisons n'ont pas la même échelle
+      .sort((a, b) => a.d / a.limits.sure - b.d / b.limits.sure);
     const best = near[0];
     if (!best) return { id: null, guesses: [] };
-    const sure = best.d <= SURE && !twins.has(best.id) && !near.some((n) => n.id !== best.id && n.d - best.d < CLEAR);
+    let rival = near.some((n) => n.id !== best.id && n.d - (n.limits === best.limits ? best.d : n.limits.sure) < n.limits.clear);
+    // Réponse d'avant : comme avant, tout objet proche sur l'ancienne partie fait demander, même appris depuis
+    if (best.limits === OLD) {
+      rival ||= known.some((n) => n.id !== best.id && distance(print.slice(0, OLD_SIZE), n.print.slice(0, OLD_SIZE)) - best.d < OLD.clear);
+    }
+    // Une réponse d'avant n'a pas de garde-fou : elle garde la règle d'avant, ni plus ni moins sûre
+    const agreed = near.some((n) => n.id === best.id && n.d <= n.limits.sure && (n.limits === OLD || plainGap(print, n.stored) <= PLAIN));
+    const sure = agreed && !twins.has(best.id) && !rival;
     return sure ? { id: best.id, guesses: [] } : { id: null, guesses: [...new Set(near.map((n) => n.id))].slice(0, MAX_GUESSES) };
   };
 }
@@ -157,9 +253,10 @@ function bestOf(old: Count, now: Count): Count {
 }
 
 /**
- * Quelles cases de cette capture sont des piles déjà vues. L'image doit être presque identique, reconnue pareil, et le
- * nombre lu le même (ou illisible). Une case seule de son avis sur sa place, quand les autres ont défilé ensemble, est
- * une autre pile à la même image.
+ * Quelles cases de cette capture sont des piles déjà vues. L'image doit être reconnue pareil et le nombre lu le même
+ * (ou illisible). Presque identique, elle suffit ; seulement proche, comme après un défilement d'une fraction de point,
+ * il faut que les cases voisines se retrouvent au même décalage. Une case seule de son avis sur sa place, quand les
+ * autres ont défilé ensemble, est une autre pile à la même image.
  */
 function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition): Map<number, number> {
   const ids = new Map<number, number | null>();
@@ -173,22 +270,32 @@ function alreadySeen(stacks: IconStack[], slots: CaptureSlot[], recognize: (prin
       const before = stack.read === undefined ? stack.qty : stack.read;
       if (before !== null && slot.qty !== null && before !== slot.qty) return [];
       const d = distance(stack.print, slot.print);
-      if (d > SAME) return [];
+      if (d > MOVED.max) return [];
       if (id === undefined) id = recognize(slot.print).id;
       if (id !== idOf(j)) return [];
       // Décalages depuis les lectures où la pile a été vue
       const moves = Object.entries(stack.at ?? {}).map(([shot, rank]) => `${shot}:${i - rank}`);
-      return [{ i, j, d, moves, other: before === slot.qty ? 0 : 1 }];
+      if (d > SAME && plainGap(stack.print, slot.print) > PLAIN_MOVED) return [];
+      return [{ i, j, d, moves, limit: id === null ? MOVED_UNSURE : MOVED, near: almostSame(stack.print, slot.print), other: before === slot.qty ? 0 : 1 }];
     });
   });
   const voters = new Map<string, Set<number>>();
   for (const p of pairs) for (const move of p.moves) voters.set(move, (voters.get(move) ?? new Set()).add(p.i));
   const support = (moves: string[]) => moves.reduce((max, m) => Math.max(max, voters.get(m)!.size), 0);
-  pairs.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
+  /** Longueur de la suite de cases voisines, autour de `i`, qui ont toutes ce décalage. */
+  const run = (i: number, move: string) => {
+    const at = voters.get(move)!;
+    let [from, to] = [i, i];
+    while (at.has(from - 1)) from -= 1;
+    while (at.has(to + 1)) to += 1;
+    return to - from + 1;
+  };
+  const kept = pairs.filter((p) => p.near || (p.d <= p.limit.max && p.moves.some((m) => run(p.i, m) >= p.limit.run)));
+  kept.sort((a, b) => a.other - b.other || support(b.moves) - support(a.moves) || a.d - b.d);
   const found: typeof pairs = [];
   const used = new Set<number>();
   const done = new Set<number>();
-  for (const p of pairs) {
+  for (const p of kept) {
     if (done.has(p.i) || used.has(p.j)) continue;
     done.add(p.i);
     used.add(p.j);
