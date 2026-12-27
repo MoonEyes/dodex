@@ -14,6 +14,10 @@ const FINE_BLOCKS = 8;
 // Haut de la case où s'affiche la quantité, et largeur de la fenêtre en rayons de l'icône
 const QUANTITY = 0.25;
 const REACH = 4.4;
+// Moyennes de couleur du garde-fou : colonnes, rangées, et marge sur les côtés de la case
+const PLAIN_COLUMNS = 8;
+const PLAIN_ROWS = 6;
+const PLAIN_MARGIN = 0.08;
 // En dessous, les chiffres sont trop petits pour être lus sans erreur
 const READABLE_SIDE = 48;
 
@@ -265,11 +269,71 @@ function inkOf(pixels, width, cell, inset, span, back, { floor, ramp, top = 0, s
 }
 
 /**
- * Empreinte d'une case, en deux parties : par bloc, la part d'icône et sa couleur. Le fond, estimé sur le pourtour,
+ * Place de la case au dixième de point, d'après son cadre : centre de gravité des variations de luminosité de part et
+ * d'autre des côtés gauche, droit et bas (le haut porte la quantité). Sans cadre net, la place repérée est gardée.
+ */
+function frameOf(pixels, width, cell, side) {
+  const height = pixels.length / 4 / width;
+  const grey = (x, y) => {
+    const p = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+    return (pixels[p] * 29 + pixels[p + 1] * 150 + pixels[p + 2] * 77) / 256;
+  };
+  const [from, to] = [Math.round(side * 0.4), Math.round(side * 0.85)];
+  // La place repérée est parfois rentrée de deux ou trois points : chercher surtout vers l'extérieur (`out` : -1 ou 1)
+  const edge = (at, across, out) => {
+    let previous = null;
+    let [weight, sum] = [0, 0];
+    for (let t = at - (out < 0 ? 4 : 2); t <= at + (out < 0 ? 2 : 4); t += 1) {
+      let value = 0;
+      for (let u = from; u < to; u += 1) value += across ? grey(cell.x + u, t) : grey(t, cell.y + u);
+      value /= to - from;
+      if (previous !== null) {
+        const step = (value - previous) ** 2;
+        weight += step;
+        sum += step * t;
+      }
+      previous = value;
+    }
+    return weight ? sum / weight : at;
+  };
+  const left = edge(cell.x, false, -1);
+  const right = edge(cell.x + side, false, 1);
+  if (Math.abs(right - left - side) > 7) return { x: cell.x, y: cell.y, size: side };
+  return { x: left, y: edge(cell.y + side, true, 1) - (right - left), size: right - left };
+}
+
+/**
+ * Garde-fou : couleur moyenne de blocs placés par rapport à la case, sous la quantité, sans poids de contraste ni mise à
+ * la taille de l'icône. Deux icônes sombres sur fond sombre, ou de tailles différentes, y restent différentes.
+ */
+function plainBlocks(pixels, width, cell, side) {
+  const height = pixels.length / 4 / width;
+  const { x, y, size } = frameOf(pixels, width, cell, side);
+  const [left, top] = [x + size * PLAIN_MARGIN, y + size * QUANTITY];
+  const across = (size * (1 - 2 * PLAIN_MARGIN)) / PLAIN_COLUMNS;
+  const down = (size * (1 - PLAIN_MARGIN - QUANTITY)) / PLAIN_ROWS;
+  const out = [];
+  for (let row = 0; row < PLAIN_ROWS; row += 1) for (let column = 0; column < PLAIN_COLUMNS; column += 1) {
+    const [x0, y0] = [left + column * across, top + row * down];
+    const [x1, y1] = [x0 + across, y0 + down];
+    const sums = [0, 0, 0];
+    for (let j = Math.floor(y0); j < y1; j += 1) for (let i = Math.floor(x0); i < x1; i += 1) {
+      const weight = (Math.min(j + 1, y1) - Math.max(j, y0)) * (Math.min(i + 1, x1) - Math.max(i, x0));
+      const p = (Math.max(0, Math.min(height - 1, j)) * width + Math.max(0, Math.min(width - 1, i))) * 4;
+      for (let c = 0; c < 3; c += 1) sums[c] += weight * pixels[p + c];
+    }
+    for (const sum of sums) out.push(Math.max(0, Math.min(255, Math.round(sum / (across * down)))));
+  }
+  return out;
+}
+
+/**
+ * Empreinte d'une case, en trois parties : par bloc, la part d'icône et sa couleur. Le fond, estimé sur le pourtour,
  * compte pour zéro. `null` si la case est vide.
  * Les 400 premières valeurs sont l'ancienne empreinte : elles servent seulement à relire les réponses déjà données.
  * Les 256 suivantes servent à reconnaître : la zone de la quantité est toujours écartée, et l'icône est ramenée à la
  * même position et à la même taille, pour qu'un défilement ou une autre taille de cases ne change presque rien.
+ * Les 144 dernières sont le garde-fou (`plainBlocks`) : aucun objet n'est nommé sans que lui aussi concorde.
  */
 function fingerprint(pixels, width, cell, side, digits = null) {
   const inset = Math.max(2, Math.round(side * 0.07));
@@ -289,7 +353,7 @@ function fingerprint(pixels, width, cell, side, digits = null) {
   }
   // La fenêtre suit l'étendue de l'icône, pas la taille de la case
   const step = (Math.max(1, Math.sqrt(spread / ink)) * REACH) / FINE_BLOCKS;
-  return coarse.concat(toBlocks(pixels, width, cell, inset, span, shares, FINE_BLOCKS, step, middle));
+  return coarse.concat(toBlocks(pixels, width, cell, inset, span, shares, FINE_BLOCKS, step, middle), plainBlocks(pixels, width, cell, side));
 }
 
 /**
