@@ -35,7 +35,14 @@ interface PortalsWidgetProps {
 
 type PortalStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type PortalPatch = Partial<Pick<PortalEntry, 'x' | 'y' | 'uses'>>;
-interface PortalsState { portals: PortalEntry[] | null; error: string | null }
+interface PortalsState {
+  portals: PortalEntry[] | null;
+  error: string | null;
+  raw?: string | null;
+  corruptRaw?: string;
+}
+type PortalField = 'x' | 'y' | 'uses';
+type PortalDraft = { id: PortalEntry['id'] } & Record<PortalField, string>;
 
 const PORTAL_FIELDS = ['id', 'name', 'accent', 'x', 'y', 'uses', 'modifier'] as const;
 
@@ -116,23 +123,40 @@ function validStoredTokens(raw: string): boolean {
 /** Le repli initial n'est utilisé que pour une clé absente. Une sauvegarde
  * illisible n'est ni remplacée ni présentée comme une position connue. */
 export function readPortals(storage: PortalStorage | undefined, key: string): PortalsState {
+  let raw: string | null | undefined;
   try {
     if (!storage) throw new Error('stockage indisponible');
-    const raw = storage.getItem(key);
-    if (raw === null) return { portals: DEFAULT_PORTALS.map(p => ({ ...p })), error: null };
-    if (!validStoredTokens(raw)) return invalidStorage();
-    const saved: unknown = JSON.parse(raw);
-    if (validPortals(saved)) {
-      return { portals: saved, error: null };
+    raw = storage.getItem(key);
+    if (raw === null) return { portals: DEFAULT_PORTALS.map(p => ({ ...p })), error: null, raw };
+    if (validStoredTokens(raw)) {
+      const saved: unknown = JSON.parse(raw);
+      if (validPortals(saved)) return { portals: saved, error: null, raw };
     }
   } catch {
     // Une lecture interdite ou une sauvegarde non interprétable reste inconnue.
   }
-  return invalidStorage();
+  return invalidStorage(typeof raw === 'string' ? raw : undefined);
 }
 
-function invalidStorage(): PortalsState {
-  return { portals: null, error: 'Données locales des portails illisibles. Aucune position fiable affichée ; sauvegarde laissée intacte.' };
+function invalidStorage(corruptRaw?: string): PortalsState {
+  return { portals: null, error: 'Données locales des portails illisibles. Aucune position fiable affichée ; sauvegarde laissée intacte.', corruptRaw };
+}
+
+/** Appelé UNIQUEMENT après confirmation explicite, sur le brut réellement lu.
+ * Si la clé a changé depuis cet affichage, demander une nouvelle décision. */
+function resetPortals(storage: PortalStorage | undefined, key: string, expectedRaw: string): PortalsState {
+  try {
+    if (!storage) throw new Error('stockage indisponible');
+    if (storage.getItem(key) !== expectedRaw) {
+      return { ...readPortals(storage, key), error: 'La sauvegarde a changé. Aucun remplacement effectué ; vérifiez les données avant de confirmer à nouveau.' };
+    }
+    const portals = DEFAULT_PORTALS.map(p => ({ ...p }));
+    const raw = JSON.stringify(portals);
+    storage.setItem(key, raw);
+    return { portals, error: null, raw };
+  } catch {
+    return { ...invalidStorage(expectedRaw), error: 'Réinitialisation locale impossible. Aucun remplacement confirmé ; la sauvegarde reste à vérifier.' };
+  }
 }
 
 /** N'écrire que des chiffres réellement saisis : effacer un champ ne signifie pas zéro. */
@@ -154,22 +178,26 @@ export function parsePortalNumber(raw: string, field: 'x' | 'y' | 'uses'): numbe
 }
 
 /** La valeur confirmée ne change qu'une fois l'écriture locale réussie. */
-export function savePortal(storage: PortalStorage | undefined, key: string, portals: PortalEntry[], id: PortalEntry['id'], patch: PortalPatch): PortalsState {
-  if (!validPortals(portals) || !portals.some(p => p.id === id)) return { portals, error: 'Valeur de portail invalide.' };
+export function savePortal(storage: PortalStorage | undefined, key: string, portals: PortalEntry[], id: PortalEntry['id'], patch: PortalPatch, expectedRaw?: string | null): PortalsState {
+  if (!validPortals(portals) || !portals.some(p => p.id === id)) return { portals, error: 'Valeur de portail invalide.', raw: expectedRaw };
   const next = portals.map(p => p.id === id ? {
     ...p,
     ...('x' in patch ? { x: patch.x } : {}),
     ...('y' in patch ? { y: patch.y } : {}),
     ...('uses' in patch ? { uses: patch.uses } : {}),
   } : p);
-  if (!validPortals(next)) return { portals, error: 'Valeur de portail invalide.' };
-  if (next.every((p, i) => p.x === portals[i].x && p.y === portals[i].y && p.uses === portals[i].uses)) return { portals, error: null };
+  if (!validPortals(next)) return { portals, error: 'Valeur de portail invalide.', raw: expectedRaw };
+  if (next.every((p, i) => p.x === portals[i].x && p.y === portals[i].y && p.uses === portals[i].uses)) return { portals, error: null, raw: expectedRaw };
   try {
     if (!storage) throw new Error('stockage indisponible');
-    storage.setItem(key, JSON.stringify(next));
-    return { portals: next, error: null };
+    if (expectedRaw !== undefined && storage.getItem(key) !== expectedRaw) {
+      return { portals, error: 'La sauvegarde a changé. Aucune écriture effectuée ; rechargez les données avant de modifier.', raw: expectedRaw };
+    }
+    const raw = JSON.stringify(next);
+    storage.setItem(key, raw);
+    return { portals: next, error: null, raw };
   } catch {
-    return { portals, error: 'Enregistrement local impossible. La dernière valeur confirmée est conservée.' };
+    return { portals, error: 'Enregistrement local impossible. La dernière valeur confirmée est conservée.', raw: expectedRaw };
   }
 }
 
@@ -188,15 +216,56 @@ export const PortalsWidget: React.FC<PortalsWidgetProps> = props => {
 const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ server, onTravel, onOpenExternal, storageKey }) => {
   const [state, setState] = useState<PortalsState>(() => readPortals(portalStorage(), storageKey));
   const confirmed = useRef(state.portals);
-  const [editingId, setEditingId] = useState<PortalEntry['id'] | null>(null);
-  const { portals, error } = state;
+  const [draft, setDraft] = useState<PortalDraft | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const { portals, error, corruptRaw } = state;
 
-  const updatePortal = (id: PortalEntry['id'], field: 'x' | 'y' | 'uses', raw: string) => {
-    const value = parsePortalNumber(raw, field);
-    if (value === null || !confirmed.current) return;
-    const result = savePortal(portalStorage(), storageKey, confirmed.current, id, { [field]: value });
+  const replaceState = (result: PortalsState) => {
     confirmed.current = result.portals;
     setState(result);
+  };
+  const cancelEdit = () => { setDraft(null); setDraftError(null); };
+  const startEdit = (portal: PortalEntry) => {
+    setDraft({ id: portal.id, x: String(portal.x), y: String(portal.y), uses: String(portal.uses) });
+    setDraftError(null);
+  };
+  const changeDraft = (field: PortalField, text: string) => {
+    // Le champ contrôlé reflète le texte, y compris « » et « - », jamais la
+    // valeur précédente confirmée (qui pourrait se concaténer à la frappe).
+    setDraft(current => current ? { ...current, [field]: text } : null);
+    setDraftError(null);
+  };
+  const saveDraft = () => {
+    if (!draft || !confirmed.current) return;
+    const x = parsePortalNumber(draft.x, 'x');
+    const y = parsePortalNumber(draft.y, 'y');
+    const uses = parsePortalNumber(draft.uses, 'uses');
+    if (x === null || y === null || uses === null) {
+      setDraftError('Saisissez des entiers valides pour X, Y et les utilisations (positives ou nulles). Aucune écriture effectuée.');
+      return;
+    }
+    setDraftError(null);
+    replaceState(savePortal(portalStorage(), storageKey, confirmed.current, draft.id, { x, y, uses }, state.raw));
+    // Ne pas remonter le formulaire ni remplacer son texte : le focus et le
+    // brouillon restent disponibles, que la sauvegarde réussisse ou non.
+  };
+  const onDraftKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Enter') saveDraft(); else cancelEdit();
+    }
+  };
+  const retryReading = () => {
+    setConfirmReset(false);
+    cancelEdit();
+    replaceState(readPortals(portalStorage(), storageKey));
+  };
+  const confirmRecovery = () => {
+    if (!confirmReset || corruptRaw === undefined) return;
+    setConfirmReset(false);
+    replaceState(resetPortals(portalStorage(), storageKey, corruptRaw));
   };
 
   return (
@@ -222,9 +291,34 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
       </div>
 
       {error && <p role="alert" style={{ margin: 0, color: 'var(--kg-text-muted)', fontSize: 11 }}>{error}</p>}
+      {!portals && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {corruptRaw !== undefined && (
+            <details style={{ fontSize: 10.5, color: 'var(--kg-text-muted)' }}>
+              <summary>Voir / conserver une copie des données brutes</summary>
+              <textarea aria-label="Sauvegarde brute des portails" className="dofus-input" readOnly value={corruptRaw} rows={3}
+                style={{ width: '100%', boxSizing: 'border-box', marginTop: 4 }} />
+            </details>
+          )}
+          {confirmReset ? (
+            <>
+              <p style={{ margin: 0, fontSize: 11 }}>Cette action remplace la sauvegarde locale de {server} par les valeurs initiales. Conservez une copie des anciennes données si vous le souhaitez.</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <button type="button" className="dofus-btn" onClick={confirmRecovery}>Confirmer la réinitialisation</button>
+                <button type="button" className="dofus-btn" onClick={() => setConfirmReset(false)}>Annuler</button>
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button type="button" className="dofus-btn" onClick={retryReading}>Réessayer la lecture</button>
+              {corruptRaw !== undefined && <button type="button" className="dofus-btn" onClick={() => setConfirmReset(true)}>Repartir des valeurs initiales</button>}
+            </div>
+          )}
+        </div>
+      )}
       {portals && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
         {portals.map((p) => {
-          const isEditing = editingId === p.id;
+          const isEditing = draft?.id === p.id;
           return (
             <div
               key={p.id}
@@ -246,7 +340,8 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
                 </span>
                 <button
                   type="button"
-                  onClick={() => setEditingId(isEditing ? null : p.id)}
+                  onClick={() => isEditing ? cancelEdit() : startEdit(p)}
+                  disabled={draft !== null && !isEditing}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -261,32 +356,29 @@ const PortalsEditor: React.FC<PortalsWidgetProps & { storageKey: string }> = ({ 
                 </button>
               </div>
 
-              {isEditing ? (
-                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                  <input
-                    type="number"
-                    className="dofus-input tabular-nums"
-                    style={{ width: 46, padding: '2px 4px', fontSize: 10.5, textAlign: 'center' }}
-                    value={p.x}
-                    onChange={(e) => updatePortal(p.id, 'x', e.target.value)}
-                    title="X"
-                  />
-                  <input
-                    type="number"
-                    className="dofus-input tabular-nums"
-                    style={{ width: 46, padding: '2px 4px', fontSize: 10.5, textAlign: 'center' }}
-                    value={p.y}
-                    onChange={(e) => updatePortal(p.id, 'y', e.target.value)}
-                    title="Y"
-                  />
-                  <input
-                    type="number"
-                    className="dofus-input tabular-nums"
-                    style={{ width: 42, padding: '2px 4px', fontSize: 10.5, textAlign: 'center' }}
-                    value={p.uses}
-                    onChange={(e) => updatePortal(p.id, 'uses', e.target.value)}
-                    title="Utilisations restantes"
-                  />
+              {isEditing && draft ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {(['x', 'y', 'uses'] as const).map(field => (
+                      <input
+                        key={field}
+                        type="text"
+                        inputMode={field === 'uses' ? 'numeric' : 'text'}
+                        className="dofus-input tabular-nums"
+                        style={{ width: field === 'uses' ? 42 : 46, padding: '2px 4px', fontSize: 10.5, textAlign: 'center' }}
+                        value={draft[field]}
+                        onChange={event => changeDraft(field, event.target.value)}
+                        onKeyDown={onDraftKeyDown}
+                        aria-invalid={!!draftError && parsePortalNumber(draft[field], field) === null}
+                        title={field === 'uses' ? 'Utilisations restantes' : field.toUpperCase()}
+                      />
+                    ))}
+                  </div>
+                  {draftError && <p role="alert" style={{ fontSize: 10.5, margin: 0, color: 'var(--kg-text-muted)' }}>{draftError}</p>}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    <button type="button" className="dofus-btn" onClick={saveDraft} style={{ padding: '2.5px 5px', fontSize: 10 }}>Enregistrer</button>
+                    <button type="button" className="dofus-btn" onClick={cancelEdit} style={{ padding: '2.5px 5px', fontSize: 10 }}>Annuler</button>
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
