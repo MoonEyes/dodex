@@ -11,6 +11,8 @@ import { DofusUnityCanvas, getOfficialUnityColors, UNITY_BREEDS } from './DofusU
 import { DofusPicker } from './DofusPicker';
 import { DodexEggLogo } from './DodexEggLogo';
 import type { AccountSync } from '../hooks/useAccountSync';
+import { GuideProgressPicker } from './GuideProgressPicker';
+import { questsDoneUpTo } from '../utils/guideProgress';
 
 export interface OnboardingResult {
   name: string;
@@ -22,6 +24,7 @@ export interface OnboardingResult {
   activeRoadmapId: string;
   faceIndex: number;
   colors: CharacterColors;
+  completedQuestIds: number[];
 }
 
 interface OnboardingWizardProps {
@@ -64,6 +67,8 @@ function suggestRoadmapForLevel(lvl: number): string {
   return 'dofus-vulbis';
 }
 
+const ALL_GUIDES = [...PROGRESSION_GUIDES, ...DOFUS_ROADMAPS];
+
 const COLOR_CHANNELS: { key: keyof CharacterColors; label: string }[] = [
   { key: 'skin', label: 'Peau' },
   { key: 'hair', label: 'Cheveux' },
@@ -105,6 +110,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   );
   const [objectiveTouched, setObjectiveTouched] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [choosingWindow, setChoosingWindow] = useState(false);
+  const [lastDone, setLastDone] = useState<Record<string, number>>({});
+  const completedQuestIds = useMemo(() => questsDoneUpTo(ALL_GUIDES, lastDone), [lastDone]);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dragStartXRef = useRef<number | null>(null);
@@ -140,17 +148,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     }
   };
 
+  const pickWindow = (win: DofusWindowInfo) => {
+    const extracted = win.MainWindowTitle.split(' - ')[0]?.trim() || '';
+    if (extracted) {
+      setName(extracted);
+      setNameError(false);
+    }
+    setDofusWindowTitle(win.MainWindowTitle);
+    setChoosingWindow(false);
+  };
+
   const handleDetectDofusWindow = () => {
     onRefreshWindows();
-    if (dofusWindows.length > 0) {
-      const win = dofusWindows[0];
-      const extracted = win.MainWindowTitle.split(' - ')[0]?.trim() || '';
-      if (extracted) {
-        setName(extracted);
-        setNameError(false);
-      }
-      setDofusWindowTitle(win.MainWindowTitle);
-    }
+    if (dofusWindows.length === 1) pickWindow(dofusWindows[0]);
+    else setChoosingWindow(dofusWindows.length > 1);
   };
 
   const selectedClass = getClassById(classId);
@@ -161,8 +172,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   );
 
   const objectives = useMemo(() => {
-    const all = [...PROGRESSION_GUIDES, ...DOFUS_ROADMAPS];
-    return FEATURED_OBJECTIVE_IDS.map((id) => all.find((g) => g.id === id)).filter(
+    return FEATURED_OBJECTIVE_IDS.map((id) => ALL_GUIDES.find((g) => g.id === id)).filter(
       (g): g is NonNullable<typeof g> => Boolean(g)
     );
   }, []);
@@ -189,6 +199,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       activeRoadmapId,
       faceIndex,
       colors,
+      completedQuestIds,
     });
   };
 
@@ -743,6 +754,21 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                       boxShadow: nameError ? '0 0 0 2px rgba(244,63,94,0.22)' : undefined,
                     }}
                   />
+                  {choosingWindow && dofusWindows.length > 0 && (
+                    <div role="group" aria-label="Fenêtres Dofus ouvertes" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                      {dofusWindows.map((win) => (
+                        <button
+                          key={win.Id}
+                          type="button"
+                          className="dofus-btn"
+                          style={{ fontSize: 10.5, padding: '4px 8px' }}
+                          onClick={() => pickWindow(win)}
+                        >
+                          <Monitor size={11} /> {win.MainWindowTitle}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {nameError && (
                     <div style={{ fontSize: 10.5, color: '#fb7185', marginTop: 4 }}>
                       Entre le pseudo de ton personnage pour continuer.
@@ -919,6 +945,8 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                   })}
                 </div>
               </div>
+
+              <GuideProgressPicker guides={ALL_GUIDES} lastDone={lastDone} doneCount={completedQuestIds.length} onChange={setLastDone} />
 
               {/* OLED Theme Choice */}
               <div>

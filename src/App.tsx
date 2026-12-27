@@ -793,6 +793,7 @@ export function App() {
                 level: res.level,
                 dofusWindowTitle: res.dofusWindowTitle,
                 activeRoadmapId: res.activeRoadmapId,
+                completedQuestIds: [...new Set([...activeProfile.completedQuestIds, ...res.completedQuestIds])],
               });
               localStorage.setItem(`dodex_player_look_${activeProfile.id}`, JSON.stringify(lookPayload));
               localStorage.setItem('dodex_player_look_v1', JSON.stringify(lookPayload));
@@ -810,6 +811,7 @@ export function App() {
                 activeRoadmapId: res.activeRoadmapId,
                 notes: '',
               });
+              updateProfile(created.id, { completedQuestIds: res.completedQuestIds });
               localStorage.setItem(`dodex_player_look_${created.id}`, JSON.stringify(lookPayload));
               localStorage.setItem('dodex_player_look_v1', JSON.stringify(lookPayload));
               setSelectedRoadmapId(res.activeRoadmapId);
