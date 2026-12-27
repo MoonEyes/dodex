@@ -1,5 +1,5 @@
 import React from 'react';
-import { downloadBackup } from '../utils/backup';
+import { downloadBackup } from '../services/backup';
 
 interface Props {
   children: React.ReactNode;

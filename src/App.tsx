@@ -30,7 +30,12 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CompactHudView } from './components/CompactHudView';
 import { CommandPalette } from './components/CommandPalette';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
-import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizard';
+import { OnboardingResult, OnboardingWizard, suggestRoadmapForLevel } from './components/OnboardingWizard';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { QuestsBeforePrompt } from './components/QuestsBeforePrompt';
+import { UndoBar } from './components/UndoBar';
+import { clearAllUndo, pushUndo } from './services/undo';
+import { type CaptureCatalog, questsBefore } from './services/captureImport';
 import { UpdateModal } from './components/UpdateModal';
 import { AmbientStage } from './components/app/AmbientStage';
 import { Titlebar } from './components/app/Titlebar';
@@ -38,6 +43,8 @@ import { Sidebar } from './components/app/Sidebar';
 import { ContextBar } from './components/app/ContextBar';
 import { PageView } from './components/app/PageView';
 import { Toast, HudToast } from './components/app/Toast';
+
+const CaptureImport = React.lazy(() => import('./components/CaptureImport'));
 
 const ALL_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -51,13 +58,16 @@ export function App() {
     setActiveProfileId,
     updateProfile,
     createProfile,
+    deleteProfile,
     toggleQuestCompleted,
+    setQuestsCompleted,
     setStepsCompleted,
     toggleStepCompleted,
     toggleAchievement,
     settings,
     updateSettings,
     customGuides,
+    deleteCustomGuide,
   } = appState;
 
   const { toast, showToast } = useToast();
@@ -90,6 +100,62 @@ export function App() {
   useRewardToasts(activeProfile, showToast);
 
   const [creatorWizardOpen, setCreatorWizardOpen] = useState(false);
+  const [captureImport, setCaptureImport] = useState<{ chooseObjective: boolean } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: 'profile' | 'guide'; id: string } | null>(null);
+  const profileToDelete = pendingDelete?.kind === 'profile' && profiles.find((p) => p.id === pendingDelete.id);
+  const guideToDelete = pendingDelete?.kind === 'guide' && customGuides.find((g) => g.id === pendingDelete.id);
+
+  useEffect(() => {
+    const restored = sessionStorage.getItem('dodex-restored');
+    sessionStorage.removeItem('dodex-restored');
+    if (restored) clearAllUndo();
+    if (restored) showToast('Sauvegarde restaurée', `${restored} personnage(s)`, 'success');
+  }, [showToast]);
+
+  const [questsBeforePrompt, setQuestsBeforePrompt] = useState<{ profileId: string; questId: number; questName: string; missing: { id: number; name: string }[] } | null>(null);
+  const toggleQuest = (questId: number) => {
+    const completing = !activeProfile.completedQuestIds.includes(questId);
+    toggleQuestCompleted(questId);
+    setQuestsBeforePrompt(null);
+    if (!completing) return;
+    const { id: profileId, completedQuestIds } = activeProfile;
+    import('./data/captureCatalog.json')
+      .then((m) => {
+        const catalog = m.default as unknown as CaptureCatalog;
+        const names = new Map(catalog.quests.map(([id, name]) => [id, name]));
+        const done = new Set(completedQuestIds);
+        const missing = questsBefore([questId], catalog)
+          .filter((id) => id !== questId && !done.has(id))
+          .map((id) => ({ id, name: names.get(id) ?? `Quête ${id}` }));
+        if (missing.length) setQuestsBeforePrompt({ profileId, questId, questName: names.get(questId) ?? 'cette quête', missing });
+      })
+      .catch(() => {});
+  };
+  // La question disparaît si le personnage change ou si la quête est décochée entre-temps
+  const promptShown = questsBeforePrompt && questsBeforePrompt.profileId === activeProfile.id
+    && activeProfile.completedQuestIds.includes(questsBeforePrompt.questId);
+  const questsBeforeNode = promptShown ? (
+    <QuestsBeforePrompt
+      questName={questsBeforePrompt.questName}
+      missing={questsBeforePrompt.missing}
+      onAccept={() => {
+        const questIds = questsBeforePrompt.missing.map((q) => q.id).filter((id) => !activeProfile.completedQuestIds.includes(id));
+        const n = questIds.length;
+        // La trace après : cocher efface les traces plus anciennes de ces quêtes
+        setQuestsCompleted(questIds, true);
+        if (n) pushUndo(activeProfile.id, { kind: 'quests', label: `${n} quête${n > 1 ? 's' : ''} d’avant validée${n > 1 ? 's' : ''}.`, questIds });
+        setQuestsBeforePrompt(null);
+      }}
+      onDismiss={() => setQuestsBeforePrompt(null)}
+    />
+  ) : (
+    <UndoBar
+      profileId={activeProfile.id}
+      kind="quests"
+      onUndo={(e) => { if (e.kind === 'quests') setQuestsCompleted(e.questIds, false); }}
+    />
+  );
+
   const [mapTarget,setMapTarget]=useState<import('./components/atlasTerrain').Spot>();
   const [activeTab, setActiveTab] = useState<TabId>(()=>initialPage(activeProfile.id));
   const [studioTab, setStudioTab] = useState<StudioTab>('browse');
@@ -395,7 +461,7 @@ export function App() {
               updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
             }
           }}
-          onToggleQuest={toggleQuestCompleted}
+          onToggleQuest={toggleQuest}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}
           onToggleAchievement={toggleAchievement}
@@ -409,6 +475,7 @@ export function App() {
             if(tool==='boss'){if(boss)setSelectedBossId(boss);setActiveTab('dungeons')}
             if(tool==='stuff'){setStudioTab('meta');setActiveTab('stuffs')}
             if(tool==='zaaps')setActiveTab('atlas');
+            if(tool==='ocre')setActiveTab('ocre');
             if(tool==='search'){setGuidesSection('all-quests');setActiveTab('dofus')}
             handleModeChange('expanded');
           }}
@@ -417,6 +484,7 @@ export function App() {
         />
         </ErrorBoundary>
 
+        {questsBeforeNode}
         {toast && <HudToast toast={toast} />}
       </>
     );
@@ -560,6 +628,9 @@ export function App() {
               handleModeChange={handleModeChange}
               handleOpenExternal={handleOpenExternal}
               handleAskAi={handleAskAi}
+              onToggleQuest={toggleQuest}
+              onAskDelete={setPendingDelete}
+              onImportFromGame={window.krosmoAPI?.readDofusWindow ? () => setCaptureImport({ chooseObjective: false }) : undefined}
             />
           </ErrorBoundary>
         </main>
@@ -586,7 +657,7 @@ export function App() {
                 updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
               }
             }}
-            onToggleQuest={toggleQuestCompleted}
+            onToggleQuest={toggleQuest}
             onToggleStep={toggleStepCompleted}
             onSetStepsCompleted={setStepsCompleted}
             onFollowInHud={handleFollowInHud}
@@ -594,6 +665,37 @@ export function App() {
           />
         )}
       </div>
+
+      {profileToDelete && (
+        <ConfirmDialog
+          title={`Supprimer ${profileToDelete.name} ?`}
+          confirmLabel="Supprimer le personnage"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            deleteProfile(profileToDelete.id);
+            setPendingDelete(null);
+          }}
+        >
+          <p>
+            Sa progression sera effacée : {profileToDelete.completedQuestIds.length} quête(s) et{' '}
+            {(profileToDelete.completedAchievements || []).length} succès.
+          </p>
+          <p>Pour en garder une copie, exporte d&apos;abord une sauvegarde depuis les Paramètres.</p>
+        </ConfirmDialog>
+      )}
+      {guideToDelete && (
+        <ConfirmDialog
+          title={`Supprimer « ${guideToDelete.name} » ?`}
+          confirmLabel="Supprimer le guide"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            deleteCustomGuide(guideToDelete.id);
+            setPendingDelete(null);
+          }}
+        >
+          <p>Ce guide perso et ses {guideToDelete.steps.length} étape(s) seront effacés.</p>
+        </ConfirmDialog>
+      )}
 
       {/* Global Ctrl+K Command Palette */}
       <CommandPalette key={desk.key} desk={desk} onPage={id=>{
@@ -642,7 +744,7 @@ export function App() {
           profile={activeProfile}
           isCompleted={activeProfile.completedQuestIds.includes(liveQuestModal.id)}
           completedStepIds={activeProfile.completedStepIds}
-          onToggleQuest={toggleQuestCompleted}
+          onToggleQuest={toggleQuest}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}
           onTravel={handleTravel}
@@ -710,12 +812,30 @@ export function App() {
               showToast(`Personnage créé : ${res.name}`, `${getClassById(res.classId).name} Niv. ${res.level} • ${res.server}`, 'success');
             }
             setActiveTab('hub');
+            if (res.importFromGame) setCaptureImport({ chooseObjective: res.chooseObjective });
           }}
           onSkipOrClose={() => {
             if (needsOnboarding) completeOnboarding();
             setCreatorWizardOpen(false);
           }}
         />
+      )}
+
+      {captureImport && !needsOnboarding && !creatorWizardOpen && (
+        <React.Suspense fallback={null}>
+          <CaptureImport
+            key={activeProfile.id}
+            profile={activeProfile}
+            dofusWindows={dofusWindows}
+            onValidate={(id, patch) => {
+              const roadmap = captureImport.chooseObjective && patch.level ? suggestRoadmapForLevel(patch.level) : null;
+              updateProfile(id, roadmap ? { ...patch, activeRoadmapId: roadmap } : patch);
+              if (roadmap) setSelectedRoadmapId(roadmap);
+              showToast('Progression récupérée', activeProfile.name, 'success');
+            }}
+            onClose={() => setCaptureImport(null)}
+          />
+        </React.Suspense>
       )}
 
       {/* In-App Automatic GitHub Update Card */}
@@ -732,6 +852,7 @@ export function App() {
       )}
 
       {/* Floating Toast */}
+      {questsBeforeNode}
       {toast && <Toast toast={toast} />}
 
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>

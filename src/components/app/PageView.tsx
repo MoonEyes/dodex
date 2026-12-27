@@ -15,6 +15,7 @@ import { ProfilesView } from '../ProfilesView';
 import { SettingsView } from '../SettingsView';
 import { WantedJobsView } from '../WantedJobsView';
 import { DreamsView } from '../DreamsView';
+import { restoreBackup } from '../../services/backup';
 
 const WorldAtlas = React.lazy(() => import('../WorldAtlas'));
 const ProgressView = React.lazy(() => import('../ProgressView'));
@@ -59,6 +60,11 @@ export interface PageViewProps {
   handleModeChange: (mode: OverlayMode) => Promise<void>;
   handleOpenExternal: (url: string) => void;
   handleAskAi: (prompt: string) => void;
+  /** Coche ou décoche une quête, puis propose de cocher celles d'avant. */
+  onToggleQuest: (questId: number) => void;
+  /** Demande confirmation avant d'effacer un personnage ou un guide perso. */
+  onAskDelete: (target: { kind: 'profile' | 'guide'; id: string }) => void;
+  onImportFromGame?: () => void;
 }
 
 /** Contenu de la page active (une des 13 rubriques). */
@@ -98,6 +104,9 @@ export function PageView({
   handleModeChange,
   handleOpenExternal,
   handleAskAi,
+  onToggleQuest,
+  onAskDelete,
+  onImportFromGame,
 }: PageViewProps) {
   const {
     profiles,
@@ -105,8 +114,6 @@ export function PageView({
     setActiveProfileId,
     updateProfile,
     createProfile,
-    deleteProfile,
-    toggleQuestCompleted,
     setQuestsCompleted,
     toggleStepCompleted,
     setStepsCompleted,
@@ -116,7 +123,6 @@ export function PageView({
     updateSettings,
     customGuides,
     addCustomGuide,
-    deleteCustomGuide,
   } = app;
   const { updateInfo, updateProgress, checkingUpdate, updateCheckMsg, handleCheckUpdates, handleStartUpdateDownload, handleInstallUpdate } = updates;
 
@@ -146,6 +152,7 @@ export function PageView({
         }}
         onFollowInHud={handleFollowInHud}
         onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
+        onToggleQuest={onToggleQuest}
         onTravel={handleTravel}
         onEnterHud={() => handleModeChange('hud')}
         onOpenExternal={handleOpenExternal}
@@ -188,8 +195,8 @@ export function PageView({
           }
         }}
         onAddCustomGuide={addCustomGuide}
-        onDeleteCustomGuide={deleteCustomGuide}
-        onToggleQuest={toggleQuestCompleted}
+        onDeleteCustomGuide={(id) => onAskDelete({ kind: 'guide', id })}
+        onToggleQuest={onToggleQuest}
         onSetQuestsCompleted={setQuestsCompleted}
         onToggleStep={toggleStepCompleted}
         onSetStepsCompleted={setStepsCompleted}
@@ -287,8 +294,9 @@ export function PageView({
         onSelectProfile={(id) => setActiveProfileId(id)}
         onCreateProfile={createProfile}
         onUpdateProfile={updateProfile}
-        onDeleteProfile={deleteProfile}
+        onDeleteProfile={(id) => onAskDelete({ kind: 'profile', id })}
         onOpenUnityCreator={() => setCreatorWizardOpen(true)}
+        onImportFromGame={onImportFromGame}
       />
     )}
 
@@ -296,6 +304,7 @@ export function PageView({
       <SettingsView
         settings={settings}
         profiles={profiles}
+        customGuides={customGuides}
         dofusWindows={dofusWindows}
         onUpdateSettings={(patch) => {
           updateSettings(patch);
@@ -304,7 +313,11 @@ export function PageView({
           }
         }}
         onRefreshWindows={refreshDofusWindows}
-        appVersion={window.krosmoAPI?.appVersion || '2.11.0'}
+        onRestoreBackup={(backup) => {
+          const { profiles: restored } = restoreBackup(backup, { settings, customGuides });
+          sessionStorage.setItem('dodex-restored', String(restored.length));
+        }}
+        appVersion={window.krosmoAPI?.appVersion || '2.12.1'}
         updateInfo={updateInfo}
         updateProgress={updateProgress}
         checkingUpdate={checkingUpdate}

@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        ref: [fix/recompenses-kamas, fix/guide-nouvel-essai, fix/etapes-visibles, fix/export-carte-png, fix/mise-a-jour-incomplete, controle/pr-amont]
+        ref: [feat/captures-et-progression, fix/infobulle-visible, fix/portails-sauvegarde, fix/indices-quete, controle/pr-amont]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -25,3 +25,8 @@ jobs:
       - run: npm ci
       - run: node --test "scripts/*.test.cjs"
       - run: npm run build
+      - name: Lecture de fausses fenêtres Dofus
+        if: runner.os == 'Windows' && hashFiles('scripts/windows-check/run.cjs') != ''
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          node scripts/windows-check/run.cjs
