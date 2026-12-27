@@ -9,7 +9,7 @@ const file = path.join(__dirname, '..', 'src', 'services', 'iconMemory.ts');
 const mod = new Module(file, module);
 mod.filename = file;
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { addSlots, applySlotMatches, createGridReader, emptyGridRead, interruptGridRead, unprovenPiles, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
+const { addSlots, applySlotMatches, createGridReader, emptyGridRead, interruptGridRead, resolveRepeatPage, resolveReviewOverlap, unprovenPiles, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
 
 // Empreintes inventées : 100 blocs de 4 valeurs. Aucune image de jeu.
 const BASE = Array.from({ length: 400 }, (_, i) => [200, 90, 110, 70][i % 4]);
@@ -315,11 +315,19 @@ test('cinq nouvelles voisines : les deux rangées distinctes restent séparées,
   }
 });
 
-test('trois ancres sûres sur des rangées différentes prouvent les quinze cases communes', () => {
+test('trois ancres sûres proposent les douze images dérivées, sans les confondre automatiquement', () => {
+  // V3 associait les quinze cases par la seule géométrie. Le refus a démontré qu’une quasi-jumelle
+  // peut remplacer une case dans ce recouvrement. Seules les trois ancres exactes sont liées.
   const state = twoViews(gridOf(firstView()), gridOf(nextView()));
-  assert.equal(state.stacks.length, 25);
-  assert.equal(common(state), 15);
-  assert.equal(unprovenPiles(state.stacks), 0);
+  assert.equal(state.stacks.length, 37);
+  assert.equal(common(state), 3);
+  assert.equal(unprovenPiles(state.stacks), 12);
+  assert.equal(state.reviewOverlaps.length, 1);
+  assert.equal(state.reviewOverlaps[0].pairs.length, 12);
+  const confirmed = resolveReviewOverlap(state, state.reviewOverlaps[0].id, true);
+  assert.equal(confirmed.stacks.filter(s => !s.removed).length, 25);
+  assert.equal(common(confirmed), 15);
+  assert.equal(unprovenPiles(confirmed.stacks), 0);
 });
 
 test('vrai défilement sans trois ancres réparties : 40 piles et doute explicite', () => {
@@ -331,16 +339,22 @@ test('vrai défilement sans trois ancres réparties : 40 piles et doute explicit
   }
 });
 
-test('quantité illisible ne bloque pas la preuve ; une contradiction même hors ancres l’invalide', () => {
+test('quantité illisible préserve les ancres ; une contradiction hors ancre interdit le choix groupé', () => {
   const a = gridOf(firstView()), b = nextView();
   b[0].qty = b[4].qty = null;
   const yes = twoViews(a, gridOf(b));
-  assert.equal(common(yes), 15);
+  assert.equal(common(yes), 3);
   assert.equal(yes.stacks[5].qty, 6);
+  const confirmed = resolveReviewOverlap(yes, yes.reviewOverlaps[0].id, true);
+  assert.equal(common(confirmed), 15);
+  assert.equal(confirmed.stacks[9].qty, 10);
   const contradiction = nextView(); contradiction[4].qty = 9999;
   const no = twoViews(a, gridOf(contradiction));
-  assert.equal(common(no), 0);
-  assert.equal(no.stacks.length, 40);
+  assert.equal(common(no), 3);
+  assert.equal(no.stacks.length, 37);
+  assert.equal(no.reviewOverlaps.length, 0);
+  assert.equal(no.stacks[9].qty, 10);
+  assert.equal(no.stacks.filter(s => s.qty === 9999 && s.itemId === null).length, 1);
 });
 
 test('pas de rang compacté, pas de défilement entre deux grilles de rôle, position ou côté différent', () => {
@@ -371,9 +385,14 @@ test('une mémoire pleine n’autorise pas un nom automatique pour une nouvelle 
   const known = memory(...Array.from({length: 25}, (_,i) => [i+1, gridPrint(i)]), ...Array.from({length: 1475}, (_,i) => [1000+i, Array(800).fill(255)]));
   assert.equal(known.length, 1500);
   const yes = twoViews(gridOf(firstView()), gridOf(nextView()), known);
-  assert.equal(common(yes), 15);
-  assert.equal(yes.stacks.length, 25);
-  assert.equal(actions(yes), 0);
+  assert.equal(common(yes), 3);
+  assert.equal(yes.stacks.length, 37);
+  // Les douze empreintes nouvelles ne sont pas les variantes exactement apprises.
+  assert.equal(actions(yes), 12);
+  assert.equal(yes.reviewOverlaps[0].pairs.length, 12);
+  const confirmed = resolveReviewOverlap(yes, yes.reviewOverlaps[0].id, true);
+  assert.equal(confirmed.stacks.filter(s => !s.removed).length, 25);
+  assert.equal(actions(confirmed), 0);
   const a = gridOf(seq(0, 5, 0, () => 1)), b = gridOf(seq(0, 5, 2, () => 1));
   const no = twoViews(a, b, known);
   assert.equal(no.stacks.length, 10);
@@ -395,10 +414,14 @@ test('une nouvelle case identique à une case sortie reste une autre pile si la 
   const a = firstView(), b = nextView();
   b[19] = slot(gridPrint(0), 1);
   const state = twoViews(gridOf(a), gridOf(b));
-  assert.equal(common(state), 15);
-  assert.equal(state.stacks.length, 25);
-  assert.equal(state.stacks[0].shots.length, 1);
-  assert.equal(state.stacks[24].shots.length, 1);
+  assert.equal(common(state), 3);
+  assert.equal(state.stacks.length, 37);
+  const confirmed = resolveReviewOverlap(state, state.reviewOverlaps[0].id, true);
+  assert.equal(common(confirmed), 15);
+  assert.equal(confirmed.stacks.filter(s => !s.removed).length, 25);
+  assert.equal(confirmed.stacks[0].shots.length, 1);
+  assert.equal(confirmed.stacks.at(-1).shots.length, 1);
+  assert.equal(confirmed.stacks.at(-1).removed, undefined);
 });
 
 
@@ -409,12 +432,15 @@ test('une pile retirée manuellement ne revient jamais nommée sans nouvelle pre
   const first = reader(emptyGridRead(), [a]);
   first.stacks[0] = { ...first.stacks[0], removed: true };
   const after = reader(first, [a]);
-  assert.equal(after.stacks.length, 10);
+  // Le retrait reste sur la même case d'une page exactement revue, sans créer de doublon.
+  assert.equal(after.stacks.length, 5);
   assert.equal(after.stacks[0].removed, true);
   assert.equal(after.stacks.filter((s) => !s.removed && s.itemId === 1).length, 0);
-  assert.equal(after.stacks[5].itemId, null);
-  assert.ok(after.stacks[5].unproven.includes(first.stacks[0].key));
-  assert.equal(unprovenPiles(after.stacks), 5);
+  const similar = reader(interruptGridRead(after), [gridOf(seq(0, 5, 2))]);
+  assert.equal(similar.stacks.length, 10);
+  assert.equal(similar.stacks.filter((s) => !s.removed && s.itemId === 1).length, 0);
+  assert.equal(similar.stacks[5].itemId, null);
+  assert.ok(similar.stacks[5].unproven.includes(first.stacks[0].key));
 });
 
 test('une lecture illisible ne fait pas oublier la dernière quantité lue avant contradiction', () => {
@@ -426,9 +452,15 @@ test('une lecture illisible ne fait pas oublier la dernière quantité lue avant
   assert.equal(second.stacks.length, 20);
   assert.equal(second.stacks[1].read, 2);
   const third = reader(second, [gridOf(c)]);
-  assert.equal(third.stacks.length, 40);
-  assert.ok(third.stacks.slice(0,20).every((s) => s.shots.length === 2));
-  assert.equal(unprovenPiles(third.stacks), 20);
+  // Une contradiction locale ne doit pas oublier les dix-neuf autres piles.
+  assert.equal(third.stacks.length, 21);
+  assert.equal(third.stacks[1].shots.length, 2);
+  assert.equal(third.stacks[1].read, 2);
+  assert.equal(third.stacks[1].qty, 2);
+  assert.equal(third.stacks.at(-1).qty, 300);
+  assert.ok(third.stacks.filter((s, i) => i < 20 && i !== 1).every(s => s.shots.length === 3));
+  assert.equal(unprovenPiles(third.stacks), 1);
+  assert.equal(third.reviewOverlaps.length, 0);
 });
 
 
@@ -458,12 +490,18 @@ test('la preuve réelle de défilement garde le retrait et la quantité corrigé
   first.stacks[5] = { ...first.stacks[5], removed: true };
   first.stacks[6] = { ...first.stacks[6], edited: true, qty: 999, itemId: 77 };
   const after = reader(first, [gridOf(nextView())]);
-  assert.equal(common(after), 15);
-  assert.equal(after.stacks.length, 25);
+  assert.equal(common(after), 3);
+  assert.equal(after.stacks.length, 37);
   assert.equal(after.stacks[5].removed, true);
   assert.equal(after.stacks[6].qty, 999);
   assert.equal(after.stacks[6].itemId, 77);
   assert.equal(after.stacks[6].read, 7);
+  const confirmed = resolveReviewOverlap(after, after.reviewOverlaps[0].id, true);
+  assert.equal(common(confirmed), 15);
+  assert.equal(confirmed.stacks.filter(s => !s.removed).length, 24);
+  assert.equal(confirmed.stacks[5].removed, true);
+  assert.equal(confirmed.stacks[6].qty, 999);
+  assert.equal(confirmed.stacks[6].itemId, 77);
 });
 
 test('après « même pile », revoir deux tas sans preuve sur la clé ancienne ne crée pas un total exact avant réponse', () => {
@@ -542,4 +580,280 @@ test('alias successifs et lien cyclique : le doute survit sans boucle ni total e
   // Une clarification « pile en plus » vise la clé canonique et non l'alias retiré.
   const named = after.stacks.map(s=>s.key===4?{...s,itemId:1}:s);
   assert.deepEqual(totals(otherPile(named,4,3)), [[1,10,false]]);
+});
+
+// --- Relectures/choix groupés : témoins issus du refus V3 (pas d'images de jeu) ---
+const uniquePrint = (id) => {
+  let x = (id + 100) * 2654435761 >>> 0;
+  return Array.from({length: 800}, () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x >>> 24; });
+};
+const uniqueGrid = (start = 0, n = 20) => gridOf(Array.from({length:n}, (_, i) => slot(uniquePrint(start+i), start+i+2)));
+const uniqueCatalog = {items: Array.from({length:100}, (_,i)=>[i+1, `Fictif ${i+1}`, i+10000])};
+const namedPage = (s, from=1) => ({...s, stacks:s.stacks.map((p,i)=>({...p,itemId:from+i}))});
+const quantity = s => stacksToItems(s.stacks, uniqueCatalog).reduce((a,p)=>a+(p.qty??0),0);
+const lowerCount = s => stacksToItems(s.stacks, uniqueCatalog).filter(p=>p.atLeast).length;
+const liveCount = s => s.stacks.filter(p=>!p.removed).length;
+
+test('20 réponses manuelles survivent à deux interruptions identiques sans 40 gestes', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const first=namedPage(rd(emptyGridRead(),[page]));
+  const second=rd(interruptGridRead(first),[page]);
+  const third=rd(interruptGridRead(second),[page]);
+  assert.equal(liveCount(third),20);
+  assert.equal(third.stacks.filter(p=>p.itemId===null).length,0);
+  assert.equal(doubleDoubts(third.stacks).size,0);
+  assert.equal(quantity(third),230);
+  assert.equal(lowerCount(third),20);
+  assert.equal(third.repeatPages.length,1);
+  assert.equal(third.repeatPages[0].count,2);
+  assert.equal(rd(third,[page]).repeatPages[0].count,2);
+});
+
+test('page identique : même page certifiée, ou page différente explicitement ajoutée une seule fois', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const first=namedPage(rd(emptyGridRead(),[page]));
+  const second=rd(interruptGridRead(first),[page]);
+  const id=second.repeatPages[0].id;
+  const same=resolveRepeatPage(second,id,false,1);
+  assert.equal(quantity(same),230);
+  assert.equal(lowerCount(same),0);
+  const different=resolveRepeatPage(second,id,true,1);
+  assert.equal(liveCount(different),40);
+  assert.equal(quantity(different),460);
+  assert.equal(lowerCount(different),0);
+  assert.equal(resolveRepeatPage(different,id,true,1),different);
+  assert.equal(quantity(rd(different,[page])),460);
+  assert.equal(liveCount(rd(different,[page])),40);
+  assert.equal(second.stacks.length,20);
+});
+
+test('deux relectures indiscernables : la seconde activation obsolète ne compte pas une deuxième page', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const initial=namedPage(rd(emptyGridRead(),[page]));
+  const twice=rd(interruptGridRead(rd(interruptGridRead(initial),[page])),[page]);
+  const id=twice.repeatPages[0].id;
+  const one=resolveRepeatPage(twice,id,true,2);
+  assert.equal(quantity(one),460);
+  assert.equal(one.repeatPages[0].count,1);
+  assert.equal(resolveRepeatPage(one,id,true,2),one);
+  assert.equal(quantity(resolveRepeatPage(one,id,true,1)),690);
+  assert.equal(quantity(resolveRepeatPage(one,id,false,1)),460);
+});
+
+test('rangées partielles de 18,13 et trou intérieur : chaque rang déjà nommé reste identifiable', () => {
+  for (const page of [uniqueGrid(0,18),uniqueGrid(0,13),
+    {...uniqueGrid(),slots:uniqueGrid().slots.filter(s=>s.rank!==7)}]) {
+    const rd=createGridReader([]), first=namedPage(rd(emptyGridRead(),[page]));
+    const repeated=rd(first,[page]);
+    assert.equal(liveCount(repeated),page.slots.length);
+    assert.ok(repeated.stacks.every(p=>p.itemId!==null));
+    assert.equal(doubleDoubts(repeated.stacks).size,0);
+    assert.equal(lowerCount(repeated),0);
+  }
+});
+
+test('A puis B puis A : retrouver la page exacte, sans confirmer son identité physique par supposition', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid(30);
+  const first=namedPage(rd(emptyGridRead(),[a]));
+  const second=rd(first,[b]);
+  const named={...second,stacks:second.stacks.map((s,i)=>s.itemId===null?{...s,itemId:i+11}:s)};
+  const returned=rd(named,[a]);
+  assert.equal(liveCount(returned),40);
+  assert.ok(returned.stacks.every(s=>s.itemId!==null));
+  assert.equal(returned.repeatPages.length,1);
+  assert.equal(returned.repeatPages[0].view.keys.length,20);
+  assert.equal(unprovenPiles(returned.stacks),20);
+});
+
+test('une valeur d’empreinte changée : seulement cette case reste à vérifier', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid();
+  b.slots[7].print[410]+=1;
+  const first=namedPage(rd(emptyGridRead(),[a]));
+  const state=rd(first,[b]);
+  assert.equal(liveCount(state),21);
+  assert.equal(state.stacks.filter(p=>p.itemId===null).length,1);
+  assert.equal(state.stacks.at(-1).itemId,null);
+  assert.deepEqual(state.stacks.at(-1).unproven,[first.stacks[7].key]);
+  assert.equal(state.reviewOverlaps.length,0);
+});
+
+test('jumelle déplacée avec quantité initiale illisible : ne transmettre ni ancien nom ni quantité 300', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid(5);
+  a.slots.forEach(s=>s.qty=1); b.slots.forEach(s=>s.qty=1);
+  a.slots[19].qty=null; b.slots[14].qty=300; b.slots[14].print[410]+=1;
+  const first=namedPage(rd(emptyGridRead(),[a]));
+  const after=rd(first,[b]);
+  assert.equal(liveCount(after),26);
+  assert.equal(after.stacks[19].itemId,20);
+  assert.equal(after.stacks[19].qty,null);
+  const changed=after.stacks.find(s=>s.key===after.views[0].keys[14]);
+  assert.equal(changed.itemId,null);
+  assert.equal(changed.qty,300);
+  assert.ok(changed.unproven.includes(first.stacks[19].key));
+  assert.equal(after.reviewOverlaps.length,0);
+});
+
+test('dérive commune : un choix de groupe permet de retrouver 15 piles, sans fusion par défaut', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots.forEach(s=>s.print[411]+=1);
+  const first=namedPage(rd(emptyGridRead(),[a])), after=rd(first,[b]);
+  assert.equal(liveCount(after),40);
+  assert.equal(after.reviewOverlaps.length,1);
+  const group=after.reviewOverlaps[0];
+  assert.equal(group.pairs.length,15);
+  const same=resolveReviewOverlap(after,group.id,true);
+  assert.equal(liveCount(same),25);
+  assert.equal(same.stacks.filter(p=>!p.removed&&p.itemId===null).length,5);
+  assert.equal(resolveReviewOverlap(same,group.id,true),same);
+  const distinct=resolveReviewOverlap(after,group.id,false);
+  assert.equal(liveCount(distinct),40);
+  assert.equal(distinct.reviewOverlaps.length,0);
+  const conflict={...after,stacks:after.stacks.map(p=>p.key===group.pairs[0][0]?{...p,itemId:99}:p)};
+  const refused=resolveReviewOverlap(conflict,group.id,true);
+  assert.equal(liveCount(refused),40);
+  assert.equal(refused.stacks.find(p=>p.key===group.pairs[0][0]).itemId,99);
+});
+
+test('une dérive différente au sein du groupe ne peut pas être certifiée par le choix agrégé', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots.forEach(s=>s.print[411]+=1);
+  b.slots[7].print[410]+=1;
+  const after=rd(namedPage(rd(emptyGridRead(),[a])),[b]);
+  assert.equal(after.reviewOverlaps.length,0);
+  assert.equal(liveCount(after),40);
+});
+
+test('après interruption, null et une quantité lue ne constituent pas une page historique identique', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid();
+  a.slots[1].qty=null;
+  const after=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[a]))),[b]);
+  assert.equal(after.repeatPages.length,0);
+  assert.equal(liveCount(after),40);
+  assert.equal(after.stacks[1].qty,null);
+});
+
+test('l’ordre des slots IPC ne change pas la signature des rangs ni le groupe de relecture', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const first=namedPage(rd(emptyGridRead(),[page]));
+  const one=rd(interruptGridRead(first),[page]);
+  const reversed={...page,slots:[...page.slots].reverse()};
+  const two=rd(interruptGridRead(one),[reversed]);
+  assert.equal(two.repeatPages.length,1);
+  assert.equal(two.repeatPages[0].count,2);
+  assert.equal(liveCount(two),20);
+  assert.equal(quantity(two),230);
+});
+
+test('après confirmation de piles distinctes, les noms inconnus conservent le minimum', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots.forEach(s=>s.print[411]+=1);
+  const after=rd(namedPage(rd(emptyGridRead(),[a])),[b]);
+  const distinct=resolveReviewOverlap(after,after.reviewOverlaps[0].id,false);
+  assert.equal(liveCount(distinct),40);
+  assert.equal(lowerCount(distinct),15);
+});
+
+test('une correction de nom intervenue pendant la question de page ne se propage pas automatiquement', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const pending=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[page]))),[page]);
+  const changed={...pending,stacks:pending.stacks.map((p,i)=>i===0?{...p,itemId:99}:p)};
+  const different=resolveRepeatPage(changed,changed.repeatPages[0].id,true,1);
+  assert.equal(liveCount(different),40);
+  assert.equal(different.stacks[0].itemId,99);
+  assert.equal(different.stacks[20].itemId,null);
+  assert.ok(different.stacks[20].unproven.includes(different.stacks[0].key));
+});
+
+test('page identique certifiée différente après retrait manuel : la nouvelle page existe sans ressusciter l’ancienne', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const first=namedPage(rd(emptyGridRead(),[page]));
+  const removed={...first,stacks:first.stacks.map((p,i)=>i===0?{...p,removed:true}:p)};
+  const pending=rd(interruptGridRead(removed),[page]);
+  assert.equal(liveCount(pending),19);
+  assert.equal(pending.repeatPages.length,1);
+  const group=pending.repeatPages[0];
+  const different=resolveRepeatPage(pending,group.id,true,group.count);
+  assert.equal(liveCount(different),39);
+  assert.equal(different.stacks[0].removed,true);
+  assert.equal(different.stacks[20].itemId,null);
+  assert.equal(different.stacks[20].qty,2);
+  assert.equal(different.repeatPages.length,0);
+  assert.equal(resolveRepeatPage(different,group.id,true,group.count),different);
+  const named={...different,stacks:different.stacks.map((p,i)=>i===20?{...p,itemId:1}:p)};
+  assert.equal(quantity(named),458);
+  assert.equal(liveCount(rd(named,[page])),39);
+});
+test('un alias cyclique/absent ne transmet pas de nom, mais ne bloque pas la nouvelle page certifiée', () => {
+  const rd=createGridReader([]), page=uniqueGrid();
+  const pending=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[page]))),[page]);
+  const group=pending.repeatPages[0];
+  const corrupt={...pending,stacks:pending.stacks.map((p,i)=>i===0?{...p,removed:true,sameAs:2}:i===1?{...p,removed:true,sameAs:1}:p)};
+  const different=resolveRepeatPage(corrupt,group.id,true,group.count);
+  assert.equal(liveCount(different),38);
+  assert.equal(different.stacks[0].removed,true);
+  assert.equal(different.stacks[1].removed,true);
+  assert.equal(different.stacks[20].itemId,null);
+  assert.equal(different.stacks[21].itemId,null);
+  assert.equal(different.repeatPages.length,0);
+});
+
+test('un sosie connu n’empêche pas de résoudre les dix-neuf autres rangs exacts', () => {
+  const rd=createGridReader([],new Set([19])), page=uniqueGrid();
+  const first=namedPage(rd(emptyGridRead(),[page]));
+  const pending=rd(interruptGridRead(first),[page]);
+  assert.equal(liveCount(pending),21);
+  assert.equal(pending.repeatPages.length,1);
+  const group=pending.repeatPages[0];
+  assert.equal(group.partial,true);
+  assert.equal(group.view.keys.length,19);
+  const localKey=pending.views[0].keys[18];
+  assert.equal(pending.stacks.find(s=>s.key===localKey).itemId,null);
+  // Les 19 autres ne sont pas incluses dans cette question locale et leur minimum est résoluble.
+  const same=resolveRepeatPage(pending,group.id,false,1);
+  assert.equal(same.repeatPages.length,0);
+  assert.equal(unprovenPiles(same.stacks),1);
+  const localNamed={...same,stacks:same.stacks.map(s=>s.key===localKey?{...s,itemId:19}:s)};
+  const confirmed={...localNamed,stacks:samePile(localNamed.stacks,localKey,first.stacks[18].key)};
+  assert.equal(liveCount(confirmed),20);
+  assert.equal(quantity(confirmed),230);
+  assert.equal(lowerCount(confirmed),0);
+  const distinct=resolveRepeatPage(pending,group.id,true,1);
+  assert.equal(liveCount(distinct),40);
+  assert.equal(distinct.views[0].keys[18],localKey);
+  assert.equal(distinct.stacks.filter(s=>!s.removed&&s.itemId===null).length,1);
+  assert.equal(liveCount(rd(distinct,[page])),40);
+});
+test('historique null puis valeur : dix-neuf rangs stables peuvent être certifiés, la quantité ambiguë reste locale', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid();
+  a.slots[1].qty=null;
+  const first=namedPage(rd(emptyGridRead(),[a]));
+  const after=rd(interruptGridRead(first),[b]);
+  assert.equal(after.repeatPages.length,0);
+  assert.equal(liveCount(after),40);
+  assert.equal(after.reviewOverlaps.length,1);
+  const group=after.reviewOverlaps[0];
+  assert.equal(group.pairs.length,19);
+  assert.ok(group.pairs.every(([key,old])=>old!==first.stacks[1].key));
+  const localKey=after.views[0].keys[1];
+  const confirmed=resolveReviewOverlap(after,group.id,true);
+  assert.equal(liveCount(confirmed),21);
+  assert.equal(confirmed.stacks[1].qty,null);
+  assert.equal(confirmed.stacks.find(s=>s.key===localKey).qty,3);
+  assert.equal(doubleDoubts(confirmed.stacks).size,1);
+  const same={...confirmed,stacks:samePile(confirmed.stacks,localKey,first.stacks[1].key)};
+  assert.equal(liveCount(same),20);
+  assert.equal(quantity(same),230);
+  const diff={...confirmed,stacks:otherPile(confirmed.stacks,localKey,first.stacks[1].key)};
+  assert.equal(liveCount(diff),21);
+  assert.equal(diff.stacks[1].qty,null);
+  assert.equal(diff.stacks.find(s=>s.key===localKey).qty,3);
+});
+test('une quantité connue contradictoire après coupure interdit le choix de groupe historique', () => {
+  const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid();
+  b.slots[1].qty=300;
+  const after=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[a]))),[b]);
+  assert.equal(after.reviewOverlaps.length,0);
+  assert.equal(after.repeatPages.length,0);
+  assert.equal(liveCount(after),40);
+  assert.equal(after.stacks[1].qty,3);
 });
