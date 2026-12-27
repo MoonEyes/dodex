@@ -66,6 +66,12 @@ async function checkGuides(data, errors, warnings) {
   for (const zaap of data.DOFUS_ZAAPS) if (!zaaps.has(spot(zaap.x, zaap.y))) errors.push(`zaap « ${zaap.name} » [${spot(zaap.x, zaap.y)}] inconnu du jeu`);
 
   const quests = data.DOFUS_ROADMAPS.flatMap((guide) => guide.phases.flatMap((phase) => phase.quests.map((quest) => ({ guide, quest }))));
+  // Lieu et PNJ de lancement de chaque quête.
+  const raw = await byIds('quests', quests.map((q) => q.quest.dofusdbId), '&$select[]=id&$select[]=startPosition');
+  const launches = [...raw.values()].flatMap((q) => q.startPosition || []);
+  const maps = await byIds('map-positions', launches.map((s) => s.mapId), '&$select[]=id&$select[]=posX&$select[]=posY');
+  const npcs = await byIds('npcs', launches.map((s) => s.npcId), '&$select[]=id&$select[]=name');
+
   const objectives = new Set();
   let next = 0;
   const worker = async () => {
@@ -75,9 +81,21 @@ async function checkGuides(data, errors, warnings) {
       const real = positions(
         live.steps.flatMap((step) => step.objectives.map((o) => [{ x: o.posX, y: o.posY }, ...(o.extraCoords || [])]))
       );
+      const starts = (raw.get(quest.dofusdbId)?.startPosition || []).map((s) => ({
+        spot: spot(maps.get(s.mapId)?.posX, maps.get(s.mapId)?.posY),
+        npc: npcs.get(s.npcId)?.name?.fr,
+      }));
+      starts.forEach((s) => real.add(s.spot));
       real.forEach((p) => objectives.add(p));
       const label = `guide ${guide.id} : « ${quest.name} »`;
       if (clean(live.name) !== clean(quest.name)) errors.push(`${label} s'appelle « ${live.name} »`);
+      // La fiche montre le PNJ de lancement, puis le vrai premier objectif.
+      const flat = (value) => clean(value).replace(/\s+/g, ' ');
+      const firstText = live.steps.flatMap((step) => step.objectives)[0]?.text;
+      const shown = quest.steps.findIndex((step) => flat(step.title) === flat(firstText));
+      if (shown < 0) errors.push(`${label} : le premier objectif devrait être « ${firstText} »`);
+      else if (shown > 0 && !starts.some((s) => flat(quest.steps[0].title).includes(flat(s.npc)))) errors.push(`${label} : « ${quest.steps[0].title} » ne lance pas la quête`);
+      if (shown === 0 && starts.length && !starts.some((s) => flat(firstText).includes(flat(s.npc)))) errors.push(`${label} : il manque « Parler à ${starts[0].npc} »`);
       for (const p of positions(quest.steps)) if (!real.has(p)) errors.push(`${label} : position [${p}] absente de la quête`);
     }
   };
