@@ -32,7 +32,7 @@ if (fs.existsSync(path.join(distDir, 'dodex-icon.png'))) {
 }
 // DODEX 2.7 can create empty folders when copying from app.asar.
 // Ship thumbnails directly so older clients skip that copy step.
-for (const dir of ['assets', 'unity-avatars', 'unity-cosmetics']) {
+for (const dir of ['assets', 'unity-avatars', 'unity-cosmetics', 'media']) {
   const source = path.join(distDir, dir);
   counts[dir] = fs.readdirSync(source).length;
   if (!counts[dir]) throw new Error('Empty patch directory: ' + dir);
