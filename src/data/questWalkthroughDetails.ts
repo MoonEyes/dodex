@@ -237,6 +237,54 @@ const QUEST_SPECIFIC_HINTS: Record<number, LandmarkRule[]> = {
   ],
 };
 
+type HintMatch = { rule: LandmarkRule; specific: boolean };
+
+// undefined = aucune correspondance ; null = plusieurs indices incompatibles.
+// Une ambiguïté explicite ne doit jamais retomber sur un contexte moins fiable.
+function selectMatches(matches: HintMatch[]): HintMatch | null | undefined {
+  if (matches.length === 0) return undefined;
+  const first = matches[0].rule;
+  const sameLocations = (rule: LandmarkRule) =>
+    rule.coords.length === first.coords.length
+    && rule.coords.every((c, i) => c.x === first.coords[i].x && c.y === first.coords[i].y);
+  if (!matches.every(m => sameLocations(m.rule))) return null;
+
+  // Lorsque le PNJ générique confirme le lieu d'une règle de quête,
+  // conserver le conseil plus précis de cette dernière. Des conseils
+  // différents de même priorité ne sont pas arbitrés par l'ordre du tableau.
+  const preferred = matches.some(m => m.specific) ? matches.filter(m => m.specific) : matches;
+  const best = preferred[0];
+  if (!preferred.every(m => m.rule === best.rule
+      || (m.rule.tip === best.rule.tip && m.rule.coords.every((c, i) => c.label === best.rule.coords[i].label)))) return null;
+  return best;
+}
+
+function matchText(text: string, questRules: LandmarkRule[]): HintMatch | null | undefined {
+  if (!text) return undefined;
+  // Les règles propres à la quête gardent leur priorité pour un même indice.
+  const specific = selectMatches(questRules
+    .filter(rule => rule.patterns.some(p => p.test(text)))
+    .map(rule => ({ rule, specific: true })));
+  if (specific !== undefined) return specific;
+  return selectMatches(KNOWN_DOFUS_LANDMARKS
+    .filter(rule => rule.patterns.some(p => p.test(text)))
+    .map(rule => ({ rule, specific: false })));
+}
+
+function matchTier(fields: Array<string | undefined>, questRules: LandmarkRule[]): HintMatch | null | undefined {
+  const values = fields.map(field => (field || '').trim()).filter(Boolean);
+  const matches: HintMatch[] = [];
+  for (const value of values) {
+    const match = matchText(value, questRules);
+    if (match === null) return null;
+    if (match) matches.push(match);
+  }
+  if (matches.length > 0) return selectMatches(matches);
+  // Conserver les motifs composés uniquement entre indices de même niveau,
+  // sans fabriquer une correspondance en mélangeant objectif et contexte.
+  return values.length > 1 ? matchText(values.join(' '), questRules) : undefined;
+}
+
 export function matchExactObjectiveHint(
   questId: number,
   objectiveText: string,
@@ -244,23 +292,8 @@ export function matchExactObjectiveHint(
   subAreaName?: string,
   stageTitle?: string
 ): ExactObjectiveHint | null {
-  const hay = `${objectiveText} ${npcName || ''} ${subAreaName || ''} ${stageTitle || ''}`.trim();
-  if (!hay) return null;
-
-  const questRules = QUEST_SPECIFIC_HINTS[questId];
-  if (questRules) {
-    for (const rule of questRules) {
-      if (rule.patterns.some((p) => p.test(hay))) {
-        return { coords: rule.coords, tip: rule.tip };
-      }
-    }
-  }
-
-  for (const rule of KNOWN_DOFUS_LANDMARKS) {
-    if (rule.patterns.some((p) => p.test(hay))) {
-      return { coords: rule.coords, tip: rule.tip };
-    }
-  }
-
-  return null;
+  const questRules = QUEST_SPECIFIC_HINTS[questId] || [];
+  const explicit = matchTier([objectiveText, npcName], questRules);
+  const match = explicit === undefined ? matchTier([subAreaName, stageTitle], questRules) : explicit;
+  return match ? { coords: match.rule.coords, tip: match.rule.tip } : null;
 }
