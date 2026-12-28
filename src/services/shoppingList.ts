@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 export interface ShoppingItem {
   key: string; // itemId as string or normalized name
@@ -93,21 +93,61 @@ export function addItemsToShoppingList(
   return addedCount;
 }
 
-export function useShoppingList(profileId: string) {
-  const [items, setItems] = useState<ShoppingItem[]>(() => loadShoppingList(profileId));
-  const [unitPrices, setUnitPrices] = useState<Record<string, number>>(() => loadHdvUnitPrices());
+// A snapshot is tied to both the profile and the raw value actually displayed.
+// This also distinguishes a missing (empty) list from an unreadable one; the
+// latter must never be treated as permission to overwrite the storage.
+type ShoppingSnapshot = { raw: string | null | undefined; items: ShoppingItem[]; readable: boolean };
 
+function shoppingStore(profileId: string) {
+  const key = storageKey(profileId);
+  let cached: ShoppingSnapshot | undefined;
+  const read = (): ShoppingSnapshot => {
+    let raw: string | null | undefined;
+    try { raw = localStorage.getItem(key); } catch { raw = undefined; }
+    if (cached && raw === cached.raw) return cached;
+    try {
+      const parsed = raw === null ? [] : raw === undefined ? null : JSON.parse(raw);
+      // Same field contract as the saved shopping items. Duplicate keys are
+      // ambiguous for a targeted action: preserve the raw value, do not edit.
+      if (!Array.isArray(parsed) || !parsed.every(it => it &&
+        typeof it.key === 'string' && typeof it.name === 'string' &&
+        typeof it.checked === 'boolean' && Number.isFinite(it.qty) && it.qty > 0 &&
+        Array.isArray(it.sources) && it.sources.every((source: unknown) => typeof source === 'string') &&
+        (it.itemId === undefined || Number.isFinite(it.itemId)) &&
+        (it.iconUrl === undefined || typeof it.iconUrl === 'string')) ||
+        new Set(parsed.map(it => it.key)).size !== parsed.length) throw new Error('Liste illisible');
+      return cached = { raw, items: parsed, readable: true };
+    } catch {
+      return cached = { raw, items: [], readable: false };
+    }
+  };
+  const subscribe = (changed: () => void) => {
+    const onStorage = (e: StorageEvent) => { if (e.key === key || e.key === null) changed(); };
+    window.addEventListener(EVENT_NAME, changed);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(EVENT_NAME, changed);
+      window.removeEventListener('storage', onStorage);
+    };
+  };
+  return { read, subscribe };
+}
+
+export function useShoppingList(profileId: string) {
+  const store = useMemo(() => shoppingStore(profileId), [profileId]);
+  const snapshot = useSyncExternalStore(store.subscribe, store.read);
+  const items = snapshot.items;
+  const activeStore = useRef<typeof store | null>(null);
+  useLayoutEffect(() => {
+    activeStore.current = store;
+    return () => { if (activeStore.current === store) activeStore.current = null; };
+  }, [store]);
+
+  const [unitPrices, setUnitPrices] = useState<Record<string, number>>(() => loadHdvUnitPrices());
   useEffect(() => {
-    setItems(loadShoppingList(profileId));
-    setUnitPrices(loadHdvUnitPrices());
-    const handler = () => {
-      setItems(loadShoppingList(profileId));
-      setUnitPrices(loadHdvUnitPrices());
-    };
-    // Le HUD est une autre fenêtre : sans cette relecture, cocher un objet effacerait les ajouts faits dans l'autre
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === storageKey(profileId) || e.key === PRICES_KEY) handler();
-    };
+    const handler = () => setUnitPrices(loadHdvUnitPrices());
+    const onStorage = (e: StorageEvent) => { if (e.key === PRICES_KEY || e.key === null) handler(); };
+    handler();
     window.addEventListener(EVENT_NAME, handler);
     window.addEventListener('storage', onStorage);
     return () => {
@@ -116,28 +156,50 @@ export function useShoppingList(profileId: string) {
     };
   }, [profileId]);
 
+  // Read synchronously at the point of action, not from a possibly stale React
+  // render. Storage events can arrive after this click. This is intentionally
+  // not a cross-window transaction: localStorage has no compare-and-set API.
+  const mutate = (change: (fresh: ShoppingSnapshot) => ShoppingItem[] | null) => {
+    if (activeStore.current !== store || !snapshot.readable) return;
+    const fresh = store.read();
+    const next = fresh.readable ? change(fresh) : null;
+    if (next !== null) saveShoppingList(profileId, next);
+    else notifyShoppingListChanged(); // show the actual current view on a no-op
+  };
+
   const toggleItem = (key: string) => {
-    const next = items.map((it) => (it.key === key ? { ...it, checked: !it.checked } : it));
-    saveShoppingList(profileId, next);
+    const displayed = items.find(it => it.key === key);
+    if (!displayed) return;
+    const checked = !displayed.checked; // the button's displayed intent, not a fresh toggle
+    mutate(({ items: latest }) => latest.some(it => it.key === key && it.checked !== checked)
+      ? latest.map(it => it.key === key ? { ...it, checked } : it) : null);
   };
 
   const updateQty = (key: string, qty: number) => {
+    if (!items.some(it => it.key === key)) return;
     const clean = Math.max(1, Math.round(qty || 1));
-    const next = items.map((it) => (it.key === key ? { ...it, qty: clean } : it));
-    saveShoppingList(profileId, next);
+    mutate(({ items: latest }) => latest.some(it => it.key === key && it.qty !== clean)
+      ? latest.map(it => it.key === key ? { ...it, qty: clean } : it) : null);
   };
 
   const removeItem = (key: string) => {
-    const next = items.filter((it) => it.key !== key);
-    saveShoppingList(profileId, next);
+    if (!items.some(it => it.key === key)) return;
+    mutate(({ items: latest }) => latest.some(it => it.key === key)
+      ? latest.filter(it => it.key !== key) : null);
   };
 
   const clearChecked = () => {
-    saveShoppingList(profileId, items.filter((it) => !it.checked));
+    const displayedChecked = new Set(items.filter(it => it.checked).map(it => it.key));
+    mutate(({ items: latest }) => {
+      const next = latest.filter(it => !(it.checked && displayedChecked.has(it.key)));
+      return next.length === latest.length ? null : next;
+    });
   };
 
   const clearAll = () => {
-    saveShoppingList(profileId, []);
+    // « Vider » is only authorised for the exact list the user could see.
+    // If it changed meanwhile, refresh and let the user decide again.
+    mutate(fresh => fresh.raw === snapshot.raw && fresh.items.length > 0 ? [] : null);
   };
 
   const getPrice = (it: ShoppingItem): number => {
@@ -146,7 +208,9 @@ export function useShoppingList(profileId: string) {
   };
 
   const setPrice = (it: ShoppingItem, price: number) => {
-    saveHdvUnitPrice(it.itemId ?? it.key, price);
+    if (activeStore.current === store && items.some(item => item.key === it.key)) {
+      saveHdvUnitPrice(it.itemId ?? it.key, price);
+    }
   };
 
   const pendingCount = items.filter((i) => !i.checked).length;
