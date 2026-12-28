@@ -64,7 +64,7 @@ Fini les 15 onglets ouverts dans le navigateur entre DofusDB, DofusBook, DPLN, l
 | **Pensé pour le Monocompte & le confort** | Anticipation HDV Almanax sur 7 jours, quêtes liées à chaque donjon avant d'entrer, mode **HUD Overlay** transparent, **Split-View** (`Alt+S`) et recherche globale (`Ctrl+K`). |
 | **Direction Artistique OLED** | 6 thèmes sombres OLED, ambiance lumineuse adaptative par classe/Dofus, 0 surcharge visuelle et progression 100 % séparée par personnage. |
 | **Mises à jour intelligentes** | DODEX propose le patch avec les portraits et les aperçus si le moteur est compatible, ou l’installeur Windows complet dans les autres cas. |
-| **Sync Cloud Supabase (optionnel)** | Synchronise tes profils, quêtes, 286 Archimonstres, Avis de Recherche et Panier HDV entre plusieurs PC avec chiffrement AES-256 sur ton PC avant l'envoi. |
+| **Sync Cloud avancée (optionnelle)** | Avec ton propre Supabase : synchronise tes profils, quêtes, 286 Archimonstres, Avis de Recherche et Panier HDV entre plusieurs PC avec chiffrement AES-256 sur ton PC avant l'envoi. |
 
 ---
 

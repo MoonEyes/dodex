@@ -271,7 +271,8 @@ test('infobulles : Chromium réel en temps réel, clavier, molette, défilement 
     proc.on('exit',()=>{exited=true;});
     proc.on('error',e=>{stderr=String(e);exited=true;});
     const portFile=path.join(profile,'DevToolsActivePort');
-    for(let i=0;i<100&&!fs.existsSync(portFile)&&!exited;i++)await wait(100);
+    // 30 s : une machine de CI chargée dépasse parfois 10 s au démarrage.
+    for(let i=0;i<300&&!fs.existsSync(portFile)&&!exited;i++)await wait(100);
     assert.ok(fs.existsSync(portFile),'Chromium doit démarrer CDP : '+stderr);
     const port=Number(fs.readFileSync(portFile,'utf8').split(/\r?\n/)[0]);
     assert.ok(Number.isInteger(port)&&port>0);
@@ -372,6 +373,11 @@ test('infobulles : Chromium réel en temps réel, clavier, molette, défilement 
     pending.clear();
     ws?.close();
     if(proc&&!exited){proc.kill();for(let i=0;i<30&&!exited;i++)await wait(100);if(!exited){proc.kill('SIGKILL');for(let i=0;i<20&&!exited;i++)await wait(100);}}
-    fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+    // Les sous-processus de Chromium écrivent encore un instant après sa fermeture. Un reste dans le
+    // dossier temporaire ne doit ni faire échouer le test, ni masquer sa vraie erreur.
+    for(let i=0;i<20;i++){
+      try{fs.rmSync(temp,{recursive:true,force:true});break;}
+      catch(e){if(!['ENOTEMPTY','EBUSY','EPERM'].includes(e.code))throw e;await wait(250);}
+    }
   }
 });

@@ -7,12 +7,16 @@ import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgr
 import { CloudConfig, forgetCloudRevision, loadCloudConfig, markSynced, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
 import { clearOfflineCache, getOfflineCacheCount } from '../services/offlineCache';
 import { downloadBackup, restoreData, validProfiles, type Backup } from '../utils/backup';
-import { loadRestorePoint, saveRestorePoint } from '../utils/restorePoint';
+import { loadRestorePoint, replaceData } from '../utils/restorePoint';
+import { forgetAccountSync } from '../services/accountSync';
+import type { AccountSync } from '../hooks/useAccountSync';
+import { AccountPanel } from './AccountPanel';
 import { OracleSettings } from './OracleSettings';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 import { DEFAULT_KEYBINDS, eventToAccelerator, KEYBIND_ACTIONS, loadKeybinds, pushKeybinds, saveKeybinds, type Keybinds } from '../lib/keybinds';
 
 interface SettingsViewProps {
+  account: AccountSync;
   settings: AppSettings;
   profiles: CharacterProfile[];
   dofusWindows: DofusWindowInfo[];
@@ -29,6 +33,7 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
+  account,
   settings,
   profiles,
   dofusWindows,
@@ -157,25 +162,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (error) setCloudMsg({ ok: false, text: error });
   };
 
-  /** Copie les données, les remplace, puis recharge la page. En cas d'échec, remet tout et renvoie l'erreur. */
-  const replaceData = async (write: () => void): Promise<string> => {
-    try {
-      await saveRestorePoint();
-    } catch {
-      return 'Restauration annulée : impossible de copier tes données actuelles.';
-    }
-    try {
-      write();
-    } catch {
-      const before = await loadRestorePoint().catch(() => undefined);
-      if (before) restoreData(before.data, true);
-      return 'Restauration annulée : tes données d’avant ont été remises.';
-    }
-    // Rechargement immédiat : l'interface en cours réécrirait ses anciennes valeurs.
-    window.location.reload();
-    return '';
-  };
-
   const applyRestore = (
     profiles: CharacterProfile[],
     settings: Partial<AppSettings> | undefined,
@@ -188,6 +174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         krosmoguide_profiles_v1: JSON.stringify(profiles),
         ...(settings ? { krosmoguide_settings_v1: JSON.stringify(settings) } : {}),
       });
+      forgetAccountSync();
       onRestored();
     });
 
@@ -196,6 +183,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!window.confirm(`Revenir aux données du ${when(restorePoint.exportedAt)}, juste avant la dernière restauration ?\n\nCe que tu as fait depuis sera remplacé, mais tu pourras revenir en arrière avec ce même bouton.`)) return;
     const error = await replaceData(() => {
       restoreData(restorePoint.data, true);
+      forgetAccountSync();
       forgetCloudRevision();
     });
     if (error) setImportStatus(`⚠️ ${error}`);
@@ -574,12 +562,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </>}
       {section==='Sauvegardes' && <>
       {/* Cloud Sync (Supabase) */}
+      <AccountPanel account={account} />
       <div className="dofus-panel" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 11 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
               <Cloud size={15} style={{ color: 'var(--kg-accent)' }} />
-              Synchronisation Cloud (Supabase)
+              Synchronisation avancée (ton propre Supabase)
             </div>
             <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
               Sauvegarde et synchronise tes profils, quêtes, 286 Archimonstres, Avis et Panier HDV entre plusieurs PC (schéma dans <code>docs/SUPABASE_SCHEMA.sql</code>).

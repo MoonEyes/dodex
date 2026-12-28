@@ -8,6 +8,7 @@ import { useAppState } from './hooks/useAppState';
 import { useToast } from './hooks/useToast';
 import { useUiPrefs } from './hooks/useUiPrefs';
 import { useAppUpdates } from './hooks/useAppUpdates';
+import { useAccountSync } from './hooks/useAccountSync';
 import { useOverlayWindow } from './hooks/useOverlayWindow';
 import { useCursorSpotlight } from './hooks/useCursorSpotlight';
 import { useCardTilt } from './hooks/useCardTilt';
@@ -36,6 +37,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { SplitSideDrawer, SplitToolTab } from './components/SplitSideDrawer';
 import { OnboardingResult, OnboardingWizard } from './components/OnboardingWizard';
 import { UpdateModal } from './components/UpdateModal';
+import { AccountPrompt } from './components/AccountPrompt';
 import { AmbientStage } from './components/app/AmbientStage';
 import { Titlebar } from './components/app/Titlebar';
 import { Sidebar } from './components/app/Sidebar';
@@ -67,6 +69,7 @@ export function App() {
 
   const { toast, showToast } = useToast();
   const updates = useAppUpdates(showToast);
+  const account = useAccountSync(needsOnboarding);
   const { updateInfo, updateModalVisible, setUpdateModalVisible, updateProgress, handleStartUpdateDownload, handleCancelUpdateDownload, handleInstallUpdate } = updates;
   const {
     overlayMode,
@@ -622,6 +625,7 @@ export function App() {
                 pageId={activeTab}
                 app={appState}
                 updates={updates}
+                account={account}
                 dofusWindows={dofusWindows}
                 refreshDofusWindows={refreshDofusWindows}
                 lite={lite}
@@ -758,6 +762,7 @@ export function App() {
       {(needsOnboarding || creatorWizardOpen) && (
         <OnboardingWizard
           mode={needsOnboarding ? 'welcome' : 'create'}
+          account={account}
           initialName={needsOnboarding ? activeProfile.name : ''}
           initialClassId={needsOnboarding ? activeProfile.classId : 8}
           initialGender={needsOnboarding ? activeProfile.gender : 'male'}
@@ -816,6 +821,8 @@ export function App() {
           }}
         />
       )}
+
+      <AccountPrompt account={account} />
 
       {/* In-App Automatic GitHub Update Card */}
       {updateInfo?.hasUpdate && updateModalVisible && (
