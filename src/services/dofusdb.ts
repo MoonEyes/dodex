@@ -1,6 +1,7 @@
 import { cachedJson } from './offlineCache';
 import { DungeonBoss, findDungeon } from '../data/dungeons';
 import { Coord, DofusCategory, LiveQuestDetail, LiveQuestSummary, LiveStep, QuestActionKind } from '../types/dofus';
+import { parsePrereqGroups } from '../utils/questCriterion';
 
 const BASE = 'https://api.dofusdb.fr';
 const npcCache = new Map<number, string>();
@@ -234,12 +235,6 @@ async function resolvePlaceholders(rawText: string): Promise<string> {
   return text;
 }
 
-function parsePrereqQuestIds(criterion?: string): number[] {
-  if (!criterion) return [];
-  const matches = [...criterion.matchAll(/Q[fF]=(\d+)/g)];
-  return Array.from(new Set(matches.map((m) => Number(m[1]))));
-}
-
 function extractCoordsFromText(text: string): Coord[] {
   if (!text) return [];
   const seen = new Set<string>();
@@ -397,7 +392,8 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
   if (questDetailCache.has(questId)) return questDetailCache.get(questId)!;
 
   const raw = await fetchJson<any>(`${BASE}/quests/${questId}`);
-  const prereqIds = parsePrereqQuestIds(raw.startCriterion);
+  const prereqGroups = parsePrereqGroups(raw.startCriterion);
+  const prereqIds = [...new Set(prereqGroups.flatMap((g) => g.questIds))];
 
   const [categories, prereqQuests] = await Promise.all([
     fetchQuestCategories().catch(() => [] as DofusCategory[]),
@@ -576,6 +572,7 @@ export async function fetchQuestById(questId: number): Promise<LiveQuestDetail> 
     isPartyQuest: Boolean(raw.isPartyQuest),
     startCriterion: raw.startCriterion || '',
     prerequisiteQuestIds: prereqIds,
+    prerequisiteGroups: prereqGroups,
     prerequisiteQuests: prereqQuests.length ? prereqQuests : undefined,
     repeatType: Number(raw.repeatType || 0),
     steps,
