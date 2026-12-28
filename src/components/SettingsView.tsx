@@ -381,7 +381,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
               <div className="tp-row">
                 <span className="tp-chip">[-83,-15]</span>
-                <span className="tp-chip tp-chip-dim">Zaap</span>
+                <span className="tp-chip tp-chip-dim">À suivre</span>
                 <span className="tp-btn">Valider l’étape</span>
               </div>
               <span className="tp-name">{shown.name}<small>{shown.subtitle}</small></span>
@@ -389,8 +389,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           );
         })()}
 
-        <div className="dodex-surface-quiet" style={{ padding: '9px 12px', display: 'grid', gap: 8 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+        <div className="dodex-surface-quiet" style={{ padding: '10px 12px', display: 'grid', gap: 6 }}>
+          <label className="dodex-setting-row">
             <input
               type="checkbox"
               checked={fxLite}
@@ -401,7 +401,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <span><strong>Mode FX lite</strong> — coupe les fonds animés, la lave et les étincelles (PC plus léger)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+          <label className="dodex-setting-row">
             <input
               type="checkbox"
               checked={hudFade}
@@ -413,7 +413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <span><strong>HUD estompé</strong> — le HUD devient discret quand ta souris n'est pas dessus, net au survol</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+          <label className="dodex-setting-row">
             <input
               type="checkbox"
               checked={respectOsMotion}

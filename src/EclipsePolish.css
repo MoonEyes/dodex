@@ -62,3 +62,85 @@ html:not(.ec-lite) main :is(.card-lift,.dofus-btn:not(.dofus-btn-primary),.hub-s
 .ec-stage:before{content:"";position:absolute;width:min(56vh,70%);aspect-ratio:1;border-radius:50%;border:1px solid color-mix(in srgb,var(--stage) 45%,transparent);box-shadow:0 0 55px color-mix(in srgb,var(--stage) 19%,transparent),inset 0 0 49px #000b;outline:1px dashed #ffffff15;outline-offset:16px}
 .ec-stage>div{width:100%;height:100%;transition:scale .18s;pointer-events:none}
 .ec-stage canvas{max-height:58vh!important}
+
+/* === GLOBAL OBSIDIAN-GOLD CHECKBOXES (eliminates harsh raw white native squares across all views) === */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  border-radius: 5px;
+  background: rgba(8, 7, 14, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+input[type="checkbox"]:hover {
+  border-color: color-mix(in srgb, var(--kg-accent) 68%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--kg-accent) 22%, transparent);
+}
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--kg-accent) 70%, transparent);
+  outline-offset: 2px;
+}
+input[type="checkbox"]:checked {
+  background: linear-gradient(135deg, var(--kg-highlight, #fff3c4) 0%, var(--kg-accent) 55%, var(--kg-secondary, var(--kg-accent)) 100%);
+  border-color: var(--kg-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--kg-accent) 42%, transparent);
+}
+input[type="checkbox"]:checked::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid var(--kg-on-accent, #08080c);
+  border-bottom: 2px solid var(--kg-on-accent, #08080c);
+  transform: rotate(-45deg) translate(0.5px, -1px);
+}
+input[type="checkbox"]:active {
+  transform: scale(0.92);
+}
+
+/* Interactive Setting Row hover polish */
+.dodex-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.018);
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.dodex-setting-row:hover {
+  background: color-mix(in srgb, var(--kg-accent) 7%, rgba(255, 255, 255, 0.025));
+  border-color: color-mix(in srgb, var(--kg-accent) 28%, transparent);
+}
+
+/* Ghost Add-Character Card in ProfilesView */
+.profile-add-ghost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 152px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--kg-accent) 32%, rgba(255, 255, 255, 0.12));
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--kg-accent) 6%, transparent), rgba(255, 255, 255, 0.012));
+  color: var(--kg-text-muted);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, color 0.2s ease;
+}
+.profile-add-ghost:hover {
+  border-color: color-mix(in srgb, var(--kg-accent) 72%, transparent);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--kg-accent) 14%, transparent), rgba(255, 255, 255, 0.025));
+  color: #fff;
+  transform: translateY(-2px);
+}

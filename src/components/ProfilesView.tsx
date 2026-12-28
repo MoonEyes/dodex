@@ -492,6 +492,34 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             </div>
           );
         })}
+
+        {/* Sleek Ghost Card to add a new character cleanly */}
+        <button
+          type="button"
+          className="profile-add-ghost"
+          onClick={() => (onOpenUnityCreator ? onOpenUnityCreator() : openCreate())}
+        >
+          <span
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 11,
+              display: 'grid',
+              placeItems: 'center',
+              background: 'color-mix(in srgb, var(--kg-accent) 14%, rgba(0,0,0,0.45))',
+              border: '1px solid color-mix(in srgb, var(--kg-accent) 36%, transparent)',
+              color: 'var(--kg-accent)',
+            }}
+          >
+            <Plus size={18} />
+          </span>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Nouveau personnage</div>
+            <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 2 }}>
+              Créateur Unity 3D · Avancée 100 % séparée
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Personal Journal / To-Do Objectives for Active Character */}
@@ -530,7 +558,27 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           </button>
         </form>
 
-        {todos.length > 0 && (
+        {todos.length === 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingTop: 2 }}>
+            <span style={{ fontSize: 10.5, color: 'var(--kg-text-dim)', marginRight: 2 }}>Suggestions rapides :</span>
+            {[
+              'Terminer le Dofus Émeraude',
+              'Capturer 10 Archimonstres',
+              'Passer un donjon Duo',
+              'FM Exo PA / PM',
+            ].map((idea) => (
+              <button
+                key={idea}
+                type="button"
+                className="dofus-btn"
+                style={{ padding: '4px 9px', fontSize: 11 }}
+                onClick={() => saveTodos([{ id: Date.now() + Math.random(), text: idea, done: false }, ...todos])}
+              >
+                <Plus size={11} /> {idea}
+              </button>
+            ))}
+          </div>
+        ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {todos.map((td) => (
               <div

@@ -5,6 +5,7 @@ import { DUNGEON_BOSSES } from '../data/dungeons';
 import { META_STUFFS } from '../data/metaStuffs';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
 import { PROGRESSION_GUIDES } from '../data/progressionGuides';
+import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import './Desk.css';
 
 export const names = {
@@ -34,17 +35,88 @@ export type Entry = {
 };
 export type Mode = 'Recherche' | 'Favoris' | 'Historique';
 
-const page = (id: string, title: string, subtitle: string): Entry => ({
+const PAGE_META: Record<Page, { subtitle: string; iconUrl: string; badge?: string; lines: string[] }> = {
+  hub: {
+    subtitle: 'Tableau de bord, portail Éclipse Dorée & journal du jour',
+    iconUrl: DOFUS_UI_ICONS.dodexLogo,
+    badge: 'Alt+1',
+    lines: ['Reprise rapide du guide actif', 'Almanax du jour & équipements conseillés', 'Accès direct aux 10 modules DODEX'],
+  },
+  dofus: {
+    subtitle: 'Routes Ganymède GP0→GP89, 90 guides Tougli & 1 998 quêtes',
+    iconUrl: DOFUS_UI_ICONS.guidesDofus,
+    badge: 'Alt+2',
+    lines: ['Suivi pas-à-pas synchronisé avec le HUD Compact', 'Auto-travel /travel en 1 clic sur chaque coordonnée', 'Dofus Ocre (286 Archimonstres) & Base DofusDB'],
+  },
+  progress: {
+    subtitle: 'Collection des 14 Dofus, succès & carte de progression PNG',
+    iconUrl: DOFUS_UI_ICONS.trophyGold,
+    badge: 'Alt+0',
+    lines: ['Suivi visuel par Dofus avec auras élémentaires', 'Succès de donjons & badges de personnage', 'Export Showcase PNG haute résolution'],
+  },
+  dungeons: {
+    subtitle: '142 fiches boss, résistances, clés craftables & stratégies',
+    iconUrl: DOFUS_UI_ICONS.dungeonKey,
+    badge: 'Alt+3',
+    lines: ['Mécaniques & délocks lus en direct sur Dofus pour les Noobs', 'Stats, faiblesses, butin & recette de la clé', 'Checklist des 790 succès de donjons'],
+  },
+  stuffs: {
+    subtitle: 'Atelier 3D Unity, 23 builds méta, Showroom & Poutch DPS',
+    iconUrl: DOFUS_UI_ICONS.equipmentShield,
+    badge: 'Alt+4',
+    lines: ['Simulateur d’équipement complet niveaux 30 → 200', 'Showroom 1 899 cosmétiques hors-ligne', 'Comparateur de builds & testeur Poutch DPS'],
+  },
+  fm: {
+    subtitle: 'Calculateur de puits en direct, poids de runes & Over/Exo',
+    iconUrl: DOFUS_UI_ICONS.runeGaPa,
+    lines: ['Déduction instantanée du puits à la rune près', 'Inspecteur de poids d’item DofusDB intégré', 'Méthodes Pro Exo PA / PM / PO / Over Vita'],
+  },
+  hunt: {
+    subtitle: 'Indices DofusDB en direct sur 10 maps & mode Phorreur',
+    iconUrl: DOFUS_UI_ICONS.treasureChest,
+    badge: 'Alt+6',
+    lines: ['Détection rapide au clavier (↑ ↓ ← →)', 'Auto-travel immédiat en cliquant l’indice', 'Disponible aussi dans le HUD Compact'],
+  },
+  wanted: {
+    subtitle: 'Suivi des 82 avis de recherche, zones & récompenses Avitons',
+    iconUrl: DOFUS_UI_ICONS.doplon,
+    lines: ['Accès direct aux milices (Astrub, Amakna, Bonta, Brâkmar, Frigost)', 'Filtre par région et avis manquants', 'Suivi séparé par personnage'],
+  },
+  ai: {
+    subtitle: 'IA gratuite Gemma 4 sur ton PC ou connexion ChatGPT',
+    iconUrl: DOFUS_UI_ICONS.oracleMagic,
+    badge: 'Alt+8',
+    lines: ['Stratégies boss, étapes de quêtes & optimisation de stuff', 'Mode 100 % local gratuit sans compte ni clé API', 'Coordonnées cliquables /travel dans les réponses'],
+  },
+  profiles: {
+    subtitle: 'Multi-personnages, looks Unity & journal d’objectifs',
+    iconUrl: DOFUS_UI_ICONS.adventurerHat,
+    lines: ['Progression 100 % isolée par personnage', 'Étagère des 14 Dofus par perso', 'To-do list personnelle de session'],
+  },
+  settings: {
+    subtitle: 'Thèmes OLED, raccourcis globaux, Cloud chiffré & Discord RPC',
+    iconUrl: DOFUS_UI_ICONS.dodexLogo,
+    lines: ['11 thèmes OLED dont Éclipse Dorée', 'Mode FX lite, HUD estompé & zoom interface', 'Sauvegardes chiffrées & Discord Rich Presence'],
+  },
+};
+
+const page = (id: string, title: string, subtitle: string, iconUrl?: string, badge?: string, lines?: string[]): Entry => ({
   id: 'page-' + id,
   title,
   subtitle,
   group: 'Navigation',
+  iconUrl,
+  badge,
+  lines,
 });
 
 export const pages = [
-  ...Object.entries(names).map(([id, title]) => page(id, title, 'Rubrique')),
-  ...guides.map((g) => page('dofus/' + g.id, g.label, names.dofus)),
-  ...workshop.map((g) => page('stuffs/' + g.id, g.label, names.stuffs)),
+  ...Object.entries(names).map(([id, title]) => {
+    const meta = PAGE_META[id as Page];
+    return page(id, title, meta?.subtitle || 'Rubrique', meta?.iconUrl, meta?.badge, meta?.lines);
+  }),
+  ...guides.map((g) => page('dofus/' + g.id, g.label, names.dofus, DOFUS_UI_ICONS.guidesDofus)),
+  ...workshop.map((g) => page('stuffs/' + g.id, g.label, names.stuffs, DOFUS_UI_ICONS.equipmentShield)),
 ];
 
 function read<T>(key: string, fallback: T): T {
