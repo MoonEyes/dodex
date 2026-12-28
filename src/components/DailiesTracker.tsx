@@ -14,7 +14,7 @@ interface DailyTask {
 
 export const DAILY_TASKS: DailyTask[] = [
   { id: 'almanax', title: 'Offrande Almanax (Dolmanax)', zone: 'Sanctuaire', reward: 'XP + Kamas + Almaton', x: -4, y: -24 },
-  { id: 'chasse', title: 'Chasse au Trésor (Malle)', zone: 'Amakna', reward: 'Roses des Sables', x: -25, y: -36 },
+  { id: 'chasse', title: 'Chasse au Trésor journalière', zone: 'Malle aux Trésors', reward: 'XP + Coffre du jour (Kamatons)', x: -25, y: -36 },
   { id: 'frigost', title: 'Quêtes Journalières Frigost', zone: 'Bourgade', reward: 'Kamaglaces + XP', x: -78, y: -41 },
   { id: 'pandala', title: 'Rituels Quotidiens Pandala', zone: 'Pandala', reward: 'Galets + Ressources', x: 20, y: -29 },
   { id: 'sufokia', title: 'Mission Abysses de Sufokia', zone: 'Sufokia', reward: 'Kamas + XP', x: 13, y: 26 },

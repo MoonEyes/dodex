@@ -6,7 +6,7 @@ import './HubView.css';
 import { EnergyField } from './LivingFx';
 import { CinematicBackdrop } from './CinematicMedia';
 import { PortalFxCanvas } from './UiMicroFx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Calendar, Pin, Egg, ScrollText, Shield } from 'lucide-react';
 import { CheckCircle2, Circle, Compass, Flame, PanelRight, Sparkles, Swords } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, DofusRoadmap, DofusWindowInfo } from '../types/dofus';
@@ -17,6 +17,7 @@ import { DUNGEON_BOSSES } from '../data/dungeons';
 import { useStuffStats } from '../utils/useStuffStats';
 import { META_STUFFS, requiredLevel } from '../data/metaStuffs';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from '../data/uiIcons';
+import { fetchGanymedeGuide, GanymedeGuideDetail, ganymedeProgressKey, getGanymedeGuideProgress } from '../services/ganymede';
 import { DailyAlmanax, fetchTodayAlmanax, fetchUpcomingAlmanax } from '../services/dofusdb';
 import { CoordChip } from './CoordChip';
 import { DailiesTracker } from './DailiesTracker';
@@ -29,7 +30,7 @@ interface HubViewProps {
   activeRoadmap: DofusRoadmap;
   guideFocus: ActiveGuideFocus;
   dofusWindows: DofusWindowInfo[];
-  onNavigate: (tab: 'progress' | 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'ai' | 'profiles' | 'settings') => void;
+  onNavigate: (tab: 'progress' | 'dofus' | 'beginner' | 'dungeons' | 'stuffs' | 'fm' | 'quests' | 'hunt' | 'ocre' | 'wanted' | 'ai' | 'profiles' | 'settings') => void;
   onSelectRoadmap: (id: string) => void;
   onResumeActiveGuide: () => void;
   onFollowInHud: (focus: ActiveGuideFocus) => void;
@@ -98,6 +99,53 @@ export const HubView: React.FC<HubViewProps> = ({
   const [almanaxDone, setAlmanaxDone] = useState<boolean>(() => localStorage.getItem(todayKey) === '1');
   const [almanaxCartSent, setAlmanaxCartSent] = useState(false);
 
+  const [ganyDetail, setGanyDetail] = useState<GanymedeGuideDetail | null>(null);
+  const [ganyProgTick, setGanyProgTick] = useState(0);
+
+  useEffect(() => {
+    if (guideFocus.kind !== 'ganymede') {
+      setGanyDetail(null);
+      return;
+    }
+    let alive = true;
+    fetchGanymedeGuide(guideFocus.guideId)
+      .then((d) => { if (alive) setGanyDetail(d); })
+      .catch(() => { if (alive) setGanyDetail(null); });
+    const onProg = () => setGanyProgTick((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ganymedeProgressKey(profile.id)) onProg();
+    };
+    window.addEventListener('dodex:gany-progress', onProg);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      alive = false;
+      window.removeEventListener('dodex:gany-progress', onProg);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [guideFocus.kind === 'ganymede' ? guideFocus.guideId : 0, profile.id]);
+
+  const ganySummary = useMemo(() => {
+    if (guideFocus.kind !== 'ganymede') return null;
+    const prog = getGanymedeGuideProgress(profile.id, guideFocus.guideId);
+    const total = ganyDetail?.steps.length || 0;
+    const stepIdx = total > 0 ? Math.min(prog.currentStepIndex, total - 1) : prog.currentStepIndex;
+    const step = ganyDetail?.steps[stepIdx];
+    const done = prog.doneStepIds.length;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    const coord = step && (step.pos_x !== 0 || step.pos_y !== 0)
+      ? { x: step.pos_x, y: step.pos_y, label: step.map || `Étape ${stepIdx + 1}` }
+      : undefined;
+    return {
+      name: ganyDetail?.name || guideFocus.guideName || `Guide #${guideFocus.guideId}`,
+      iconUrl: ganyDetail?.node_image || DOFUS_UI_ICONS.guidesDofus,
+      stepNumber: stepIdx + 1,
+      total,
+      done,
+      pct,
+      coord,
+    };
+  }, [guideFocus, profile.id, ganyDetail, ganyProgTick]);
+
   useEffect(() => {
     setAlmanaxDone(localStorage.getItem(todayKey) === '1');
   }, [todayKey]);
@@ -165,10 +213,30 @@ export const HubView: React.FC<HubViewProps> = ({
               onMouseEnter={() => setPortalBoosted(true)}
               onMouseLeave={() => setPortalBoosted(false)}
             >
-              <span className="ec-resume-kicker">Reprendre ma quête · {activeRoadmap.name}</span>
-              <strong>{guideFocus.kind==='category'?guideFocus.categoryName:nextQuest?.name ?? 'Parcours terminé'}</strong>
-              <span className="dofus-progress-track"><span className="dofus-progress-fill" style={{ width: Math.max(4, pctActive) + '%' }}/></span>
-              <small>{doneActive}/{allActiveQuests.length} quêtes · {pctActive}%</small>
+              <span className="ec-resume-kicker">
+                {ganySummary
+                  ? 'Guide Ganymède · Principal'
+                  : guideFocus.kind === 'tougli'
+                    ? 'Guide Tougli · Barbofus'
+                    : `Reprendre ma quête · ${activeRoadmap.name}`}
+              </span>
+              <strong>
+                {ganySummary
+                  ? ganySummary.name
+                  : guideFocus.kind === 'tougli'
+                    ? guideFocus.title || guideFocus.slug
+                    : guideFocus.kind === 'category'
+                      ? guideFocus.categoryName
+                      : nextQuest?.name ?? 'Parcours terminé'}
+              </strong>
+              <span className="dofus-progress-track">
+                <span className="dofus-progress-fill" style={{ width: Math.max(4, ganySummary ? ganySummary.pct : pctActive) + '%' }}/>
+              </span>
+              <small>
+                {ganySummary
+                  ? `Étape ${ganySummary.stepNumber}${ganySummary.total ? `/${ganySummary.total}` : ''} · ${ganySummary.done} validées (${ganySummary.pct}%)`
+                  : `${doneActive}/${allActiveQuests.length} quêtes · ${pctActive}%`}
+              </small>
             </button>
             <div>
               <button
@@ -184,18 +252,18 @@ export const HubView: React.FC<HubViewProps> = ({
           </div>
           <div className="ec-agenda">
             <small>Journal du jour</small>
-            <button onClick={onResumeActiveGuide}><Compass size={17}/><span>Reprendre le guide<b>{guideFocus.kind==='category'?guideFocus.categoryName:nextQuest?.name ?? 'Parcours terminé'}</b></span><ArrowRight size={15}/></button>
+            <button onClick={onResumeActiveGuide}><Compass size={17}/><span>Reprendre le guide<b>{guideFocus.kind === 'ganymede' ? (guideFocus.guideName || `Guide #${guideFocus.guideId}`) : guideFocus.kind === 'tougli' ? (guideFocus.title || guideFocus.slug) : guideFocus.kind === 'category' ? guideFocus.categoryName : nextQuest?.name ?? 'Parcours terminé'}</b></span><ArrowRight size={15}/></button>
             <button aria-pressed={almanaxDone} onClick={toggleAlmanaxDone}>{almanaxDone?<CheckCircle2 size={17}/>:<Circle size={17}/>}<span>Offrande de l’Almanax<b>{almanaxDone?'Validée aujourd’hui':'Marquer comme faite'}</b></span></button>
           </div>
         </section>
 
-        {/* QUIET BORDERLESS TONAL KPI STRIP (Staggered Entrance!) */}
+        {/* QUIET BORDERLESS TONAL KPI STRIP WITH OFFICIAL DOFUS ICONS */}
         <div className="stagger-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10, position: 'relative', zIndex: 2 }}>
           {[
-            { icon: ScrollText, label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: 'var(--kg-highlight)', onClick: () => onNavigate('quests') },
-            { icon: Egg, label: 'Dofus obtenus', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', onClick: () => onNavigate('progress') },
-            { icon: Swords, label: 'Succès Boss', value: `${doneAchCount} / ${totalAchCount}`, sub: 'Donjons & Délocks', color: 'var(--kg-secondary)', onClick: () => onNavigate('dungeons') },
-            { icon: Flame, label: 'Série en cours', value: `${pctActive}%`, sub: `${doneActive}/${allActiveQuests.length} · ${activeRoadmap.name}`, color: 'var(--kg-accent)', onClick: onResumeActiveGuide },
+            { iconUrl: DOFUS_UI_ICONS.questsScroll, label: 'Quêtes validées', value: `${profile.completedQuestIds.length}`, sub: 'Sur 1 998 quêtes Dofus', color: 'var(--kg-highlight)', onClick: () => onNavigate('quests') },
+            { iconUrl: DOFUS_UI_ICONS.dofusOcre, label: 'Dofus obtenus', value: `${unlockedDofusCount} / ${DOFUS_ROADMAPS.length}`, sub: 'Collection du perso', color: 'var(--kg-ambient-1)', onClick: () => onNavigate('progress') },
+            { iconUrl: DOFUS_UI_ICONS.dungeonKey, label: 'Succès Boss', value: `${doneAchCount} / ${totalAchCount}`, sub: 'Donjons & Délocks', color: 'var(--kg-secondary)', onClick: () => onNavigate('dungeons') },
+            { iconUrl: ganySummary ? ganySummary.iconUrl : activeRoadmap.iconUrl, label: ganySummary ? 'Guide Ganymède' : 'Série en cours', value: `${ganySummary ? ganySummary.pct : pctActive}%`, sub: ganySummary ? `Ét. ${ganySummary.stepNumber}${ganySummary.total ? `/${ganySummary.total}` : ''} · ${ganySummary.name}` : `${doneActive}/${allActiveQuests.length} · ${activeRoadmap.name}`, color: 'var(--kg-accent)', onClick: onResumeActiveGuide },
           ].map((kpi) => (
             <button
               key={kpi.label}
@@ -211,7 +279,7 @@ export const HubView: React.FC<HubViewProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: 'var(--kg-text-muted)' }}>
                 <span>{kpi.label}</span>
                 <span className="hub-emblem" style={{ color: kpi.color }} aria-hidden="true">
-                  <kpi.icon size={16} strokeWidth={1.65} />
+                  <img src={kpi.iconUrl} alt="" />
                 </span>
               </div>
               <div className="font-dofus tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: kpi.color, marginTop: 4, letterSpacing: '-0.02em' }}>
@@ -244,45 +312,63 @@ export const HubView: React.FC<HubViewProps> = ({
               <span className="dofus-badge dofus-badge-gold">
                 <Flame size={10} /> Reprendre ta progression
               </span>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--kg-accent)' }}>{pctActive}%</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--kg-accent)' }}>{ganySummary ? ganySummary.pct : pctActive}%</span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginTop: 10 }}>
               <img
                 src={
-                  guideFocus.kind === 'category'
-                    ? getOfficialQuestCategoryIcon(guideFocus.categoryName)
-                    : activeRoadmap.iconUrl
+                  ganySummary
+                    ? ganySummary.iconUrl
+                    : guideFocus.kind === 'category'
+                      ? getOfficialQuestCategoryIcon(guideFocus.categoryName)
+                      : activeRoadmap.iconUrl
                 }
-                alt={activeRoadmap.name}
+                alt={ganySummary ? ganySummary.name : activeRoadmap.name}
                 className="fx-egg-levitate"
                 style={{ width: 46, height: 46, objectFit: 'contain' }}
               />
               <div>
                 <h3 className="font-dofus" style={{ fontSize: 16, color: 'var(--kg-accent)' }}>
-                  {guideFocus.kind === 'category' ? guideFocus.categoryName : activeRoadmap.name}
+                  {ganySummary
+                    ? ganySummary.name
+                    : guideFocus.kind === 'tougli'
+                      ? guideFocus.title || guideFocus.slug
+                      : guideFocus.kind === 'category'
+                        ? guideFocus.categoryName
+                        : activeRoadmap.name}
                 </h3>
                 <div style={{ fontSize: 11.5, color: 'var(--kg-text-muted)' }}>
-                  {guideFocus.kind === 'category'
-                    ? 'Série officielle DofusDB · Synchronisée avec le HUD'
-                    : (
+                  {ganySummary
+                    ? (
                       <>
-                        Prochaine étape : <strong style={{ color: 'var(--kg-accent)' }}>{nextQuest?.name || 'Terminé !'}</strong>
+                        Étape active : <strong style={{ color: 'var(--kg-accent)' }}>{ganySummary.stepNumber}{ganySummary.total ? ` / ${ganySummary.total}` : ''}</strong> · Synchronisé avec le HUD
                       </>
-                    )}
+                    )
+                    : guideFocus.kind === 'tougli'
+                      ? 'Guide Tougli (Barbofus) Dofus 3.8 · Synchronisé avec le HUD'
+                      : guideFocus.kind === 'category'
+                        ? 'Série officielle DofusDB · Synchronisée avec le HUD'
+                        : (
+                          <>
+                            Prochaine étape : <strong style={{ color: 'var(--kg-accent)' }}>{nextQuest?.name || 'Terminé !'}</strong>
+                          </>
+                        )}
                 </div>
               </div>
             </div>
 
             <div className="dofus-progress-track" style={{ marginTop: 10 }}>
-              <div className="dofus-progress-fill shimmer-bar" style={{ width: `${pctActive}%` }} />
+              <div className="dofus-progress-fill shimmer-bar" style={{ width: `${ganySummary ? ganySummary.pct : pctActive}%` }} />
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            {nextCoord && guideFocus.kind === 'roadmap' && (
+            {ganySummary?.coord ? (
+              <CoordChip x={ganySummary.coord.x} y={ganySummary.coord.y} label={ganySummary.coord.label} onTravel={onTravel} />
+            ) : nextCoord && guideFocus.kind === 'roadmap' ? (
               <CoordChip x={nextCoord.x} y={nextCoord.y} label={nextCoord.label || 'Prochaine map'} onTravel={onTravel} />
-            )}
+            ) : null}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
               <button
                 type="button"
@@ -357,6 +443,133 @@ export const HubView: React.FC<HubViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* LES OUTILS DOFUS — 5×2 HAIRLINE BENTO WITH BIG OFFICIAL GAME SPRITES (ADAPTS TO ACTIVE DODEX THEME) */}
+      <section className="hub-tools-wrap" aria-label="Les outils DODEX">
+        <div className="hub-tools-head">
+          <span className="hub-tools-eyebrow">
+            LES <strong>OUTILS</strong>
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--kg-text-dim)' }}>
+            Accès direct aux modules Dofus 3.8
+          </span>
+        </div>
+
+        <div className="hub-tools-bento">
+          <button type="button" className="hub-tool-tile" onClick={onResumeActiveGuide}>
+            <div className="hub-tool-stage">
+              <div className="egg-trio">
+                <img src={DOFUS_UI_ICONS.dofusPourpre} alt="" />
+                <img src={DOFUS_UI_ICONS.dofusOcre} alt="" />
+                <img src={DOFUS_UI_ICONS.dofusEmeraude} alt="" />
+              </div>
+            </div>
+            <div>
+              <div className="hub-tool-title">
+                Guides GP &amp; Tougli <span className="hub-tool-badge">187</span>
+              </div>
+              <div className="hub-tool-desc">Ganymède GP0→GP89 &amp; Tougli 3.8 avec suivi Focus.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('dungeons')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.bossCrown} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">
+                Donjons &amp; Boss <span className="hub-tool-badge">142</span>
+              </div>
+              <div className="hub-tool-desc">Mécaniques de délock, sorts et 790 succès à cocher.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={onStudio}>
+            <div className="hub-tool-stage">
+              <img className="pair" src={DOFUS_UI_ICONS.equipmentHat} alt="" />
+              <img className="pair" src={DOFUS_UI_ICONS.equipmentShield} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Atelier Stuffs 3D</div>
+              <div className="hub-tool-desc">Builds 30→200, Showroom Unity &amp; Garde-robe.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('ocre')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.dofusOcre} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">
+                Archimonstres <span className="hub-tool-badge">286</span>
+              </div>
+              <div className="hub-tool-desc">Suivi de l’Éternelle Moisson, doublons et spawns.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('hunt')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.treasureChest} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Chasse au Trésor</div>
+              <div className="hub-tool-desc">Indices DofusDB live, radar 10 maps &amp; Phorreurs.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('wanted')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.doplon} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">
+                Avis de recherche <span className="hub-tool-badge">82</span>
+              </div>
+              <div className="hub-tool-desc">Positions, Avitons et trajets /travel en 1 clic.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('fm')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.runeGaPa} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Forgemagie</div>
+              <div className="hub-tool-desc">Calculateur de puits, poids des runes &amp; exos.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('stuffs')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.poutchIngball} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Poutch DPS</div>
+              <div className="hub-tool-desc">Simule les dégâts réels de tes sorts Dofus 3.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('progress')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.trophyGold} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Progression</div>
+              <div className="hub-tool-desc">Collection Dofus, rang d’aventurier &amp; jalons.</div>
+            </div>
+          </button>
+
+          <button type="button" className="hub-tool-tile" onClick={() => onNavigate('ai')}>
+            <div className="hub-tool-stage">
+              <img src={DOFUS_UI_ICONS.oracleMagic} alt="" />
+            </div>
+            <div>
+              <div className="hub-tool-title">Oracle IA</div>
+              <div className="hub-tool-desc">Assistant tactique Dofus 3.8 (local ou cloud).</div>
+            </div>
+          </button>
+        </div>
+      </section>
 
       {/* UNIFIED DAILY ROUTINE & WORLD TOOLS PANEL (Replaces 4 stacked vertical walls!) */}
       <div className="dofus-panel" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>

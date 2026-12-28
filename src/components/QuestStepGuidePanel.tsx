@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronUp, ExternalLink, Eye, Image as ImageIcon, Lightbulb, Maximize2, MessageSquare, X } from 'lucide-react';
+import { ChevronUp, ExternalLink, Eye, Image as ImageIcon, Layers, Lightbulb, List, Maximize2, MessageSquare, X } from 'lucide-react';
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Compass, Navigation, ShoppingBag, Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile, DplnHintImage, DplnQuestGuide, LiveQuestDetail, RoadmapQuest } from '../types/dofus';
 import { buildVerifiedGuideLinks, fetchQuestById } from '../services/dofusdb';
@@ -36,8 +36,9 @@ interface QuestStepGuidePanelProps {
   onAskAi?: (prompt: string) => void;
 }
 
-import { StepTitle, TipText } from './StepText';
+import { RichInlineText, StepTitle, TipText } from './StepText';
 import { splitStep } from '../utils/splitStep';
+import { GanymedeStepCard } from './GanymedeStepCard';
 
 export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   questId,
@@ -61,8 +62,31 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   const [loadingDpln, setLoadingDpln] = useState(false);
   const [preferRawDofusDb, setPreferRawDofusDb] = useState(false);
   const [focusedObjIdx, setFocusedObjIdx] = useState(0);
+  const [viewMode, setViewMode] = useState<'focus' | 'list'>(() =>
+    localStorage.getItem('dodex_guide_view_mode') === 'list' ? 'list' : 'focus'
+  );
+  const [fullAutoChain, setFullAutoChain] = useState<boolean>(
+    () => localStorage.getItem('dodex_hud_autochain') === '1'
+  );
   const [showAllSteps, setShowAllSteps] = useState(mode !== 'micro');
-  const [showPrepDrawer, setShowPrepDrawer] = useState(mode === 'full');
+  const [showPrepDrawer, setShowPrepDrawer] = useState(false);
+
+  const effectiveAutoChain = mode === 'full' ? fullAutoChain : autoChainTravel;
+  const switchViewMode = (next: 'focus' | 'list') => {
+    setViewMode(next);
+    try {
+      localStorage.setItem('dodex_guide_view_mode', next);
+    } catch {}
+  };
+  const toggleFullAutoChain = () => {
+    setFullAutoChain((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('dodex_hud_autochain', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
   // Floating Immersive Hint Bubble state (used in browser; in Electron opens a native floating bubble window!)
   const [microDetail,setMicroDetail]=useState<string>();
   // S et M : carte simple comme en XS ; la feuille de route détaillée s'ouvre à la demande.
@@ -255,7 +279,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         if (advance || mode !== 'full') {
           setFocusedObjIdx(nextIdx);
         }
-        if (autoChainTravel) {
+        if (effectiveAutoChain) {
           const nextCoord = walkthrough.objectives[nextIdx]?.coords[0];
           if (nextCoord) {
             onTravel(nextCoord.x, nextCoord.y, nextCoord.label || walkthrough.objectives[nextIdx].title);
@@ -392,7 +416,9 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
         <div className="xs-text" key={activeObj.stepKey+String(open)} tabIndex={0} aria-live="polite">
           {open && activeObj.subAreaName && <small>{activeObj.subAreaName}</small>}
-          <strong>{open ? activeObj.title : splitStep(activeObj.title).head}</strong>
+          <strong>
+            <RichInlineText text={open ? activeObj.title : splitStep(activeObj.title).head} onTravel={onTravel} />
+          </strong>
           {!open && mode === 'hud' && activeObj.items.length > 0 && (
             <div className="xs-items-row">
               {activeObj.items.map((it, i) => (
@@ -444,6 +470,22 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
         {!open && <div className="xs-links">
           {activeObj.coords.map((c,i)=><CoordChip key={i} x={c.x} y={c.y} label={c.label} onTravel={onTravel} compact/>)}
+          {activeObj.route && !activeObj.route.preferWalkFromPrev && activeObj.route.fromPrevDistance !== 0 && activeObj.route.zaapDistance > 0 && (
+            <button
+              type="button"
+              title={`Aller au Zaap ${activeObj.route.nearestZaap.name} [${activeObj.route.nearestZaap.x},${activeObj.route.nearestZaap.y}] (${activeObj.route.zaapDistance} maps)`}
+              onClick={() =>
+                onTravel(
+                  activeObj.route!.nearestZaap.x,
+                  activeObj.route!.nearestZaap.y,
+                  `Zaap ${activeObj.route!.nearestZaap.name}`
+                )
+              }
+            >
+              <img src={DOFUS_UI_ICONS.zaapPortal} alt="" style={{ width: 12, height: 12, objectFit: 'contain' }} />
+              Zaap {activeObj.route.nearestZaap.name}
+            </button>
+          )}
           {hints.length>0 && <button type="button" title="Afficher les indices (Alt+I)" onClick={()=>openHintBubbleForObj(activeObj,0)}><Eye size={12}/>Indice</button>}
         </div>}
         <div className="xs-actions">
@@ -693,7 +735,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                   opacity: activeObjDone ? 0.6 : 1,
                 }}
               >
-                <StepTitle key={activeObj.stepKey} text={activeObj.title}/>
+                <StepTitle key={activeObj.stepKey} text={activeObj.title} onTravel={onTravel}/>
               </div>
             </div>
 
@@ -841,7 +883,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                       }}
                     >
                       <span style={{ flexShrink: 0, marginTop: 1.5, color: toneMeta.accent }}>{toneMeta.icon}</span>
-                      <TipText key={tip.text} text={tip.text}/>
+                      <TipText key={tip.text} text={tip.text} onTravel={onTravel}/>
                     </div>
                   );
                 })}
@@ -973,49 +1015,75 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   }
 
   // =========================================================================
-  // FULL MODE (Rich Interactive Step-by-Step Walkthrough inside Guides / Drawer)
+  // FULL MODE (Ganymède Focus Reader by default + Toggleable Full List View)
   // =========================================================================
   const links = walkthrough.questId > 0 ? buildVerifiedGuideLinks(walkthrough.name, walkthrough.questId, walkthrough.dplnSlug) : [];
+  const missingPrereqsCount = walkthrough.prerequisites.filter(
+    (p) => !p.id || !profile.completedQuestIds.includes(p.id)
+  ).length;
+
+  const handleAddStepItemsToCart = (obj: WalkthroughObjectiveNode) => {
+    if (obj.items.length === 0) return;
+    addItemsToShoppingList(
+      profile.id,
+      obj.items.map((it) => ({
+        itemId: it.id,
+        name: it.name,
+        qty: it.qty,
+        iconUrl: it.iconUrl,
+      })),
+      `Quête : ${walkthrough.name}`
+    );
+    setStepCartKey(obj.stepKey);
+    window.setTimeout(() => setStepCartKey((cur) => (cur === obj.stepKey ? null : cur)), 2000);
+  };
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Progress + Quick Actions Strip */}
-      <div className="guide-tools"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          flexWrap: 'wrap',
-          padding: '8px 10px',
-          borderRadius: 10,
-          background: 'rgba(0,0,0,0.34)',
-          border: '1px solid rgba(255,255,255,0.06)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 160 }}>
-          <img src={DOFUS_UI_ICONS.questsScroll} alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, marginBottom: 3 }}>
-              <span style={{ color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                Guide Pas-à-Pas{' '}
-                {walkthrough.source === 'dpln'
-                  ? `· DPLN Complet (${walkthrough.dplnTotalImages || 0} images)`
-                  : walkthrough.source === 'fused'
-                    ? '· DofusDB Live + Pro'
-                    : walkthrough.source === 'live'
-                      ? '· DofusDB Live'
-                      : ''}
-                {loadingDpln && <span style={{ color: 'var(--kg-bright)', fontWeight: 600 }}>· Chargement DPLN…</span>}
-              </span>
-              <span className="tabular-nums" style={{ color: allStepsDone ? '#34d399' : 'var(--kg-accent)' }}>
-                {stats.done}/{stats.total} étapes ({stats.pct}%)
-              </span>
-            </div>
-            <div className="dofus-progress-track" style={{ height: 4 }}>
-              <div className="dofus-progress-fill" style={{ width: `${stats.pct}%` }} />
-            </div>
+    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+      {burstFx}
+      {doneCardFx}
+
+      {/* Clean Ganymède Top Toolbar: Focus/List switch + Prep/Prereqs pills + Source/AI */}
+      <div className="gany-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="gany-view-switch" role="group" aria-label="Mode d'affichage du guide">
+            <button
+              type="button"
+              aria-pressed={viewMode === 'focus'}
+              onClick={() => switchViewMode('focus')}
+              title="Une étape claire à la fois (style Ganymède)"
+            >
+              <Layers size={12} /> Focus
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => switchViewMode('list')}
+              title="Afficher toutes les étapes d'un coup"
+            >
+              <List size={12} /> Liste ({walkthrough.objectives.length})
+            </button>
           </div>
+
+          {(walkthrough.prepItems.length > 0 || walkthrough.prerequisites.length > 0) && (
+            <button
+              type="button"
+              className={`dofus-btn ${showPrepDrawer ? 'dofus-btn-primary' : ''}`}
+              style={{ padding: '4px 9px', fontSize: 10.5 }}
+              onClick={() => setShowPrepDrawer((v) => !v)}
+            >
+              <ShoppingBag size={11} />
+              À prévoir
+              {walkthrough.prepItems.length > 0 ? ` (${walkthrough.prepItems.length})` : ''}
+              {missingPrereqsCount > 0 ? ` · ${missingPrereqsCount} prérequis` : ''}
+            </button>
+          )}
+
+          {loadingDpln && (
+            <span style={{ fontSize: 10.5, color: 'var(--kg-accent)', fontWeight: 600 }}>
+              Chargement DPLN…
+            </span>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
@@ -1028,7 +1096,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               title="Basculer entre le guide détaillé DofusPourLesNoobs (avec images) et les objectifs bruts DofusDB"
             >
               <ImageIcon size={11} />
-              {!preferRawDofusDb ? 'Guide DPLN' : 'Voir Guide DPLN'}
+              {!preferRawDofusDb ? `DPLN · ${walkthrough.dplnTotalImages || 0} img` : 'DofusDB'}
             </button>
           )}
           {walkthrough.prepItems.length > 0 && (
@@ -1039,7 +1107,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               onClick={handleAddPrepToCart}
             >
               {sentCart ? <Check size={11} /> : <ShoppingBag size={11} />}
-              {sentCart ? 'Ajouté au Panier' : `+ Panier HDV (${walkthrough.prepItems.length})`}
+              {sentCart ? 'Ajouté HDV' : '+ Panier HDV'}
             </button>
           )}
           {onAskAi && (
@@ -1052,7 +1120,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
               }
             >
               <Sparkles size={11} style={{ color: 'var(--kg-accent)' }} />
-              Astuce IA
+              IA
             </button>
           )}
           {onOpenExternal &&
@@ -1070,21 +1138,23 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
       </div>
 
-      {/* Prep Items & Prerequisites Row */}
-      {(walkthrough.prepItems.length > 0 || walkthrough.prerequisites.length > 0) && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+      {/* Collapsible Prep Items & Prerequisites Drawer (zero clutter unless needed!) */}
+      {showPrepDrawer && (walkthrough.prepItems.length > 0 || walkthrough.prerequisites.length > 0) && (
+        <div className="anim-fade-up" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
           {walkthrough.prepItems.length > 0 && (
             <div
               style={{
-                padding: '8px 10px',
-                borderRadius: 9,
+                padding: '9px 11px',
+                borderRadius: 10,
                 background: 'rgba(251, 191, 36, 0.06)',
                 border: '1px solid rgba(251, 191, 36, 0.22)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 800, color: '#fde68a', marginBottom: 6 }}>
-                <img src={DOFUS_UI_ICONS.hdvBourse} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
-                Objets à préparer avant de partir
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 800, color: '#fde68a' }}>
+                  <img src={DOFUS_UI_ICONS.hdvBourse} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+                  Objets à préparer avant de partir
+                </span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                 {walkthrough.prepItems.map((it, idx) => (
@@ -1100,8 +1170,8 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
           {walkthrough.prerequisites.length > 0 && (
             <div
               style={{
-                padding: '8px 10px',
-                borderRadius: 9,
+                padding: '9px 11px',
+                borderRadius: 10,
                 background: 'color-mix(in srgb, var(--kg-accent) 7%, transparent)',
                 border: '1px solid color-mix(in srgb, var(--kg-accent) 24%, transparent)',
               }}
@@ -1136,12 +1206,34 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
       )}
 
-      {/* Step-by-Step Interactive Timeline */}
+      {/* BODY: GANYMÈDE FOCUS READER OR FULL TIMELINE LIST */}
       {loading && walkthrough.objectives.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div className="dodex-skeleton" style={{ height: 64, borderRadius: 9 }} />
-          <div className="dodex-skeleton" style={{ height: 64, borderRadius: 9 }} />
+          <div className="dodex-skeleton" style={{ height: 148, borderRadius: 14 }} />
+          <div className="dodex-skeleton" style={{ height: 54, borderRadius: 10 }} />
         </div>
+      ) : viewMode === 'focus' && activeObj ? (
+        <GanymedeStepCard
+          walkthrough={walkthrough}
+          activeObj={activeObj}
+          safeObjIdx={safeObjIdx}
+          completedStepIds={profile.completedStepIds}
+          isQuestDone={isQuestDone}
+          allStepsDone={allStepsDone}
+          stats={stats}
+          autoChainTravel={fullAutoChain}
+          onToggleAutoChain={toggleFullAutoChain}
+          onSelectIndex={setFocusedObjIdx}
+          onToggleObjective={toggleObjective}
+          onValidateWholeQuest={handleValidateWholeQuest}
+          hasNextQuestInSeries={hasNextQuestInSeries}
+          onTravel={onTravel}
+          getObjImages={getObjImages}
+          onOpenHintBubble={openHintBubbleForObj}
+          onAddStepItemsToCart={handleAddStepItemsToCart}
+          stepCartAdded={stepCartKey === activeObj.stepKey}
+          onSwitchToList={() => switchViewMode('list')}
+        />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {walkthrough.objectives.map((obj, idx) => {
@@ -1218,7 +1310,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                           textDecoration: done ? 'line-through' : 'none',
                         }}
                       >
-                        <StepTitle text={obj.title}/>
+                        <StepTitle text={obj.title} onTravel={onTravel}/>
                       </div>
 
                       {/* Step items */}
@@ -1270,7 +1362,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                                   <Lightbulb size={11} />
                                 )}
                               </span>
-                              <TipText key={tip.text} text={tip.text}/>
+                              <TipText key={tip.text} text={tip.text} onTravel={onTravel}/>
                             </div>
                           ))}
                         </div>
@@ -1306,6 +1398,18 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                             Indice{imgs.length > 1 ? ` (${imgs.length})` : ''}
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className="dofus-btn"
+                          style={{ padding: '4px 8px', fontSize: 10.5 }}
+                          title="Ouvrir cette étape en mode Focus (Ganymède)"
+                          onClick={() => {
+                            setFocusedObjIdx(idx);
+                            switchViewMode('focus');
+                          }}
+                        >
+                          <Layers size={11} /> Focus
+                        </button>
                         {!isNext && (
                           <button
                             type="button"

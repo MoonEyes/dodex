@@ -1,10 +1,11 @@
 import { FilterGroup, SectionNav } from './EclipseNav';
 import './Companion.css';
 import React, { useState } from 'react';
-import { Bot, Cloud, CloudDownload, CloudUpload, Download, Monitor, Palette, RefreshCw, Rocket, Sliders, Upload } from 'lucide-react';
+import { Bot, Cloud, CloudDownload, CloudUpload, Database, Download, Monitor, Palette, RefreshCw, Rocket, Sliders, Trash2, Upload } from 'lucide-react';
 import { AlertTriangle, CheckCircle2, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
 import { CloudConfig, forgetCloudRevision, loadCloudConfig, markSynced, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
+import { clearOfflineCache, getOfflineCacheCount } from '../services/offlineCache';
 import { downloadBackup, restoreData, validProfiles, type Backup } from '../utils/backup';
 import { loadRestorePoint, saveRestorePoint } from '../utils/restorePoint';
 import { OracleSettings } from './OracleSettings';
@@ -33,7 +34,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dofusWindows,
   onUpdateSettings,
   onRefreshWindows,
-  appVersion = '2.13.0',
+  appVersion = '2.14.0',
   updateInfo,
   updateProgress,
   checkingUpdate,
@@ -75,6 +76,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [cloudCfg, setCloudCfg] = useState<CloudConfig>(() => loadCloudConfig());
   const [cloudBusy, setCloudBusy] = useState<'push' | 'pull' | null>(null);
   const [cloudMsg, setCloudMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [cacheCount, setCacheCount] = useState<number | null>(null);
+  const [cacheClearing, setCacheClearing] = useState(false);
+  const [discordStatus, setDiscordStatus] = useState<{ enabled: boolean; connected: boolean }>({
+    enabled: Boolean(settings.discordRpcEnabled),
+    connected: false,
+  });
+
+  React.useEffect(() => {
+    if (section !== 'Application') return;
+    let alive = true;
+    void getOfflineCacheCount().then((n) => {
+      if (alive) setCacheCount(n);
+    });
+    void window.krosmoAPI?.getDiscordRpcStatus?.().then((st) => {
+      if (alive && st) setDiscordStatus(st);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [section, settings.discordRpcEnabled]);
+
+  const handleClearCache = async () => {
+    setCacheClearing(true);
+    await clearOfflineCache();
+    const next = await getOfflineCacheCount();
+    setCacheCount(next);
+    setCacheClearing(false);
+  };
 
   const updateCloudField = (patch: Partial<CloudConfig>) => {
     setCloudCfg((prev) => {
@@ -778,6 +807,111 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {checkingUpdate ? 'Vérification…' : 'Vérifier les MAJ'}
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Desktop Comfort, System Tray, Discord RPC & Offline Cache */}
+      <div className="dofus-panel" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Monitor size={15} style={{ color: 'var(--kg-accent)' }} />
+          <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fff' }}>Confort Bureau &amp; Intégrations</span>
+        </div>
+
+        <div style={{ display: 'grid', gap: 8 }}>
+          <label
+            className="dodex-surface-quiet"
+            style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12 }}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(settings.minimizeToTray)}
+              onChange={(e) => onUpdateSettings({ minimizeToTray: e.target.checked })}
+              style={{ accentColor: 'var(--kg-accent)' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, color: '#fff' }}>Réduire dans la zone de notification Windows (System Tray)</div>
+              <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 1 }}>
+                Fermer la fenêtre principale masque DODEX près de l&apos;horloge (clic gauche pour rouvrir, clic droit pour le HUD ou quitter).
+              </div>
+            </div>
+          </label>
+
+          <label
+            className="dodex-surface-quiet"
+            style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12 }}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(settings.discordRpcEnabled)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                onUpdateSettings({ discordRpcEnabled: next });
+                setTimeout(() => {
+                  void window.krosmoAPI?.getDiscordRpcStatus?.().then((st) => st && setDiscordStatus(st));
+                }, 400);
+              }}
+              style={{ accentColor: 'var(--kg-accent)' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700, color: '#fff' }}>Discord Rich Presence (optionnel)</span>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '1px 7px',
+                    borderRadius: 99,
+                    background: discordStatus.connected
+                      ? 'rgba(52, 211, 153, 0.16)'
+                      : settings.discordRpcEnabled
+                      ? 'rgba(251, 191, 36, 0.14)'
+                      : 'rgba(255,255,255,0.06)',
+                    color: discordStatus.connected ? '#6ee7b7' : settings.discordRpcEnabled ? '#fcd34d' : 'var(--kg-text-muted)',
+                  }}
+                >
+                  {discordStatus.connected ? 'Connecté' : settings.discordRpcEnabled ? 'En attente de Discord' : 'Désactivé'}
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 1 }}>
+                Affiche ton personnage, serveur et module DODEX actif sur ton profil Discord (sans aucun module externe).
+              </div>
+            </div>
+          </label>
+
+          <div
+            className="dodex-surface-quiet"
+            style={{
+              padding: '10px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <Database size={14} style={{ color: 'var(--kg-accent)', flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+                  Cache hors-ligne DofusDB (0 ms SWR)
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--kg-text-muted)', marginTop: 1 }}>
+                  {cacheCount === null
+                    ? 'Calcul en cours…'
+                    : `${cacheCount} fiche${cacheCount > 1 ? 's' : ''} en cache local — affichage instantané avec rafraîchissement silencieux.`}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="dofus-btn"
+              onClick={handleClearCache}
+              disabled={cacheClearing || cacheCount === 0}
+              style={{ fontSize: 11.5 }}
+            >
+              <Trash2 size={12} /> {cacheClearing ? 'Nettoyage…' : 'Vider le cache'}
+            </button>
+          </div>
         </div>
       </div>
 

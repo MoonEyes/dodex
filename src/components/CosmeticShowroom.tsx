@@ -1,6 +1,6 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
 import React, { useMemo, useState } from 'react';
-import { Award, Copy, Crown, Dices, Palette, Pause, Play, Plus, RotateCcw, Save, Search, X } from 'lucide-react';
+import { Award, Bookmark, Copy, Crown, Dices, Palette, Pause, Play, Plus, RotateCcw, Save, Search, Trash2, X } from 'lucide-react';
 import { Check, ChevronLeft, ChevronRight, Flame, Sparkles } from './DofusGlyphs';
 import { DOFUS_CLASSES, getClassById } from '../data/classes';
 import { CharacterColors } from '../services/characterRenderer';
@@ -152,7 +152,19 @@ export function getWearableUnitySkins(cosmetics: EquippedCosmetics): number[] {
   ].filter((x) => x > 0);
 }
 
+interface WardrobePreset {
+  id: string;
+  name: string;
+  classId: number;
+  gender: 'male' | 'female';
+  faceIndex: number;
+  colors: CharacterColors;
+  cosmetics: EquippedCosmetics;
+  createdAt: number;
+}
+
 interface CosmeticShowroomProps {
+  profileId?: string;
   classId: number;
   gender: 'male' | 'female';
   faceIndex: number;
@@ -167,6 +179,7 @@ interface CosmeticShowroomProps {
 }
 
 export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
+  profileId = 'default',
   classId,
   gender,
   faceIndex,
@@ -188,6 +201,63 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
   const [savedToast, setSavedToast] = useState(false);
   const [copiedPalette, setCopiedPalette] = useState(false);
   const dragStartXRef = React.useRef<number | null>(null);
+
+  const wardrobeKey = `dodex_wardrobe_${profileId}`;
+  const [wardrobePresets, setWardrobePresets] = useState<WardrobePreset[]>(() => {
+    try {
+      const raw = localStorage.getItem(wardrobeKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [presetNameInput, setPresetNameInput] = useState('');
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(wardrobeKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setWardrobePresets(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setWardrobePresets([]);
+    }
+  }, [wardrobeKey]);
+
+  const persistWardrobe = (next: WardrobePreset[]) => {
+    setWardrobePresets(next);
+    try {
+      localStorage.setItem(wardrobeKey, JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleSaveWardrobePreset = () => {
+    const trimmed = presetNameInput.trim() || `Tenue #${wardrobePresets.length + 1}`;
+    const entry: WardrobePreset = {
+      id: `look-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed.slice(0, 28),
+      classId,
+      gender,
+      faceIndex,
+      colors: { ...colors },
+      cosmetics: { ...cosmetics },
+      createdAt: Date.now(),
+    };
+    persistWardrobe([entry, ...wardrobePresets].slice(0, 18));
+    setPresetNameInput('');
+  };
+
+  const handleApplyWardrobePreset = (preset: WardrobePreset) => {
+    if (preset.classId !== classId) onChangeClass(preset.classId);
+    if (preset.gender !== gender) onChangeGender(preset.gender);
+    onChangeFace(preset.faceIndex);
+    onChangeColors({ ...preset.colors });
+    onChangeCosmetics({ ...preset.cosmetics });
+  };
+
+  const handleDeleteWardrobePreset = (id: string) => {
+    persistWardrobe(wardrobePresets.filter((p) => p.id !== id));
+  };
 
   const cls = getClassById(classId);
   const extraSkins = getWearableUnitySkins(cosmetics);
@@ -786,6 +856,104 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
                 {pal.name}
               </button>
             ))}
+          </div>
+
+          {/* GARDE-ROBE DE SKINS (Presets sauvegardés par personnage) */}
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 10.5, fontWeight: 700, color: '#e5e7f2', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Bookmark size={11} style={{ color: 'var(--kg-accent)' }} />
+                Garde-robe ({wardrobePresets.length})
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, maxWidth: 260, justifyContent: 'flex-end' }}>
+                <input
+                  type="text"
+                  className="dofus-input"
+                  style={{ padding: '3px 8px', fontSize: 10.5, height: 26 }}
+                  placeholder="Nom de la tenue (ex. PvP Or)…"
+                  value={presetNameInput}
+                  onChange={(e) => setPresetNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveWardrobePreset();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="dofus-btn dofus-btn-primary"
+                  style={{ padding: '3px 8px', fontSize: 10, height: 26, whiteSpace: 'nowrap' }}
+                  onClick={handleSaveWardrobePreset}
+                  title="Enregistrer les couleurs + cosmétiques actuels dans la garde-robe"
+                >
+                  <Plus size={10} /> Sauver tenue
+                </button>
+              </div>
+            </div>
+
+            {wardrobePresets.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                {wardrobePresets.map((preset) => {
+                  const count = Object.values(preset.cosmetics).filter(Boolean).length;
+                  return (
+                    <div
+                      key={preset.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        borderRadius: 8,
+                        background: 'rgba(255,255,255,0.035)',
+                        border: '1px solid rgba(255,255,255,0.09)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleApplyWardrobePreset(preset)}
+                        title={`Charger « ${preset.name} » (${count} cosmétique${count > 1 ? 's' : ''})`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '3px 7px',
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#e5e7f2',
+                          fontSize: 10,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', gap: 1 }}>
+                          <span style={{ width: 6, height: 6, borderRadius: '99px 0 0 99px', background: preset.colors.outfit1 }} />
+                          <span style={{ width: 6, height: 6, background: preset.colors.outfit2 }} />
+                          <span style={{ width: 6, height: 6, borderRadius: '0 99px 99px 0', background: preset.colors.details }} />
+                        </span>
+                        <span>{preset.name}</span>
+                        {count > 0 && (
+                          <span style={{ fontSize: 9, color: 'var(--kg-text-muted)' }}>· {count}</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWardrobePreset(preset.id)}
+                        title={`Supprimer « ${preset.name} »`}
+                        style={{
+                          padding: '3px 5px',
+                          background: 'transparent',
+                          border: 'none',
+                          borderLeft: '1px solid rgba(255,255,255,0.07)',
+                          color: 'var(--kg-text-dim)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Trash2 size={9} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 

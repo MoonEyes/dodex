@@ -1,41 +1,109 @@
-import { Columns2 } from 'lucide-react';
-import { PanelRight } from '../DofusGlyphs';
+import { ChevronLeft, ChevronRight, History, Star } from 'lucide-react';
 
 interface ContextBarProps {
   currentNavBreadcrumb: { group: string; label: string };
   activeMissionBanner: { label: string; icon: string };
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoBack: () => void;
+  onGoForward: () => void;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
+  onOpenFavorites: () => void;
   onOpenActiveGuide: () => void;
-  onOpenSideGuide: () => void;
-  onFollowInHud: () => void;
 }
 
-/** Fil d'Ariane + pastille de mission active + raccourcis guide latéral / HUD. */
+/** Barre de contexte fine : historique ←/→, fil d'Ariane, favori et pastille de mission active. */
 export function ContextBar({
   currentNavBreadcrumb,
   activeMissionBanner,
+  canGoBack,
+  canGoForward,
+  onGoBack,
+  onGoForward,
+  isFavorite,
+  onToggleFavorite,
+  onOpenFavorites,
   onOpenActiveGuide,
-  onOpenSideGuide,
-  onFollowInHud,
 }: ContextBarProps) {
   return (
     <div className="dodex-context-bar">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 11 }}>
-        <span style={{ color: 'var(--kg-text-dim)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', fontSize: 9.5 }}>
+        <div className="dodex-history-nav" role="group" aria-label="Historique de navigation">
+          <button
+            type="button"
+            className="dodex-nav-btn"
+            disabled={!canGoBack}
+            onClick={onGoBack}
+            title="Page précédente (Alt+←)"
+          >
+            <ChevronLeft size={13} />
+          </button>
+          <button
+            type="button"
+            className="dodex-nav-btn"
+            disabled={!canGoForward}
+            onClick={onGoForward}
+            title="Page suivante (Alt+→)"
+          >
+            <ChevronRight size={13} />
+          </button>
+        </div>
+
+        <span style={{ color: 'rgba(255,255,255,0.12)', margin: '0 2px' }}>|</span>
+
+        <span
+          style={{
+            color: 'var(--kg-text-dim)',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            fontSize: 9.5,
+            flexShrink: 0,
+          }}
+        >
           {currentNavBreadcrumb.group}
         </span>
-        <span style={{ color: 'rgba(255,255,255,0.2)' }}>/</span>
-        <span style={{ color: '#fff', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ color: 'rgba(255,255,255,0.2)', flexShrink: 0 }}>/</span>
+        <span
+          style={{
+            color: '#fff',
+            fontWeight: 700,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {currentNavBreadcrumb.label}
         </span>
+
+        <button
+          type="button"
+          className={`dodex-nav-btn ${isFavorite ? 'active' : ''}`}
+          aria-pressed={isFavorite}
+          onClick={onToggleFavorite}
+          title={isFavorite ? 'Retirer cette page des favoris' : 'Ajouter cette page aux favoris'}
+          style={{ marginLeft: 2 }}
+        >
+          <Star size={12} fill={isFavorite ? 'currentColor' : 'none'} />
+        </button>
+        <button
+          type="button"
+          className="dodex-nav-btn"
+          onClick={onOpenFavorites}
+          title="Ouvrir les favoris et l'historique (Ctrl+K)"
+        >
+          <History size={12} />
+        </button>
       </div>
 
-      {/* Always-Accessible Active Mission Pill (Zero Getting Lost!) */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+      {/* Single Clean Active Mission Pill (Zero Duplicate Buttons!) */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 0 }}>
         <button
           type="button"
           className="dodex-mission-pill"
           onClick={onOpenActiveGuide}
-          title="Ouvrir le Suivi Actif de ta série de quêtes"
+          title="Ouvrir le Suivi Actif de ton guide en cours"
         >
           <span
             style={{
@@ -48,27 +116,9 @@ export function ContextBar({
             }}
           />
           <img src={activeMissionBanner.icon} alt="" style={{ width: 14, height: 14, objectFit: 'contain', flexShrink: 0 }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>
             {activeMissionBanner.label}
           </span>
-        </button>
-        <button
-          type="button"
-          className="dofus-btn"
-          style={{ padding: '3px 8px', fontSize: 10, borderRadius: 7 }}
-          onClick={onOpenSideGuide}
-          title="Afficher le guide actif en panneau latéral (Alt+S)"
-        >
-          <Columns2 size={11} /> Guide latéral
-        </button>
-        <button
-          type="button"
-          className="dofus-btn dofus-btn-primary"
-          style={{ padding: '3px 8px', fontSize: 10, borderRadius: 7 }}
-          onClick={onFollowInHud}
-          title="Basculer sur le HUD Compact par-dessus Dofus (Alt+H)"
-        >
-          <PanelRight size={11} /> HUD
         </button>
       </div>
     </div>

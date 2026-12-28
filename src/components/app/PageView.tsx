@@ -3,18 +3,32 @@ import type { TabId } from '../../app/types';
 import type { useAppState } from '../../hooks/useAppState';
 import type { useAppUpdates } from '../../hooks/useAppUpdates';
 import type { ActiveGuideFocus, DofusRoadmap, DofusWindowInfo, LiveQuestDetail, OverlayMode } from '../../types/dofus';
+import type { GuidesSubSection } from '../GuidesHubView';
+import type { StudioTab } from '../StuffsView';
 import { HubView } from '../HubView';
-import { GuidesHubView, GuidesSubSection } from '../GuidesHubView';
-import { DungeonsView } from '../DungeonsView';
-import { StuffsView, type StudioTab } from '../StuffsView';
 import { TreasureHuntView } from '../TreasureHuntView';
-import { ForgemagieView } from '../ForgemagieView';
-import { AiAssistantView } from '../AiAssistantView';
-import { ProfilesView } from '../ProfilesView';
-import { SettingsView } from '../SettingsView';
-import { WantedJobsView } from '../WantedJobsView';
 
+// Lazy-load heavy sections so initial startup and HUD launch stay ultra-fast
+const GuidesHubView = React.lazy(() => import('../GuidesHubView').then((m) => ({ default: m.GuidesHubView })));
+const DungeonsView = React.lazy(() => import('../DungeonsView').then((m) => ({ default: m.DungeonsView })));
+const StuffsView = React.lazy(() => import('../StuffsView').then((m) => ({ default: m.StuffsView })));
+const ForgemagieView = React.lazy(() => import('../ForgemagieView').then((m) => ({ default: m.ForgemagieView })));
+const WantedJobsView = React.lazy(() => import('../WantedJobsView').then((m) => ({ default: m.WantedJobsView })));
+const AiAssistantView = React.lazy(() => import('../AiAssistantView').then((m) => ({ default: m.AiAssistantView })));
+const ProfilesView = React.lazy(() => import('../ProfilesView').then((m) => ({ default: m.ProfilesView })));
+const SettingsView = React.lazy(() => import('../SettingsView').then((m) => ({ default: m.SettingsView })));
 const ProgressView = React.lazy(() => import('../ProgressView'));
+
+const ViewFallback: React.FC = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 2px' }}>
+    <div className="dodex-skeleton" style={{ height: 54, borderRadius: 12 }} />
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <div className="dodex-skeleton" style={{ height: 140, borderRadius: 12 }} />
+      <div className="dodex-skeleton" style={{ height: 140, borderRadius: 12 }} />
+      <div className="dodex-skeleton" style={{ height: 140, borderRadius: 12 }} />
+    </div>
+  </div>
+);
 
 type AppState = ReturnType<typeof useAppState>;
 type Updates = ReturnType<typeof useAppUpdates>;
@@ -56,7 +70,7 @@ export interface PageViewProps {
   handleAskAi: (prompt: string) => void;
 }
 
-/** Contenu de la page active (une des 13 rubriques). */
+/** Contenu de la page active (toutes les vues lourdes chargées à la demande). */
 export function PageView({
   pageId,
   app,
@@ -144,151 +158,160 @@ export function PageView({
       />
     )}
 
-    {pageId === 'dofus' && (
-      <GuidesHubView
-        profile={activeProfile}
-        customGuides={customGuides}
-        guideFocus={guideFocus}
-        activeSection={guidesSection}
-        selectedRoadmapId={selectedRoadmapId}
-        activeCategorySeries={activeCategorySeries}
-        onChangeSection={setGuidesSection}
-        onChangeGuideFocus={(nextFocus) => {
-          setGuideFocus(nextFocus);
-          if (nextFocus.kind === 'roadmap') {
-            setSelectedRoadmapId(nextFocus.roadmapId);
+    <React.Suspense fallback={<ViewFallback />}>
+      {pageId === 'dofus' && (
+        <GuidesHubView
+          profile={activeProfile}
+          customGuides={customGuides}
+          guideFocus={guideFocus}
+          activeSection={guidesSection}
+          selectedRoadmapId={selectedRoadmapId}
+          activeCategorySeries={activeCategorySeries}
+          onChangeSection={setGuidesSection}
+          onChangeGuideFocus={(nextFocus) => {
+            setGuideFocus(nextFocus);
+            if (nextFocus.kind === 'roadmap') {
+              setSelectedRoadmapId(nextFocus.roadmapId);
+              setActiveCategorySeries(null);
+              updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
+            } else if (nextFocus.kind === 'category') {
+              setSelectedRoadmapId(null);
+              setActiveCategorySeries({ id: nextFocus.categoryId, name: nextFocus.categoryName });
+            }
+          }}
+          onSelectRoadmap={(id) => {
             setActiveCategorySeries(null);
-            updateProfile(activeProfile.id, { activeRoadmapId: nextFocus.roadmapId });
-          } else if (nextFocus.kind === 'category') {
+            setSelectedRoadmapId(id);
+            if (id) {
+              updateProfile(activeProfile.id, { activeRoadmapId: id });
+              setGuideFocus({ kind: 'roadmap', roadmapId: id });
+            }
+          }}
+          onSelectCategorySeries={(cat) => {
             setSelectedRoadmapId(null);
-            setActiveCategorySeries({ id: nextFocus.categoryId, name: nextFocus.categoryName });
-          }
-        }}
-        onSelectRoadmap={(id) => {
-          setActiveCategorySeries(null);
-          setSelectedRoadmapId(id);
-          if (id) {
-            updateProfile(activeProfile.id, { activeRoadmapId: id });
-            setGuideFocus({ kind: 'roadmap', roadmapId: id });
-          }
-        }}
-        onSelectCategorySeries={(cat) => {
-          setSelectedRoadmapId(null);
-          setActiveCategorySeries(cat);
-          if (cat) {
-            setGuideFocus({ kind: 'category', categoryId: cat.id, categoryName: cat.name });
-          }
-        }}
-        onAddCustomGuide={addCustomGuide}
-        onDeleteCustomGuide={deleteCustomGuide}
-        onToggleQuest={toggleQuestCompleted}
-        onSetQuestsCompleted={setQuestsCompleted}
-        onToggleStep={toggleStepCompleted}
-        onSetStepsCompleted={setStepsCompleted}
-        onTogglePin={togglePinnedQuest}
-        onTravel={handleTravel}
-        onOpenLiveQuest={(id, dplnSlug) => setLiveQuestModal({ id, dplnSlug })}
-        onFollowInHud={handleFollowInHud}
-        onAskAi={handleAskAi}
-        onOpenExternal={handleOpenExternal}
-        onOpenStuffs={() => setActiveTab('stuffs')}
-      />
-    )}
+            setActiveCategorySeries(cat);
+            if (cat) {
+              setGuideFocus({ kind: 'category', categoryId: cat.id, categoryName: cat.name });
+            }
+          }}
+          onAddCustomGuide={addCustomGuide}
+          onDeleteCustomGuide={deleteCustomGuide}
+          onToggleQuest={toggleQuestCompleted}
+          onSetQuestsCompleted={setQuestsCompleted}
+          onToggleStep={toggleStepCompleted}
+          onSetStepsCompleted={setStepsCompleted}
+          onTogglePin={togglePinnedQuest}
+          onTravel={handleTravel}
+          onOpenLiveQuest={(id, dplnSlug) => setLiveQuestModal({ id, dplnSlug })}
+          onFollowInHud={handleFollowInHud}
+          onAskAi={handleAskAi}
+          onOpenExternal={handleOpenExternal}
+          onOpenStuffs={() => setActiveTab('stuffs')}
+        />
+      )}
 
-    {pageId === 'dungeons' && (
-      <DungeonsView
-        profile={activeProfile}
-        initialBossId={selectedBossId}
-        onToggleAchievement={toggleAchievement}
-        onTravel={handleTravel}
-        onAskAi={handleAskAi}
-        onOpenExternal={handleOpenExternal}
-        onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
-      />
-    )}
+      {pageId === 'dungeons' && (
+        <DungeonsView
+          profile={activeProfile}
+          initialBossId={selectedBossId}
+          onToggleAchievement={toggleAchievement}
+          onTravel={handleTravel}
+          onAskAi={handleAskAi}
+          onOpenExternal={handleOpenExternal}
+          onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
+        />
+      )}
 
-    {pageId === 'stuffs' && (
-      <StuffsView
-        studioTab={studioTab} setStudioTab={setStudioTab}
-        profile={activeProfile}
-        initialStuffId={selectedStuffId}
-        onAskAi={handleAskAi}
-        onOpenExternal={handleOpenExternal}
-      />
-    )}
+      {pageId === 'stuffs' && (
+        <StuffsView
+          studioTab={studioTab} setStudioTab={setStudioTab}
+          profile={activeProfile}
+          initialStuffId={selectedStuffId}
+          onAskAi={handleAskAi}
+          onOpenExternal={handleOpenExternal}
+        />
+      )}
 
-    {pageId==='progress'&&<React.Suspense fallback={<p>Ouverture de la collection…</p>}>
-      <ProgressView onWanted={()=>setActiveTab('wanted')} key={activeProfile.id} profile={activeProfile} update={patch=>updateProfile(activeProfile.id,patch)}
-       boss={id=>{setSelectedBossId(id);setActiveTab('dungeons')}} toggle={toggleAchievement}
-       guide={id=>{
-         setSelectedRoadmapId(id);setActiveCategorySeries(null);setGuideFocus({kind:'roadmap',roadmapId:id});
-         updateProfile(activeProfile.id,{activeRoadmapId:id});setGuidesSection('active');setActiveTab('dofus');
-       }}/>
-    </React.Suspense>}
-    {pageId === 'hunt' && (
-      <TreasureHuntView
-        onTravel={handleTravel}
-        onEnterHud={() => handleModeChange('hud')}
-      />
-    )}
+      {pageId === 'progress' && (
+        <ProgressView
+          onWanted={() => setActiveTab('wanted')}
+          key={activeProfile.id}
+          profile={activeProfile}
+          update={(patch) => updateProfile(activeProfile.id, patch)}
+          boss={(id) => { setSelectedBossId(id); setActiveTab('dungeons'); }}
+          toggle={toggleAchievement}
+          guide={(id) => {
+            setSelectedRoadmapId(id); setActiveCategorySeries(null); setGuideFocus({ kind: 'roadmap', roadmapId: id });
+            updateProfile(activeProfile.id, { activeRoadmapId: id }); setGuidesSection('active'); setActiveTab('dofus');
+          }}
+        />
+      )}
 
-    {pageId === 'fm' && <ForgemagieView />}
+      {pageId === 'hunt' && (
+        <TreasureHuntView
+          onTravel={handleTravel}
+          onEnterHud={() => handleModeChange('hud')}
+        />
+      )}
 
-    {pageId === 'wanted' && (
-      <WantedJobsView
-        profile={activeProfile}
-        onTravel={handleTravel}
-      />
-    )}
+      {pageId === 'fm' && <ForgemagieView />}
 
-    {pageId === 'ai' && (
-      <AiAssistantView
-        profile={activeProfile}
-        settings={settings}
-        activeRoadmap={activeRoadmap}
-        activeQuest={lastLoadedQuest}
-        pendingPrompt={pendingAiPrompt}
-        onConsumePendingPrompt={() => setPendingAiPrompt(null)}
-        onTravel={handleTravel}
-      />
-    )}
+      {pageId === 'wanted' && (
+        <WantedJobsView
+          profile={activeProfile}
+          onTravel={handleTravel}
+        />
+      )}
 
-    {pageId === 'profiles' && (
-      <ProfilesView
-        profiles={profiles}
-        activeProfile={activeProfile}
-        dofusWindows={dofusWindows}
-        onRefreshWindows={refreshDofusWindows}
-        onSelectProfile={(id) => setActiveProfileId(id)}
-        onCreateProfile={createProfile}
-        onUpdateProfile={updateProfile}
-        onDeleteProfile={deleteProfile}
-        onOpenUnityCreator={() => setCreatorWizardOpen(true)}
-      />
-    )}
+      {pageId === 'ai' && (
+        <AiAssistantView
+          profile={activeProfile}
+          settings={settings}
+          activeRoadmap={activeRoadmap}
+          activeQuest={lastLoadedQuest}
+          pendingPrompt={pendingAiPrompt}
+          onConsumePendingPrompt={() => setPendingAiPrompt(null)}
+          onTravel={handleTravel}
+        />
+      )}
 
-    {pageId === 'settings' && (
-      <SettingsView
-        settings={settings}
-        profiles={profiles}
-        dofusWindows={dofusWindows}
-        onUpdateSettings={(patch) => {
-          updateSettings(patch);
-          if (patch.themePreset || patch.accentColor) {
-            setAdaptiveAmbiance(false);
-          }
-        }}
-        onRefreshWindows={refreshDofusWindows}
-        appVersion={window.krosmoAPI?.appVersion || '2.13.0'}
-        updateInfo={updateInfo}
-        updateProgress={updateProgress}
-        checkingUpdate={checkingUpdate}
-        updateCheckMsg={updateCheckMsg}
-        onCheckUpdates={() => handleCheckUpdates(false)}
-        onStartUpdateDownload={handleStartUpdateDownload}
-        onInstallUpdate={handleInstallUpdate}
-      />
-    )}
+      {pageId === 'profiles' && (
+        <ProfilesView
+          profiles={profiles}
+          activeProfile={activeProfile}
+          dofusWindows={dofusWindows}
+          onRefreshWindows={refreshDofusWindows}
+          onSelectProfile={(id) => setActiveProfileId(id)}
+          onCreateProfile={createProfile}
+          onUpdateProfile={updateProfile}
+          onDeleteProfile={deleteProfile}
+          onOpenUnityCreator={() => setCreatorWizardOpen(true)}
+        />
+      )}
+
+      {pageId === 'settings' && (
+        <SettingsView
+          settings={settings}
+          profiles={profiles}
+          dofusWindows={dofusWindows}
+          onUpdateSettings={(patch) => {
+            updateSettings(patch);
+            if (patch.themePreset || patch.accentColor) {
+              setAdaptiveAmbiance(false);
+            }
+          }}
+          onRefreshWindows={refreshDofusWindows}
+          appVersion={window.krosmoAPI?.appVersion || '2.14.0'}
+          updateInfo={updateInfo}
+          updateProgress={updateProgress}
+          checkingUpdate={checkingUpdate}
+          updateCheckMsg={updateCheckMsg}
+          onCheckUpdates={() => handleCheckUpdates(false)}
+          onStartUpdateDownload={handleStartUpdateDownload}
+          onInstallUpdate={handleInstallUpdate}
+        />
+      )}
+    </React.Suspense>
     </>
   );
 }

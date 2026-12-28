@@ -1,11 +1,17 @@
 /**
- * Réponses de DofusDB gardées sur le PC (IndexedDB) : réseau d'abord, dernière copie si DofusDB
- * est lent, en panne ou si le PC est hors ligne. Le cache est un bonus : ses erreurs sont ignorées.
+ * Cache persistant DofusDB sur disque (IndexedDB) avec stratégie Stale-While-Revalidate (0 ms) :
+ * - Les données stables (quêtes, items, panoplies, donjons, sorts, monstres) sont servies
+ *   instantanément depuis le cache disque pendant 24h (et rafraîchies en arrière-plan au-delà).
+ * - Les données dynamiques (Almanax, Chasse au Trésor) ont un TTL court (15 min).
+ * - En cas de panne ou hors-ligne, la dernière copie enregistrée reste toujours disponible.
  */
 export const STALE_EVENT = 'dodex-donnees-hors-ligne';
 export const FRESH_EVENT = 'dodex-donnees-a-jour';
 
-const MAX_PAGES = 800;
+const MAX_PAGES = 1500;
+const STATIC_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
+const DYNAMIC_TTL_MS = 15 * 60 * 1000; // 15 min (almanax / treasure hunts)
+
 type Page = { url: string; data: unknown; at: number };
 type Item = { key: string; data: unknown; at: number };
 
@@ -93,6 +99,11 @@ async function lastCopy(url: string): Promise<{ data: unknown; at: number } | un
   return { at, data: single ? found[0].data : { data: found.map((r) => r.data), total: found.length } };
 }
 
+function getTtlForUrl(url: string): number {
+  if (/\/almanax|treasure-hunt|point-of-interest/i.test(url)) return DYNAMIC_TTL_MS;
+  return STATIC_TTL_MS;
+}
+
 class HttpError extends Error {
   constructor(public status: number) {
     super(`DofusDB HTTP ${status}`);
@@ -115,6 +126,7 @@ async function download(url: string, attempts: number, timeout: number): Promise
 /** Après une panne, on lit la copie tout de suite pendant une minute au lieu d'attendre à chaque fois. */
 let downUntil = 0;
 let stale = false;
+const inFlightRefresh = new Set<string>();
 
 function serveCopy(copy: { data: unknown; at: number }) {
   stale = true;
@@ -122,11 +134,47 @@ function serveCopy(copy: { data: unknown; at: number }) {
   return copy.data;
 }
 
+function backgroundRevalidate(url: string) {
+  if (inFlightRefresh.has(url) || navigator.onLine === false || Date.now() < downUntil) return;
+  inFlightRefresh.add(url);
+  download(url, 1, 7000)
+    .then((data) => {
+      downUntil = 0;
+      if (stale) {
+        stale = false;
+        window.dispatchEvent(new Event(FRESH_EVENT));
+      }
+      void save(url, data);
+    })
+    .catch(() => {
+      // silencieux en arrière-plan : la copie déjà servie reste valide
+    })
+    .finally(() => {
+      inFlightRefresh.delete(url);
+    });
+}
+
 export async function cachedJson<T>(url: string): Promise<T> {
   const copy = await lastCopy(url);
-  if (copy && (navigator.onLine === false || Date.now() < downUntil)) return serveCopy(copy) as T;
+  const now = Date.now();
+
+  if (copy) {
+    if (navigator.onLine === false || now < downUntil) {
+      return serveCopy(copy) as T;
+    }
+    const age = now - copy.at;
+    const ttl = getTtlForUrl(url);
+    if (age < ttl) {
+      // Cache disque frais → 0 ms !
+      return copy.data as T;
+    }
+    // Cache périmé → retour immédiat 0 ms + rafraîchissement silencieux en arrière-plan
+    backgroundRevalidate(url);
+    return copy.data as T;
+  }
+
   try {
-    const data = await (copy ? download(url, 1, 6000) : download(url, 2, 15000));
+    const data = await download(url, 2, 15000);
     downUntil = 0;
     if (stale) {
       stale = false;
@@ -135,8 +183,37 @@ export async function cachedJson<T>(url: string): Promise<T> {
     void save(url, data);
     return data as T;
   } catch (error) {
-    if (!copy || !temporary(error)) throw error;
-    downUntil = Date.now() + 60_000;
-    return serveCopy(copy) as T;
+    if (temporary(error)) downUntil = Date.now() + 60_000;
+    throw error;
   }
+}
+
+export async function getOfflineCacheCount(): Promise<number> {
+  const db = await open();
+  if (!db) return 0;
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction('pages').objectStore('pages').count();
+      req.onsuccess = () => resolve(req.result || 0);
+      req.onerror = () => resolve(0);
+    } catch {
+      resolve(0);
+    }
+  });
+}
+
+export async function clearOfflineCache(): Promise<boolean> {
+  const db = await open();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(['pages', 'records'], 'readwrite');
+      tx.objectStore('pages').clear();
+      tx.objectStore('records').clear();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
 }

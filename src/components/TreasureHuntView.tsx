@@ -628,7 +628,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
           }}
         >
           <CheckCircle2 size={15} />
-          Chasse validée ! Total aujourd'hui : {completedToday} coffre{completedToday > 1 ? 's' : ''} (~{(completedToday * 65).toLocaleString('fr-FR')} Roses des Sables est.).
+          Chasse validée ! {completedToday === 1 ? 'Chasse journalière du jour complétée (Coffre du jour & Kamatons) — ou chasse légendaire/archéologique validée.' : `${completedToday} chasses validées aujourd'hui (journalière + chasses légendaires / archéologiques).`}
         </div>
       )}
 

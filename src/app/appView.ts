@@ -5,7 +5,9 @@ import type { TabId } from './types';
 export function getNavBreadcrumb(activeTab: TabId, guidesSection: GuidesSubSection) {
   const guidesSubLabels: Record<GuidesSubSection, string> = {
     active: 'Suivi Actif',
-    dofus: 'Dofus & Parcours',
+    ganymede: 'Ganymède · Catalogue GP',
+    tougli: 'Tougli · Catalogue',
+    dofus: 'Fiches Dofus',
     series: 'Séries par Zone',
     'all-quests': 'Base 1 998 Quêtes',
     beginner: 'Débutant 1→200',

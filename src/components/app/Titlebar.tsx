@@ -135,7 +135,7 @@ export function Titlebar({
       </button>
 
       {/* Centered Sleek Command Search Pill (Linear / Raycast style) */}
-      <div className="no-drag" style={{ flex: '1 1 140px', minWidth: 0, maxWidth: 320, display: 'flex', justifyContent: 'center' }}>
+      <div className="no-drag" style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 360, display: 'flex', justifyContent: 'center' }}>
         <button
           type="button"
           className="dodex-cmd-pill"
@@ -145,7 +145,7 @@ export function Titlebar({
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, overflow: 'hidden' }}>
             <Search size={12} style={{ color: 'var(--kg-accent)', flexShrink: 0 }} />
             <span className="dodex-cmd-pill-text" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Rechercher quête, boss, stuff…
+              Rechercher quête, boss, stuff, [x,y]…
             </span>
           </span>
           <span style={{ fontSize: 9.5, fontWeight: 700, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.06)', color: 'var(--kg-text-dim)', whiteSpace: 'nowrap', flexShrink: 0 }}>
@@ -309,7 +309,7 @@ export function Titlebar({
               )}
             </button>
           </DofusTooltip>
-          <DofusTooltip position="bottom" content="Split-View rapide à droite (Alt+S)">
+          <DofusTooltip position="bottom" content="Panneau latéral rapide à droite (Alt+S)">
             <button
               type="button"
               className={`dofus-btn-icon ${splitOpen ? 'active' : ''}`}
@@ -318,12 +318,19 @@ export function Titlebar({
               <Columns2 size={13} />
             </button>
           </DofusTooltip>
-          <DofusTooltip position="bottom" content="Mode HUD Compact (Alt+H)">
-            <button type="button" className="dofus-btn-icon" onClick={() => handleModeChange('hud')}>
-              <PanelRight size={13} />
-            </button>
-          </DofusTooltip>
         </div>
+
+        {/* Single Clear HUD Mode Pill */}
+        <DofusTooltip position="bottom" content="Basculer en HUD Compact par-dessus Dofus (Alt+H)">
+          <button
+            type="button"
+            className="dofus-btn dofus-btn-primary"
+            style={{ padding: '4px 9px', fontSize: 10.5, borderRadius: 7, height: 26 }}
+            onClick={() => handleModeChange('hud')}
+          >
+            <PanelRight size={12} /> HUD
+          </button>
+        </DofusTooltip>
 
         {/* Overlay Behavior Capsule */}
         <div className="titlebar-pill">

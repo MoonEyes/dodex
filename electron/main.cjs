@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, net, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, shell, screen, net, safeStorage, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -9,6 +9,7 @@ const readline = require('readline');
 const { fetchDplnQuestGuide, fetchDplnDungeonGuide } = require('./dplnScraper.cjs');
 const { createAiBridge, registerAiIpc } = require('./ai-bridge.cjs');
 const { createLocalAi } = require('./local-ai.cjs');
+const { createDiscordRpc } = require('./discordRpc.cjs');
 const localAiCatalog = require('./local-ai-catalog.json');
 
 const GITHUB_REPO = 'haylowof-pixel/dodex';
@@ -367,6 +368,10 @@ function startUnityAssetServer() {
 
 let mainWindow = null;
 let hudWindow = null;
+let tray = null;
+let isQuitting = false;
+let minimizeToTray = false;
+const discordRpc = createDiscordRpc();
 let hudApplyingPreset = false;
 // Épingle de la grande fenêtre (réglage de l'utilisateur). Le HUD, lui, reste toujours au premier plan.
 let mainPinned = true;
@@ -809,10 +814,59 @@ function createWindow() {
 
   mainWindow.webContents.on('did-finish-load', () => applyMotionPreference(mainWindow));
 
+  mainWindow.on('close', (e) => {
+    if (!isQuitting && minimizeToTray) {
+      e.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
     if (hudWindow && !hudWindow.isDestroyed()) hudWindow.close();
   });
+}
+
+function setupTray() {
+  if (tray) return;
+  try {
+    const iconPath = path.join(__dirname, '..', 'assets', 'dodex-icon.png');
+    const rawIcon = nativeImage.createFromPath(iconPath);
+    const trayIcon = rawIcon.isEmpty() ? rawIcon : rawIcon.resize({ width: 16, height: 16 });
+    tray = new Tray(trayIcon);
+    tray.setToolTip('DODEX — Compagnon Dofus 3 Unity');
+    const showMain = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        createWindow();
+        return;
+      }
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    };
+    const menu = Menu.buildFromTemplate([
+      { label: 'Afficher DODEX', click: showMain },
+      { label: 'Ouvrir / Fermer le HUD', click: () => toggleHudWindow() },
+      { type: 'separator' },
+      {
+        label: 'Quitter DODEX',
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('click', () => {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()) {
+        mainWindow.hide();
+      } else {
+        showMain();
+      }
+    });
+  } catch {
+    tray = null;
+  }
 }
 
 // Le HUD est une vraie deuxième fenêtre : la grande fenêtre DODEX reste ouverte à côté.
@@ -1016,6 +1070,7 @@ app.whenReady().then(async () => {
   });
 
   createWindow();
+  setupTray();
   registerShortcuts();
 
   const winOf = (e) => BrowserWindow.fromWebContents(e.sender) || mainWindow;
@@ -1076,6 +1131,23 @@ app.whenReady().then(async () => {
     applyMotionPreference(mainWindow);
     applyMotionPreference(hudWindow);
     return respectReducedMotion;
+  });
+
+  ipcMain.handle('window:set-minimize-to-tray', (_e, flag) => {
+    minimizeToTray = Boolean(flag);
+    return minimizeToTray;
+  });
+
+  ipcMain.handle('discord:set-enabled', (_e, flag) => {
+    return discordRpc.setEnabled(Boolean(flag));
+  });
+
+  ipcMain.handle('discord:set-activity', (_e, payload) => {
+    return discordRpc.setActivity(payload);
+  });
+
+  ipcMain.handle('discord:get-status', () => {
+    return discordRpc.getStatus();
   });
 
   ipcMain.handle('window:set-mode', (_e, mode) => {
@@ -1279,6 +1351,24 @@ app.whenReady().then(async () => {
   ipcMain.handle('dpln:fetch-dungeon', (_e, page) =>
     fetchDplnDungeonGuide(page, path.join(app.getPath('userData'), 'dpln-cache')));
 
+  ipcMain.handle('tougli:list-guides', async () => {
+    try {
+      return await fetchJsonHttps('https://api.tougli.barbofus.com/api/guide/list');
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('tougli:get-guide', async (_e, slug) => {
+    try {
+      const safeSlug = encodeURIComponent(String(slug || '').trim());
+      if (!safeSlug) return null;
+      return await fetchJsonHttps(`https://api.tougli.barbofus.com/api/guide/details/${safeSlug}`);
+    } catch {
+      return null;
+    }
+  });
+
   ipcMain.handle('hint:open-bubble', (_e, payload) => {
     return openOrUpdateHintBubble(payload);
   });
@@ -1341,7 +1431,18 @@ app.whenReady().then(async () => {
   });
 });
 
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
 app.on('will-quit', () => {
+  discordRpc.destroy();
+  if (tray) {
+    try {
+      tray.destroy();
+    } catch {}
+    tray = null;
+  }
   localAi?.kill();
   globalShortcut.unregisterAll();
   if (helperProc) {
