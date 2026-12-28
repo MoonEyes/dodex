@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { Bot, Cloud, CloudDownload, CloudUpload, Download, Monitor, Palette, RefreshCw, Rocket, Sliders, Upload } from 'lucide-react';
 import { AlertTriangle, CheckCircle2, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { AppSettings, CharacterProfile, DofusWindowInfo, UpdateInfo, UpdateProgress } from '../types/dofus';
-import { CloudConfig, loadCloudConfig, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
-import { downloadBackup, restoreData, validProfiles } from '../utils/backup';
+import { CloudConfig, forgetCloudRevision, loadCloudConfig, markSynced, pullCloudBackup, pushCloudBackup, saveCloudConfig } from '../services/cloudSync';
+import { downloadBackup, restoreData, validProfiles, type Backup } from '../utils/backup';
+import { loadRestorePoint, saveRestorePoint } from '../utils/restorePoint';
 import { OracleSettings } from './OracleSettings';
 import { getThemePreset, THEME_PRESETS } from '../data/themes';
 import { DEFAULT_KEYBINDS, eventToAccelerator, KEYBIND_ACTIONS, loadKeybinds, pushKeybinds, saveKeybinds, type Keybinds } from '../lib/keybinds';
@@ -83,16 +84,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     });
   };
 
+  const [restorePoint, setRestorePoint] = useState<Backup | null>(null);
+  React.useEffect(() => {
+    loadRestorePoint().then((point) => setRestorePoint(point ?? null)).catch(() => undefined);
+  }, []);
+
+  const when = (date: string) => (date ? new Date(date).toLocaleString('fr-FR') : 'date inconnue');
+
   const handleCloudPush = async () => {
     setCloudBusy('push');
     setCloudMsg(null);
-    const res = await pushCloudBackup(cloudCfg, profiles, settings);
+    let res = await pushCloudBackup(cloudCfg, profiles, settings);
+    // Une nouvelle version peut arriver pendant la question : on redemande alors.
+    while (!res.ok && 'conflict' in res) {
+      const { updatedAt, revision } = res.conflict;
+      if (!window.confirm(`Le Cloud contient une autre sauvegarde, du ${when(updatedAt)}.\n\nLa remplacer par les données de ce PC ? Elle sera perdue. Pour la récupérer, annule puis clique sur Restaurer.`)) {
+        setCloudBusy(null);
+        setCloudMsg({ ok: false, text: 'Envoi annulé : le Cloud n’a pas changé.' });
+        return;
+      }
+      res = await pushCloudBackup(cloudCfg, profiles, settings, revision);
+    }
     setCloudBusy(null);
     if (res.ok) {
       setCloudCfg(loadCloudConfig());
       setCloudMsg({ ok: true, text: `Sauvegarde Cloud réussie (${profiles.length} perso + Ocre + Avis + Panier HDV).` });
     } else {
-      setCloudMsg({ ok: false, text: res.error || 'Échec de synchronisation.' });
+      setCloudMsg({ ok: false, text: 'error' in res ? res.error : 'Échec de synchronisation.' });
     }
   };
 
@@ -101,21 +119,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudMsg(null);
     const res = await pullCloudBackup(cloudCfg);
     setCloudBusy(null);
-    if (res.ok && validProfiles(res.profiles)) {
-      applyRestore(res.profiles, res.settings, res.extras || {});
-    } else {
-      setCloudMsg({ ok: false, text: res.error || 'Restauration impossible.' });
+    if (!res.ok || !validProfiles(res.profiles)) {
+      setCloudMsg({ ok: false, text: res.ok ? 'Restauration impossible.' : res.error });
+      return;
     }
+    if (!window.confirm(`Remplacer les données de ce PC par la sauvegarde Cloud du ${when(res.updatedAt)} (${res.profiles.length} perso) ?\n\nUne copie de tes données actuelles est gardée pour pouvoir annuler.`)) return;
+    const error = await applyRestore(res.profiles, res.settings, res.extras, () => markSynced(res.revision));
+    if (error) setCloudMsg({ ok: false, text: error });
   };
 
-  const applyRestore = (profiles: CharacterProfile[], settings: Partial<AppSettings> | undefined, data: Record<string, unknown>) => {
-    restoreData({
-      ...data,
-      krosmoguide_profiles_v1: JSON.stringify(profiles),
-      ...(settings ? { krosmoguide_settings_v1: JSON.stringify(settings) } : {}),
-    });
+  /** Copie les données, les remplace, puis recharge la page. En cas d'échec, remet tout et renvoie l'erreur. */
+  const replaceData = async (write: () => void): Promise<string> => {
+    try {
+      await saveRestorePoint();
+    } catch {
+      return 'Restauration annulée : impossible de copier tes données actuelles.';
+    }
+    try {
+      write();
+    } catch {
+      const before = await loadRestorePoint().catch(() => undefined);
+      if (before) restoreData(before.data, true);
+      return 'Restauration annulée : tes données d’avant ont été remises.';
+    }
     // Rechargement immédiat : l'interface en cours réécrirait ses anciennes valeurs.
     window.location.reload();
+    return '';
+  };
+
+  const applyRestore = (
+    profiles: CharacterProfile[],
+    settings: Partial<AppSettings> | undefined,
+    data: Record<string, unknown>,
+    onRestored: () => void
+  ) =>
+    replaceData(() => {
+      restoreData({
+        ...data,
+        krosmoguide_profiles_v1: JSON.stringify(profiles),
+        ...(settings ? { krosmoguide_settings_v1: JSON.stringify(settings) } : {}),
+      });
+      onRestored();
+    });
+
+  const handleUndoRestore = async () => {
+    if (!restorePoint) return;
+    if (!window.confirm(`Revenir aux données du ${when(restorePoint.exportedAt)}, juste avant la dernière restauration ?\n\nCe que tu as fait depuis sera remplacé, mais tu pourras revenir en arrière avec ce même bouton.`)) return;
+    const error = await replaceData(() => {
+      restoreData(restorePoint.data, true);
+      forgetCloudRevision();
+    });
+    if (error) setImportStatus(`⚠️ ${error}`);
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -128,7 +182,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (!validProfiles(parsed.profiles)) {
           setImportStatus('⚠️ Fichier JSON invalide (aucun profil trouvé).');
         } else if (window.confirm('Remplacer tes données actuelles par celles de ce fichier ?')) {
-          applyRestore(parsed.profiles, parsed.settings, parsed.data && typeof parsed.data === 'object' ? parsed.data : {});
+          void applyRestore(parsed.profiles, parsed.settings, parsed.data && typeof parsed.data === 'object' ? parsed.data : {}, forgetCloudRevision)
+            .then((error) => error && setImportStatus(`⚠️ ${error}`));
         }
       } catch {
         setImportStatus('⚠️ Impossible de restaurer ce fichier.');
@@ -535,7 +590,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <div>
             <label style={{ fontSize: 10.5, color: 'var(--kg-text-muted)', display: 'block', marginBottom: 3 }}>
-              Code Sync personnel (haché SHA-256)
+              Code Sync personnel (12 caractères min.)
             </label>
             <input
               type="password"
@@ -549,7 +604,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ fontSize: 11, color: cloudMsg ? (cloudMsg.ok ? '#6ee7b7' : '#fda4af') : 'var(--kg-text-dim)' }}>
-            {cloudMsg ? cloudMsg.text : '100 % privé : ta phrase secrète est hachée localement avant tout envoi.'}
+            {cloudMsg ? cloudMsg.text : 'Tes données sont chiffrées sur ce PC avec ton Code Sync. Si tu le perds, elles sont irrécupérables.'}
           </div>
           <div style={{ display: 'flex', gap: 7 }}>
             <button type="button" className="dofus-btn" onClick={handleCloudPull} disabled={cloudBusy !== null}>
@@ -573,7 +628,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           {importStatus && <div style={{ fontSize: 11.5, color: 'var(--kg-secondary)', marginTop: 4 }}>{importStatus}</div>}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {restorePoint && (
+            <button type="button" className="dofus-btn" onClick={handleUndoRestore} title={`Données du ${when(restorePoint.exportedAt)}`}>
+              <RefreshCw size={13} /> Annuler la dernière restauration
+            </button>
+          )}
           <button type="button" className="dofus-btn" onClick={downloadBackup}>
             <Download size={13} /> Exporter JSON
           </button>

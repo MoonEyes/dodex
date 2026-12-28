@@ -67,9 +67,13 @@ export const validProfiles = (profiles: unknown): profiles is CharacterProfile[]
 /**
  * Réécrit les données d'une sauvegarde. Recharger la page juste après, sinon l'interface en cours
  * réécrit ses anciennes valeurs. La clé d'API actuelle est conservée.
+ * `exact` retire aussi les données absentes de la sauvegarde, pour revenir à un état précis.
  */
-export function restoreData(data: Record<string, unknown>) {
+export function restoreData(data: Record<string, unknown>, exact = false) {
   const apiKey = parse<Partial<AppSettings>>(localStorage.getItem(SETTINGS_KEY), {}).aiApiKey || '';
+  if (exact) {
+    for (const key of Object.keys(collectData())) if (!(key in data)) localStorage.removeItem(key);
+  }
   for (const [key, value] of Object.entries(data)) {
     if (typeof value !== 'string' || !OWN_KEY.test(key) || SKIPPED.has(key)) continue;
     localStorage.setItem(key, key === SETTINGS_KEY ? JSON.stringify({ ...parse(value, {}), aiApiKey: apiKey }) : value);

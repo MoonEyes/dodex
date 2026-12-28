@@ -8,6 +8,7 @@
     "dev:electron": "cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .",
     "dev": "concurrently -k \"npm run dev:vite\" \"wait-on http://localhost:5173 && npm run dev:electron\"",
     "build": "tsc && vite build",
+    "test": "node --test \"scripts/*.test.cjs\"",
     "check:data": "node scripts/check-data.cjs",
     "build:dungeons": "node scripts/build-dungeons.cjs",
     "build:wanted": "node scripts/build-wanted.cjs",
