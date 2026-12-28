@@ -2,13 +2,14 @@ import React,{useState} from 'react';
 import { Award, BookOpen, Crown, Egg, Lock, Medal, Shield, Star, Trophy } from 'lucide-react';
 import { Check, ChevronRight, Swords } from './DofusGlyphs';
 import type {CharacterProfile} from '../types/dofus';
+import type {ProfilePatch} from '../hooks/useAppState';
 import { FilterGroup, SectionNav } from './EclipseNav';
 import {challenges,progress} from './progress';
 import {StockPanel} from './StockPanel';
 import {GoalsPanel} from './GoalsPanel';
 import './ProgressView.css';
 
-type Props={profile:CharacterProfile;update:(patch:Partial<CharacterProfile>)=>void;guide:(id:string)=>void;boss:(id:string)=>void;toggle:(id:string)=>void};
+type Props={profile:CharacterProfile;update:(patch:ProfilePatch)=>boolean;guide:(id:string)=>void;boss:(id:string)=>void;toggle:(id:string)=>void};
 const icons=[BookOpen,Swords,Shield,Egg];
 const sections=['Collection','Succès','Badges','Objets','Objectifs'] as const;
 type Section=typeof sections[number];

@@ -672,7 +672,11 @@ export function App() {
           confirmLabel="Supprimer le personnage"
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
-            deleteProfile(profileToDelete.id);
+            if (!deleteProfile(profileToDelete.id)) {
+              showToast('Suppression non enregistrée', 'Relis les personnages avant de réessayer.', 'warn');
+              setPendingDelete(null);
+              return;
+            }
             setPendingDelete(null);
           }}
         >
@@ -779,7 +783,7 @@ export function App() {
               cosmetics: {},
             };
             if (needsOnboarding && profiles.length === 1 && activeProfile.id === 'profile-main-1') {
-              updateProfile(activeProfile.id, {
+              const saved = updateProfile(activeProfile.id, {
                 name: res.name,
                 classId: res.classId,
                 gender: res.gender,
@@ -788,6 +792,10 @@ export function App() {
                 dofusWindowTitle: res.dofusWindowTitle,
                 activeRoadmapId: res.activeRoadmapId,
               });
+              if (!saved) {
+                showToast('Personnage non enregistré', 'Relis les personnages avant de réessayer.', 'warn');
+                return;
+              }
               localStorage.setItem(`dodex_player_look_${activeProfile.id}`, JSON.stringify(lookPayload));
               localStorage.setItem('dodex_player_look_v1', JSON.stringify(lookPayload));
               setSelectedRoadmapId(res.activeRoadmapId);
@@ -804,6 +812,10 @@ export function App() {
                 activeRoadmapId: res.activeRoadmapId,
                 notes: '',
               });
+              if (!created) {
+                showToast('Personnage non enregistré', 'Relis les personnages avant de réessayer.', 'warn');
+                return;
+              }
               localStorage.setItem(`dodex_player_look_${created.id}`, JSON.stringify(lookPayload));
               localStorage.setItem('dodex_player_look_v1', JSON.stringify(lookPayload));
               setSelectedRoadmapId(res.activeRoadmapId);
@@ -829,7 +841,10 @@ export function App() {
             dofusWindows={dofusWindows}
             onValidate={(id, patch) => {
               const roadmap = captureImport.chooseObjective && patch.level ? suggestRoadmapForLevel(patch.level) : null;
-              updateProfile(id, roadmap ? { ...patch, activeRoadmapId: roadmap } : patch);
+              if (!updateProfile(id, roadmap ? { ...patch, activeRoadmapId: roadmap } : patch)) {
+                showToast('Progression non enregistrée', 'Relis le personnage avant de réessayer.', 'warn');
+                return;
+              }
               if (roadmap) setSelectedRoadmapId(roadmap);
               showToast('Progression récupérée', activeProfile.name, 'success');
             }}

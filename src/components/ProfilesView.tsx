@@ -22,8 +22,8 @@ interface ProfilesViewProps {
     dofusWindowTitle: string;
     activeRoadmapId: string;
     notes: string;
-  }) => void;
-  onUpdateProfile: (id: string, patch: Partial<CharacterProfile>) => void;
+  }) => CharacterProfile | null;
+  onUpdateProfile: (id: string, patch: Partial<CharacterProfile>) => boolean;
   onDeleteProfile: (id: string) => void;
   onOpenUnityCreator?: () => void;
   onImportFromGame?: () => void;
@@ -43,6 +43,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const [name, setName] = useState('');
   const [classId, setClassId] = useState(8);
@@ -85,6 +86,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     setLevel(200);
     setDofusWindowTitle('');
     setNotes('');
+    setSaveError(false);
     setShowForm(true);
     onRefreshWindows();
   };
@@ -96,8 +98,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
     setGender(p.gender);
     setServer(p.server);
     setLevel(p.level);
-    setDofusWindowTitle(p.dofusWindowTitle);
+    setDofusWindowTitle(p.dofusWindowTitle ?? '');
     setNotes(p.notes);
+    setSaveError(false);
     setShowForm(true);
     onRefreshWindows();
   };
@@ -105,8 +108,9 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    let saved: boolean;
     if (editingId) {
-      onUpdateProfile(editingId, {
+      saved = onUpdateProfile(editingId, {
         name: name.trim(),
         classId,
         gender,
@@ -116,7 +120,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         notes,
       });
     } else {
-      onCreateProfile({
+      saved = onCreateProfile({
         name: name.trim(),
         classId,
         gender,
@@ -125,9 +129,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
         dofusWindowTitle: dofusWindowTitle.trim(),
         activeRoadmapId: 'dofus-vulbis',
         notes,
-      });
+      }) !== null;
     }
-    setShowForm(false);
+    setSaveError(!saved);
+    if (saved) setShowForm(false);
   };
 
   return (
@@ -186,6 +191,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
               </button>
             </FilterGroup>
           </div>
+
+          {saveError && <p role="alert">Personnage non enregistré. Vérifie la liste avant de réessayer.</p>}
 
           {/* 20 Official Dofus Classes Grid */}
           <div>
