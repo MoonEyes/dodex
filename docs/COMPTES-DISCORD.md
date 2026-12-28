@@ -16,6 +16,7 @@ Les comptes restent cachés dans DODEX tant que `electron/account-config.json` e
 
 ## 3. Relier les deux
 Supabase > Authentication > Sign In / Providers > Discord : active-le, puis colle le Client ID et le Client Secret.
+Désactive ensuite le fournisseur Email : DODEX n'utilise que Discord.
 
 **Le Client Secret va uniquement dans Supabase.** Jamais dans le dépôt, ni dans un message.
 
