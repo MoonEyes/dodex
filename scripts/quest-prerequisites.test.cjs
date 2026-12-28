@@ -24,14 +24,14 @@ function load(file) {
   return mod.exports;
 }
 
-const { parsePrereqGroups, parseOtherCriteria } = load('utils/questCriterion.ts');
+const { parsePrereqGroups, parseOtherCriteria, unmetCriteria } = load('utils/questCriterion.ts');
 const { buildUnifiedWalkthrough } = load('services/questGuideEngine.ts');
 
 test('préalables non-quêtes : niveau, alignement, abonnement, métier et succès', () => {
   assert.deepEqual(parseOtherCriteria(undefined), []);
-  assert.deepEqual(parseOtherCriteria('PL>49&Qf=1'), [{ kind: 'level', label: 'Niv. 50+' }]);
+  assert.deepEqual(parseOtherCriteria('PL>49&Qf=1'), [{ kind: 'level', label: 'Niv. 50+', minLevel: 50 }]);
   assert.deepEqual(parseOtherCriteria('PL>=100&PL<150'), [
-    { kind: 'level', label: 'Niv. 100+' },
+    { kind: 'level', label: 'Niv. 100+', minLevel: 100 },
     { kind: 'level', label: 'Niv. max 149' },
   ]);
   assert.deepEqual(parseOtherCriteria('Ps=1&Pa>19&PZ=1'), [
@@ -45,6 +45,13 @@ test('préalables non-quêtes : niveau, alignement, abonnement, métier et succ�
     { kind: 'job', label: 'Métier requis' },
     { kind: 'achievement', label: 'Succès requis' },
   ]);
+});
+
+test('préalables : un niveau déjà atteint ne s’affiche plus, un niveau maximum reste', () => {
+  const labels = (level) => unmetCriteria(parseOtherCriteria('PL>49&PL<101&PZ=1'), level).map((c) => c.label);
+  assert.deepEqual(labels(49), ['Niv. 50+', 'Niv. max 100', 'Abonné']);
+  assert.deepEqual(labels(50), ['Niv. max 100', 'Abonné']);
+  assert.deepEqual(unmetCriteria(undefined, 1), []);
 });
 
 // « 1/2 » : l'une des deux suffit ; « + » : ou une condition qui n'est pas une quête.
@@ -68,6 +75,7 @@ const cases = [
   ['niveau ou quête', 'PL>49|Qf=1', ['1+']],
   ['deux autres conditions différentes', 'PL>10&(PL>49|Qf=1)', ['1+']],
   ['une quête par alignement', '(Ps=1&Qf=1)|(Ps=2&Qf=2)', ['2+', '1+', '1/2']],
+  ['même quête à deux endroits (926 à 933, 937, 2457 à 2461)', 'PL<51&((Qf=1&Pm=10)|(Qf=2&Pm=20))', ['1/2']],
   ['une quête seule ou une autre avec un niveau', 'Qf=1|(PL>49&Qf=2)', ['1+', '1/2']],
 ];
 for (const [label, criterion, expected] of cases) {
@@ -83,8 +91,19 @@ test('préalables : une condition mal formée garde toutes les quêtes citées',
 test('préalables : une condition énorme reste rapide', () => {
   const pairs = Array.from({ length: 20 }, (_, i) => `(Qf=${2 * i + 1}&Qf=${2 * i + 2})`).join('|');
   const start = Date.now();
-  assert.equal(read(pairs).length, 40);
+  // Il faut avoir fini une paire, donc au moins une des premières quêtes.
+  assert.deepEqual(read(pairs), [Array.from({ length: 20 }, (_, i) => 2 * i + 1).join('/')]);
   assert.ok(Date.now() - start < 1000);
+});
+
+test('préalables : une quête par classe ne les rend pas toutes obligatoires (1960)', () => {
+  const byClass = Array.from({ length: 18 }, (_, i) => `(Qf=${i + 1}&PG=${i + 1}&Pm=${i + 100})`).join('|');
+  assert.deepEqual(read(byClass), [Array.from({ length: 18 }, (_, i) => i + 1).join('/')]);
+});
+
+test('préalables : une longue liste garde ses choix (1329, Le Dofus des Glaces)', () => {
+  const list = Array.from({ length: 30 }, (_, i) => `Qf=${i + 1}`);
+  assert.deepEqual(read([...list, '(Qf=41|Qf=42)'].join('&')), [...Array.from({ length: 30 }, (_, i) => String(i + 1)), '41/42']);
 });
 
 test('préalables : le résultat est vrai exactement quand la condition l’est', () => {

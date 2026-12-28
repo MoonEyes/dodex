@@ -14,6 +14,7 @@ import {
   isObjectiveDone,
   WalkthroughObjectiveNode,
 } from '../services/questGuideEngine';
+import { unmetCriteria } from '../utils/questCriterion';
 import { CoordChip } from './CoordChip';
 import { HintBubbleOverlay } from './HintBubbleOverlay';
 import { FireFx } from './FireFx';
@@ -518,6 +519,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     const missingPrereqs = walkthrough.prerequisites.filter(
       (group) => !group.anyOf.some((p) => p.id && profile.completedQuestIds.includes(p.id))
     );
+    const otherCriteria = unmetCriteria(walkthrough.otherCriteria, profile.level);
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
@@ -606,9 +608,9 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         )}
 
         {/* Clickable Missing Prerequisites & Non-Quest Criteria (Level, Alignment, etc.) */}
-        {(missingPrereqs.length > 0 || (walkthrough.otherCriteria && walkthrough.otherCriteria.length > 0)) && (
+        {(missingPrereqs.length > 0 || otherCriteria.length > 0) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
-            {walkthrough.otherCriteria?.map((c, idx) => (
+            {otherCriteria.map((c, idx) => (
               <span
                 key={`oc-${idx}`}
                 style={{
@@ -1047,7 +1049,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
     (group) => !group.anyOf.some((p) => p.id && profile.completedQuestIds.includes(p.id))
   );
   const missingPrereqsCount = missingPrereqs.length;
-  const otherCriteria = walkthrough.otherCriteria || [];
+  const otherCriteria = unmetCriteria(walkthrough.otherCriteria, profile.level);
 
   const handleAddStepItemsToCart = (obj: WalkthroughObjectiveNode) => {
     if (obj.items.length === 0) return;

@@ -5,7 +5,7 @@ export interface PrereqGroup {
   orOther: boolean;
 }
 
-// Au-delà, la condition n'est plus lisible : on revient à la simple liste des quêtes.
+// Développer un « ou » peut doubler les groupes à chaque branche : au-delà, on n'en garde qu'un, toujours vrai.
 const MAX_GROUPS = 24;
 
 const allRequired = (criterion: string): PrereqGroup[] =>
@@ -33,6 +33,20 @@ const either = (a: PrereqGroup[], b: PrereqGroup[]): PrereqGroup[] =>
     []
   );
 
+/** Le groupe le plus parlant : sans « autre condition » si possible, puis le plus court. */
+const clearest = (groups: PrereqGroup[]) =>
+  [...groups].sort((a, b) => Number(a.orOther) - Number(b.orOther) || a.questIds.length - b.questIds.length).slice(0, 1);
+
+/** Une seule branche suffit. */
+function anyOf(branches: PrereqGroup[][]): PrereqGroup[] {
+  let groups = branches[0];
+  for (const branch of branches.slice(1)) {
+    groups = either(groups, branch);
+    if (groups.length > MAX_GROUPS) return branches.map(clearest).reduce(either);
+  }
+  return groups;
+}
+
 /**
  * Lit les quêtes à terminer dans une condition comme « (Qf=1|Qf=2)&Qf=3 ».
  * « & » passe avant « | ». Une condition mal formée donne la simple liste des quêtes citées.
@@ -42,16 +56,15 @@ export function parsePrereqGroups(criterion?: string): PrereqGroup[] {
   const tokens = criterion.match(/[()&|]|[^()&|\s][^()&|]*/g) ?? [];
   let at = 0;
 
-  const chain = (sign: string, next: () => PrereqGroup[], join: typeof both): PrereqGroup[] => {
-    let groups = next();
+  const chain = (sign: string, next: () => PrereqGroup[]): PrereqGroup[][] => {
+    const parts = [next()];
     while (tokens[at] === sign) {
       at += 1;
-      groups = join(groups, next());
-      if (groups.length > MAX_GROUPS) throw new Error('condition trop longue');
+      parts.push(next());
     }
-    return groups;
+    return parts;
   };
-  const any = (): PrereqGroup[] => chain('|', () => chain('&', one, both), either);
+  const any = (): PrereqGroup[] => anyOf(chain('|', () => chain('&', one).reduce(both)));
   const one = (): PrereqGroup[] => {
     const token = tokens[at++];
     if (token === '(') {
@@ -60,6 +73,8 @@ export function parsePrereqGroups(criterion?: string): PrereqGroup[] {
       return groups;
     }
     if (!token || /^[)&|]$/.test(token)) throw new Error('condition mal formée');
+    // La carte où l'on se trouve n'est pas un préalable : il suffit d'y aller.
+    if (/^Pm=\d/.test(token)) return [];
     const quest = /^Q[fF]=(\d+)/.exec(token);
     return [quest ? { questIds: [Number(quest[1])], orOther: false } : { questIds: [], orOther: true }];
   };
@@ -76,7 +91,12 @@ export function parsePrereqGroups(criterion?: string): PrereqGroup[] {
 export interface OtherCriterionBadge {
   kind: 'level' | 'alignment' | 'subscriber' | 'job' | 'achievement';
   label: string;
+  /** Niveau à atteindre : la pastille ne sert plus une fois ce niveau passé. */
+  minLevel?: number;
 }
+
+export const unmetCriteria = (criteria: OtherCriterionBadge[] | undefined, level: number) =>
+  (criteria ?? []).filter((c) => !c.minLevel || level < c.minLevel);
 
 /**
  * Extrait les conditions non-quêtes lisibles depuis `startCriterion` DofusDB
@@ -100,7 +120,7 @@ export function parseOtherCriteria(criterion?: string): OtherCriterionBadge[] {
     const needed = m[1] === '>' ? val + 1 : val;
     if (needed > minLevel) minLevel = needed;
   }
-  if (minLevel > 1) add('level', `Niv. ${minLevel}+`);
+  if (minLevel > 1) badges.push({ kind: 'level', label: `Niv. ${minLevel}+`, minLevel });
 
   // Niveau maximum : PL<60 => Niv. max 59, PL<=50 => Niv. max 50
   let maxLevel = Infinity;
