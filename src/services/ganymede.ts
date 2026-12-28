@@ -60,8 +60,9 @@ export async function fetchGanymedeCatalog(
 ): Promise<GanymedeGuideSummary[]> {
   if (catalogMemory.has(filter)) return catalogMemory.get(filter)!;
   const raw = await cachedJson<GanymedeGuideSummary[]>(`${GANYMEDE_API}/guides?status=${filter}`);
-  const list = Array.isArray(raw)
-    ? raw
+  // Une réponse inattendue ne doit pas passer pour « aucun guide » ni « guide vide » jusqu'au redémarrage.
+  if (!Array.isArray(raw)) throw new Error('Catalogue Ganymède illisible');
+  const list = raw
         .filter((g) => g && g.lang === 'fr' && (!g.game_type || g.game_type === 'dofus'))
         .sort((a, b) => {
           const ka = parseGpSortKey(a);
@@ -69,8 +70,7 @@ export async function fetchGanymedeCatalog(
           if (ka[0] !== kb[0]) return ka[0] - kb[0];
           if (ka[1] !== kb[1]) return ka[1] - kb[1];
           return ka[2].localeCompare(kb[2], 'fr');
-        })
-    : [];
+        });
   catalogMemory.set(filter, list);
   return list;
 }
@@ -78,12 +78,9 @@ export async function fetchGanymedeCatalog(
 export async function fetchGanymedeGuide(guideId: number): Promise<GanymedeGuideDetail> {
   if (detailMemory.has(guideId)) return detailMemory.get(guideId)!;
   const data = await cachedJson<GanymedeGuideDetail>(`${GANYMEDE_API}/guides/${guideId}`);
-  const normalized: GanymedeGuideDetail = {
-    ...data,
-    steps: Array.isArray(data?.steps) ? data.steps : [],
-  };
-  detailMemory.set(guideId, normalized);
-  return normalized;
+  if (!Array.isArray(data?.steps)) throw new Error('Guide Ganymède illisible');
+  detailMemory.set(guideId, data);
+  return data;
 }
 
 /** Clé localStorage par profil (préfixe dodex_ => incluse automatiquement dans les backups JSON & Cloud) */

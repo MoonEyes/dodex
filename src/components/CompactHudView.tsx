@@ -63,6 +63,7 @@ interface CompactHudViewProps {
   onSelectProfile: (id: string) => void;
   onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
   onToggleQuest: (questId: number) => void;
+  onSetQuestsCompleted: (questIds: number[], completed: boolean) => void;
   onToggleStep: (stepId: string) => void;
   onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
   onToggleAchievement: (achId: string) => void;
@@ -86,6 +87,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   onChangeOpacity,
   onChangeGuideFocus,
   onToggleQuest,
+  onSetQuestsCompleted,
   onToggleStep,
   onSetStepsCompleted,
   onToggleAchievement,
@@ -846,7 +848,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
                 <GanymedeLivePlayer
                   guideId={guideFocus.guideId}
-                  initialStepIndex={guideFocus.stepIndex}
+                  onSetQuestsCompleted={onSetQuestsCompleted}
                   profile={profile}
                   mode={isMicro ? 'micro' : 'hud'}
                   autoChainTravel={autoChainTravel}

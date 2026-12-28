@@ -10,9 +10,11 @@ interface CoordChipProps {
   label?: string;
   onTravel: (x: number, y: number, label?: string) => void;
   compact?: boolean;
+  /** Faux hors du Monde des Douze : le Zaap le plus proche y serait celui d'un autre monde. */
+  showZaap?: boolean;
 }
 
-export const CoordChip: React.FC<CoordChipProps> = ({ x, y, label, onTravel, compact }) => {
+export const CoordChip: React.FC<CoordChipProps> = ({ x, y, label, onTravel, compact, showZaap = true }) => {
   const { zaap, distance } = findNearestZaap(x, y);
 
   return (
@@ -25,12 +27,14 @@ export const CoordChip: React.FC<CoordChipProps> = ({ x, y, label, onTravel, com
             <span>Auto-Travel : /travel {x} {y}</span>
           </div>
           {label && <div style={{ color: '#fff', fontSize: 10.5, fontWeight: 600 }}>{label}</div>}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--kg-text-muted)', fontSize: 10 }}>
-            <Compass size={10} style={{ color: 'var(--kg-secondary)' }} />
-            <span>
-              Zaap : <strong style={{ color: '#d1fae5' }}>{zaap.name}</strong> [{zaap.x},{zaap.y}] (~{distance} maps)
-            </span>
-          </div>
+          {showZaap && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--kg-text-muted)', fontSize: 10 }}>
+              <Compass size={10} style={{ color: 'var(--kg-secondary)' }} />
+              <span>
+                Zaap : <strong style={{ color: '#d1fae5' }}>{zaap.name}</strong> [{zaap.x},{zaap.y}] (~{distance} maps)
+              </span>
+            </div>
+          )}
         </div>
       }
     >

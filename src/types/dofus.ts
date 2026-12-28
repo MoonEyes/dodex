@@ -169,7 +169,7 @@ export type GuideProvider = 'ganymede' | 'tougli' | 'dodex';
 export type ActiveGuideFocus =
   | { kind: 'roadmap'; roadmapId: string; questId?: number }
   | { kind: 'category'; categoryId: number; categoryName: string; questId?: number }
-  | { kind: 'ganymede'; guideId: number; guideName?: string; stepIndex?: number }
+  | { kind: 'ganymede'; guideId: number; guideName?: string }
   | { kind: 'tougli'; slug: string; title?: string; questId?: number }
   | { kind: 'custom'; customGuideId: string };
 

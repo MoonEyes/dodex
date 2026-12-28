@@ -10,7 +10,10 @@ interface GanymedeRichContentProps {
   compact?: boolean;
   onToggleTask: (taskKey: string) => void;
   onTravel: (x: number, y: number, label?: string) => void;
-  onJumpGuideStep: (guideId: number, stepNumber: number, guideName?: string) => void;
+  onJumpGuideStep: (guideId: number, stepNumber: number, guideName?: string, label?: string) => void;
+  /** Numéro de quête Ganymède → numéro DofusDB. */
+  questIds?: Map<number, number>;
+  onCopy?: (text: string) => void;
   onOpenQuest?: (dofusdbId: number) => void;
   onClickItemTag?: (name: string, dofusdbId?: number, iconUrl?: string) => void;
   onOpenImage?: (url: string, alt?: string) => void;
@@ -55,6 +58,8 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
   onToggleTask,
   onTravel,
   onJumpGuideStep,
+  questIds,
+  onCopy,
   onOpenQuest,
   onClickItemTag,
   onOpenImage,
@@ -73,7 +78,7 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
     if (node.nodeType === Node.TEXT_NODE) {
       const txt = node.textContent || '';
       if (!txt) return null;
-      return <RichInlineText key={key} text={txt} onTravel={onTravel} />;
+      return <RichInlineText key={key} text={txt} onTravel={onTravel} onCopy={onCopy} />;
     }
 
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -85,7 +90,7 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
     if (dataType === 'quest-block' || el.classList.contains('quest-block')) {
       const status = (el.getAttribute('status') || 'in_progress').toLowerCase();
       const questName = el.getAttribute('questname') || el.getAttribute('title') || '';
-      const rawId = Number(el.getAttribute('dofusdbid') || el.getAttribute('data-id') || 0);
+      const rawId = Number(el.getAttribute('dofusdbid') || 0) || questIds?.get(Number(el.getAttribute('questid'))) || 0;
       const children = Array.from(el.childNodes).map((c, i) => renderNode(c, `${key}-qb-${i}`));
       return (
         <div key={key} className={`gany-qblock gany-qblock--${status}`}>
@@ -96,8 +101,8 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
                 <button
                   type="button"
                   className="gany-qblock-title"
-                  onClick={() => rawId > 0 && onOpenQuest?.(rawId)}
-                  style={{ cursor: rawId > 0 && onOpenQuest ? 'pointer' : 'default' }}
+                  title={rawId > 0 && onOpenQuest ? 'Voir la fiche de la quête' : 'Copier le nom'}
+                  onClick={() => (rawId > 0 && onOpenQuest ? onOpenQuest(rawId) : onCopy?.(questName))}
                 >
                   {questName}
                 </button>
@@ -159,7 +164,7 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
           title={guideId > 0 ? `Ouvrir ${guideName || `Guide #${guideId}`} à l'étape ${stepNumber}` : `Sauter à l'étape ${stepNumber}`}
           onClick={(e) => {
             e.stopPropagation();
-            onJumpGuideStep(guideId, stepNumber, guideName || undefined);
+            onJumpGuideStep(guideId, stepNumber, guideName || undefined, label);
           }}
         >
           <Compass size={12} style={{ color: 'var(--kg-accent)', flexShrink: 0 }} />
@@ -182,9 +187,9 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
           title={
             tType === 'item'
               ? `${name} — cliquer pour ajouter au Panier HDV / copier`
-              : tType === 'quest' && dofusdbId > 0
+              : tType === 'quest' && dofusdbId > 0 && onOpenQuest
                 ? `${name} — voir la fiche DofusDB`
-                : name
+                : `${name} — copier le nom`
           }
           onClick={(e) => {
             e.stopPropagation();
@@ -192,6 +197,8 @@ export const GanymedeRichContent: React.FC<GanymedeRichContentProps> = ({
               onOpenQuest(dofusdbId);
             } else if (tType === 'item' && onClickItemTag) {
               onClickItemTag(name, dofusdbId || undefined, imgUrl || undefined);
+            } else {
+              onCopy?.(name);
             }
           }}
         >

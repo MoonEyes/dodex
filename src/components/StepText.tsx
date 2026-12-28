@@ -5,6 +5,8 @@ import './StepText.css';
 interface RichInlineTextProps {
   text: string;
   onTravel?: (x: number, y: number, label?: string) => void;
+  /** Rend les repères [zaap:x,y] cliquables : la commande /zaap est copiée. */
+  onCopy?: (text: string) => void;
 }
 
 /**
@@ -12,9 +14,9 @@ interface RichInlineTextProps {
  * - Chaque coordonnée [x,y] devient une puce cliquable /travel inline
  * - Chaque réponse de dialogue « ... » est mise en valeur en cyan lisible
  */
-export const RichInlineText: React.FC<RichInlineTextProps> = ({ text, onTravel }) => {
+export const RichInlineText: React.FC<RichInlineTextProps> = ({ text, onTravel, onCopy }) => {
   if (!text) return null;
-  const tokenRe = /(\[-?\d{1,3}\s*,\s*-?\d{1,3}\]|«[^»]{1,120}»)/g;
+  const tokenRe = /(\[\s*zaap\s*:\s*-?\d{1,3}\s*,\s*-?\d{1,3}\s*\]|\[-?\d{1,3}\s*,\s*-?\d{1,3}\]|«[^»]{1,120}»)/g;
   const parts = text.split(tokenRe);
   if (parts.length === 1) return <>{text}</>;
 
@@ -22,6 +24,28 @@ export const RichInlineText: React.FC<RichInlineTextProps> = ({ text, onTravel }
     <>
       {parts.map((part, idx) => {
         if (!part) return null;
+        const zaap = part.match(/^\[\s*zaap\s*:\s*(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]$/i);
+        if (zaap) {
+          const command = `/zaap ${zaap[1]} ${zaap[2]}`;
+          return onCopy ? (
+            <button
+              key={idx}
+              type="button"
+              className="gany-inline-coord font-mono-coord"
+              title={`Copier ${command}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy(command);
+              }}
+            >
+              Zaap [{zaap[1]},{zaap[2]}]
+            </button>
+          ) : (
+            <span key={idx} className="gany-inline-coord font-mono-coord">
+              Zaap [{zaap[1]},{zaap[2]}]
+            </span>
+          );
+        }
         const coordMatch = part.match(/^\[(-?\d{1,3})\s*,\s*(-?\d{1,3})\]$/);
         if (coordMatch) {
           const x = Number(coordMatch[1]);

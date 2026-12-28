@@ -19,6 +19,8 @@ import {
 import { findNearestZaap } from '../data/zaaps';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { addItemsToShoppingList } from '../services/shoppingList';
+import { ganymedePosition, ganymedeQuestIds, questsEndedBy } from '../utils/ganymedeGuide';
+import { markClipboardSelfWrite } from '../hooks/useSmartClipboard';
 import { CoordChip } from './CoordChip';
 import { GanymedeRichContent } from './GanymedeRichContent';
 import { HintBubbleOverlay } from './HintBubbleOverlay';
@@ -307,13 +309,13 @@ export const GanymedeCatalogBrowser: React.FC<GanymedeCatalogBrowserProps> = ({
 
 interface GanymedeLivePlayerProps {
   guideId: number;
-  initialStepIndex?: number;
   profile: CharacterProfile;
   mode: 'full' | 'hud' | 'micro';
   autoChainTravel?: boolean;
   onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onOpenLiveQuest?: (questId: number) => void;
+  onSetQuestsCompleted?: (questIds: number[], completed: boolean) => void;
   onFollowInHud?: (focus: ActiveGuideFocus) => void;
   onOpenExternal?: (url: string) => void;
   onBrowseCatalog?: () => void;
@@ -321,13 +323,13 @@ interface GanymedeLivePlayerProps {
 
 export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
   guideId,
-  initialStepIndex,
   profile,
   mode,
   autoChainTravel = false,
   onChangeGuideFocus,
   onTravel,
   onOpenLiveQuest,
+  onSetQuestsCompleted,
   onFollowInHud,
   onOpenExternal,
   onBrowseCatalog,
@@ -335,6 +337,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
   const [guide, setGuide] = useState<GanymedeGuideDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [stepSearch, setStepSearch] = useState('');
   const [stepInput, setStepInput] = useState('');
   const [historyStack, setHistoryStack] = useState<Array<{ guideId: number; guideName: string; stepIndex: number }>>([]);
@@ -371,14 +374,6 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
       .then((detail) => {
         if (!alive) return;
         setGuide(detail);
-        if (typeof initialStepIndex === 'number' && initialStepIndex >= 0 && initialStepIndex < detail.steps.length) {
-          setProgress(
-            saveGanymedeGuideProgress(profile.id, guideId, (prev) => ({
-              ...prev,
-              currentStepIndex: initialStepIndex,
-            }))
-          );
-        }
       })
       .catch(() => {
         if (alive) {
@@ -392,14 +387,17 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
     return () => {
       alive = false;
     };
-  }, [guideId, initialStepIndex, profile.id]);
+  }, [guideId, attempt]);
 
   const totalSteps = guide?.steps.length || 0;
   const safeIdx = totalSteps > 0 ? Math.min(Math.max(0, progress.currentStepIndex), totalSteps - 1) : 0;
   const activeStep = guide?.steps[safeIdx] || null;
   const doneSet = useMemo(() => new Set(progress.doneStepIds), [progress.doneStepIds]);
   const isStepDone = activeStep ? doneSet.has(activeStep.id) : false;
-  const pct = totalSteps > 0 ? Math.round((progress.doneStepIds.length / totalSteps) * 100) : 0;
+  // Une étape retirée du guide depuis ne compte plus : sinon la barre peut dépasser 100 %.
+  const doneCount = useMemo(() => guide?.steps.filter((s) => doneSet.has(s.id)).length || 0, [guide, doneSet]);
+  const pct = totalSteps > 0 ? Math.round((doneCount / totalSteps) * 100) : 0;
+  const questIds = useMemo(() => ganymedeQuestIds(guide?.steps || []), [guide]);
 
   useEffect(() => {
     setStepInput(String(safeIdx + 1));
@@ -420,10 +418,8 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
       }));
       setProgress(updated);
       if (triggerAutoTravel) {
-        const target = guide.steps[clamped];
-        if (target && (target.pos_x !== 0 || target.pos_y !== 0 || target.map)) {
-          onTravel(target.pos_x, target.pos_y, target.map || `Étape ${clamped + 1}`);
-        }
+        const target = ganymedePosition(guide.steps[clamped]);
+        if (target) onTravel(target.x, target.y, target.world);
       }
     },
     [guide, guideId, profile.id, onTravel]
@@ -445,14 +441,24 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
         };
       });
       setProgress(updated);
+      // La quête terminée par l'étape suit la case ; décocher l'étape la rouvre,
+      // sauf si une autre étape validée la termine aussi.
+      let ended = questsEndedBy(activeStep, questIds);
+      if (alreadyDone && ended.length > 0) {
+        const still = new Set(
+          guide.steps
+            .filter((s) => s.id !== activeStep.id && doneSet.has(s.id))
+            .flatMap((s) => questsEndedBy(s, questIds))
+        );
+        ended = ended.filter((id) => !still.has(id));
+      }
+      if (ended.length > 0) onSetQuestsCompleted?.(ended, !alreadyDone);
       if (advance && !alreadyDone && nextIdx !== safeIdx && effectiveAutoChain) {
-        const nextStep = guide.steps[nextIdx];
-        if (nextStep && (nextStep.pos_x !== 0 || nextStep.pos_y !== 0)) {
-          onTravel(nextStep.pos_x, nextStep.pos_y, nextStep.map || `Étape ${nextIdx + 1}`);
-        }
+        const next = ganymedePosition(guide.steps[nextIdx]);
+        if (next) onTravel(next.x, next.y, next.world);
       }
     },
-    [guide, activeStep, doneSet, safeIdx, profile.id, guideId, effectiveAutoChain, onTravel]
+    [guide, activeStep, doneSet, questIds, safeIdx, profile.id, guideId, effectiveAutoChain, onTravel, onSetQuestsCompleted]
   );
 
   const handleToggleTask = useCallback(
@@ -472,7 +478,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
   );
 
   const handleJumpGuideStep = useCallback(
-    (targetGuideId: number, stepNumber: number, targetGuideName?: string) => {
+    (targetGuideId: number, stepNumber: number, targetGuideName?: string, label?: string) => {
       const targetIdx = Math.max(0, stepNumber - 1);
       if (!targetGuideId || targetGuideId === guideId) {
         goToStep(targetIdx, false);
@@ -484,26 +490,27 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
           { guideId: guide.id, guideName: guide.name, stepIndex: safeIdx },
         ]);
       }
+      // L'étape visée s'écrit dans la progression, une seule fois : rangée avec le guide affiché,
+      // elle ramenait à ce saut à chaque redémarrage. Un lien vers « le guide », sans étape citée,
+      // reprend là où on s'était arrêté.
+      if (targetIdx > 0 || /[ée]tape/i.test(label || '')) {
+        saveGanymedeGuideProgress(profile.id, targetGuideId, (prev) => ({ ...prev, currentStepIndex: targetIdx }));
+      }
       onChangeGuideFocus({
         kind: 'ganymede',
         guideId: targetGuideId,
         guideName: targetGuideName || `Guide #${targetGuideId}`,
-        stepIndex: targetIdx,
       });
     },
-    [guide, guideId, safeIdx, goToStep, onChangeGuideFocus]
+    [profile.id, guide, guideId, safeIdx, goToStep, onChangeGuideFocus]
   );
 
   const handlePopHistory = () => {
     const last = historyStack[historyStack.length - 1];
     if (!last) return;
     setHistoryStack((prev) => prev.slice(0, -1));
-    onChangeGuideFocus({
-      kind: 'ganymede',
-      guideId: last.guideId,
-      guideName: last.guideName,
-      stepIndex: last.stepIndex,
-    });
+    saveGanymedeGuideProgress(profile.id, last.guideId, (prev) => ({ ...prev, currentStepIndex: last.stepIndex }));
+    onChangeGuideFocus({ kind: 'ganymede', guideId: last.guideId, guideName: last.guideName });
   };
 
   const handleClickItemTag = useCallback(
@@ -513,23 +520,33 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
         [{ itemId: dofusdbId, name, qty: 1, iconUrl }],
         guide ? `Ganymède : ${guide.name}` : 'Guide Ganymède'
       );
+      markClipboardSelfWrite(name);
       window.krosmoAPI?.copyText(name);
       flashNote(`+ Panier HDV & copié : ${name}`);
     },
     [profile.id, guide, flashNote]
   );
 
+  const handleCopy = useCallback(
+    (text: string) => {
+      markClipboardSelfWrite(text);
+      window.krosmoAPI?.copyText(text);
+      flashNote(`Copié : ${text}`);
+    },
+    [flashNote]
+  );
+
   // Global HUD shortcuts (Alt+← / Alt+→ / Alt+V / Alt+T)
   const shortcutRef = useRef<(action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void>();
   shortcutRef.current = (action) => {
-    if (!guide || !activeStep) return;
+    if (loading || !guide || !activeStep) return;
     if (action === 'prev') goToStep(safeIdx - 1, false);
     else if (action === 'next') goToStep(safeIdx + 1, false);
     else if (action === 'validate') toggleStepAndAdvance(true);
     else if (action === 'copy') {
-      const cmd = `/travel ${activeStep.pos_x} ${activeStep.pos_y}`;
-      window.krosmoAPI?.copyText(cmd);
-      flashNote(`Copié : ${cmd}`);
+      const here = ganymedePosition(activeStep);
+      if (here) handleCopy(`/travel ${here.x} ${here.y}`);
+      else flashNote('Pas de position pour cette étape');
     }
   };
   useEffect(() => {
@@ -556,16 +573,11 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, safeIdx, totalSteps, goToStep]);
 
-  const hasValidCoord = Boolean(
-    activeStep &&
-      (activeStep.pos_x !== 0 || activeStep.pos_y !== 0) &&
-      (!activeStep.map || /douze|amakna|astrub|bonta|brakmar|frigost|pandala|sufokia|otoma/i.test(activeStep.map) || activeStep.map === 'Incarnam')
+  const position = useMemo(() => ganymedePosition(activeStep), [activeStep]);
+  const nearestZaapInfo = useMemo(
+    () => (position?.mainWorld ? findNearestZaap(position.x, position.y) : null),
+    [position]
   );
-  const nearestZaapInfo = useMemo(() => {
-    if (!activeStep || !hasValidCoord) return null;
-    if (activeStep.map && activeStep.map.toLowerCase() === 'incarnam') return null;
-    return findNearestZaap(activeStep.pos_x, activeStep.pos_y);
-  }, [activeStep, hasValidCoord]);
 
   const filteredSteps = useMemo(() => {
     if (!guide) return [];
@@ -594,6 +606,21 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
     return (
       <div className="dofus-panel" style={{ padding: 18, textAlign: 'center', fontSize: 12, color: '#fca5a5' }}>
         {error || 'Guide introuvable.'}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+          <button type="button" className="dofus-btn" onClick={() => setAttempt((n) => n + 1)}>
+            Réessayer
+          </button>
+          {historyStack.length > 0 && (
+            <button type="button" className="dofus-btn" onClick={handlePopHistory}>
+              <ArrowLeft size={12} /> Retour : {historyStack[historyStack.length - 1].guideName}
+            </button>
+          )}
+          {onBrowseCatalog && (
+            <button type="button" className="dofus-btn" onClick={onBrowseCatalog}>
+              Tous les guides
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -628,13 +655,13 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--kg-accent)' }}>
               Ét. {safeIdx + 1}/{totalSteps}
             </span>
-            {activeStep.map && (
-              <span style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>· {activeStep.map}</span>
+            {position && (
+              <span style={{ fontSize: 9.5, color: 'var(--kg-text-muted)' }}>· {position.world}</span>
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            {hasValidCoord && (
-              <CoordChip x={activeStep.pos_x} y={activeStep.pos_y} onTravel={onTravel} compact />
+            {position && (
+              <CoordChip x={position.x} y={position.y} onTravel={onTravel} showZaap={position.mainWorld} compact />
             )}
             {nearestZaapInfo && nearestZaapInfo.distance > 0 && (
               <button
@@ -676,6 +703,8 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             onToggleTask={handleToggleTask}
             onTravel={onTravel}
             onJumpGuideStep={handleJumpGuideStep}
+            questIds={questIds}
+            onCopy={handleCopy}
             onOpenQuest={onOpenLiveQuest}
             onClickItemTag={handleClickItemTag}
             onOpenImage={(url, alt) => setLightboxImg({ url, alt })}
@@ -697,7 +726,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
               </strong>
               {summarizeGanymedeStep(guide.steps[safeIdx + 1], safeIdx + 1)}
             </span>
-            {(guide.steps[safeIdx + 1].pos_x !== 0 || guide.steps[safeIdx + 1].pos_y !== 0) && (
+            {ganymedePosition(guide.steps[safeIdx + 1]) && (
               <span className="font-mono-coord" style={{ fontSize: 9.5, color: 'var(--kg-accent)', flexShrink: 0 }}>
                 [{guide.steps[safeIdx + 1].pos_x},{guide.steps[safeIdx + 1].pos_y}]
               </span>
@@ -748,7 +777,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             images={[lightboxImg]}
             initialIndex={0}
             title={guide.name}
-            coords={hasValidCoord ? [{ x: activeStep.pos_x, y: activeStep.pos_y }] : []}
+            coords={position ? [{ x: position.x, y: position.y }] : []}
             onTravel={onTravel}
             onClose={() => setLightboxImg(null)}
           />
@@ -766,7 +795,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
       <div className="dofus-panel guides-chain-sticky" style={{ padding: 11, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
-            Étapes ({progress.doneStepIds.length}/{totalSteps})
+            Étapes ({doneCount}/{totalSteps})
           </span>
           <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--kg-accent)' }}>
             {pct}%
@@ -836,7 +865,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
                     {summary}
                   </span>
                 </div>
-                {(st.pos_x !== 0 || st.pos_y !== 0) && (
+                {ganymedePosition(st) && (
                   <span className="font-mono-coord" style={{ fontSize: 9.5, color: 'var(--kg-accent)', flexShrink: 0 }}>
                     [{st.pos_x},{st.pos_y}]
                   </span>
@@ -888,7 +917,6 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
                     kind: 'ganymede',
                     guideId: guide.id,
                     guideName: guide.name,
-                    stepIndex: safeIdx,
                   })
                 }
               >
@@ -948,9 +976,9 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
                 <span>/ {totalSteps}</span>
               </form>
 
-              {activeStep.map && (
+              {position && (
                 <span className="dofus-badge" style={{ fontSize: 10.5 }}>
-                  <Navigation size={10} /> {activeStep.map}
+                  <Navigation size={10} /> {position.world}
                 </span>
               )}
             </div>
@@ -977,9 +1005,9 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
           </div>
 
           {/* GPS & Nearest Zaap Bar */}
-          {hasValidCoord && (
+          {position && (
             <div className="gany-gps-strip">
-              <CoordChip x={activeStep.pos_x} y={activeStep.pos_y} label={activeStep.map || undefined} onTravel={onTravel} />
+              <CoordChip x={position.x} y={position.y} label={position.world} onTravel={onTravel} showZaap={position.mainWorld} />
               {nearestZaapInfo && (
                 nearestZaapInfo.distance === 0 ? (
                   <span className="gany-walk-pill">
@@ -1016,6 +1044,8 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             onToggleTask={handleToggleTask}
             onTravel={onTravel}
             onJumpGuideStep={handleJumpGuideStep}
+            questIds={questIds}
+            onCopy={handleCopy}
             onOpenQuest={onOpenLiveQuest}
             onClickItemTag={handleClickItemTag}
             onOpenImage={(url, alt) => setLightboxImg({ url, alt })}
@@ -1116,7 +1146,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
                       {summarizeGanymedeStep(nextSt, targetIdx)}
                     </span>
                   </span>
-                  {(nextSt.pos_x !== 0 || nextSt.pos_y !== 0) && (
+                  {ganymedePosition(nextSt) && (
                     <span className="font-mono-coord" style={{ fontSize: 10, color: 'var(--kg-accent)', flexShrink: 0 }}>
                       [{nextSt.pos_x},{nextSt.pos_y}]
                     </span>
@@ -1133,7 +1163,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             <kbd>←</kbd> <kbd>→</kbd> Changer d&apos;étape · Cliquer une coordonnée copie et envoie <code>/travel</code>
           </span>
           <span className="tabular-nums" style={{ color: 'var(--kg-text-muted)', fontWeight: 700 }}>
-            Progression : {progress.doneStepIds.length}/{totalSteps} ({pct}%)
+            Progression : {doneCount}/{totalSteps} ({pct}%)
           </span>
         </div>
       </div>
@@ -1143,7 +1173,7 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
           images={[lightboxImg]}
           initialIndex={0}
           title={`${guide.name} — Étape ${safeIdx + 1}`}
-          coords={hasValidCoord ? [{ x: activeStep.pos_x, y: activeStep.pos_y }] : []}
+          coords={position ? [{ x: position.x, y: position.y }] : []}
           onTravel={onTravel}
           onClose={() => setLightboxImg(null)}
         />

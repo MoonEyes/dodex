@@ -680,7 +680,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
           {guideFocus.kind === 'ganymede' ? (
             <GanymedeLivePlayer
               guideId={guideFocus.guideId}
-              initialStepIndex={guideFocus.stepIndex}
+              onSetQuestsCompleted={onSetQuestsCompleted}
               profile={profile}
               mode="full"
               onChangeGuideFocus={onChangeGuideFocus}

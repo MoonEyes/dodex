@@ -24,6 +24,8 @@ interface SplitSideDrawerProps {
   customGuides?: CustomGuide[];
   onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
   onToggleQuest: (questId: number) => void;
+  onSetQuestsCompleted: (questIds: number[], completed: boolean) => void;
+  onOpenLiveQuest: (questId: number) => void;
   onToggleAchievement: (achievementId: string) => void;
   onToggleStep: (stepId: string) => void;
   onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
@@ -40,6 +42,8 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   guideFocus,
   onChangeGuideFocus,
   onToggleQuest,
+  onSetQuestsCompleted,
+  onOpenLiveQuest,
   onToggleAchievement,
   onToggleStep,
   onSetStepsCompleted,
@@ -252,7 +256,8 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
             </div>
             <GanymedeLivePlayer
               guideId={guideFocus.guideId}
-              initialStepIndex={guideFocus.stepIndex}
+              onSetQuestsCompleted={onSetQuestsCompleted}
+              onOpenLiveQuest={onOpenLiveQuest}
               profile={profile}
               mode="hud"
               onChangeGuideFocus={onChangeGuideFocus}

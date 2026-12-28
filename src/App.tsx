@@ -57,6 +57,7 @@ export function App() {
     updateProfile,
     createProfile,
     toggleQuestCompleted,
+    setQuestsCompleted,
     setStepsCompleted,
     toggleStepCompleted,
     toggleAchievement,
@@ -466,6 +467,7 @@ export function App() {
             }
           }}
           onToggleQuest={toggleQuestCompleted}
+          onSetQuestsCompleted={setQuestsCompleted}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}
           onToggleAchievement={toggleAchievement}
@@ -675,6 +677,8 @@ export function App() {
               }
             }}
             onToggleQuest={toggleQuestCompleted}
+            onSetQuestsCompleted={setQuestsCompleted}
+            onOpenLiveQuest={(id) => setLiveQuestModal({ id })}
             onToggleAchievement={toggleAchievement}
             onToggleStep={toggleStepCompleted}
             onSetStepsCompleted={setStepsCompleted}
