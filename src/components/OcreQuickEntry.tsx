@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { normalize } from '../services/captureImport';
 import type { OcreMonsterEntry } from '../services/dofusdb';
+import type { OcreCountsSetter } from '../hooks/useOcreCounts';
 import { type OcreCounts, setCount, suggestMonsters } from '../services/ocre';
 
 interface OcreQuickEntryProps {
   monsters: OcreMonsterEntry[];
   counts: OcreCounts;
-  setCounts: (change: (previous: OcreCounts) => OcreCounts) => void;
+  setCounts: OcreCountsSetter;
 }
 
 /** Début du nom puis Entrée pour ajouter, Maj + Entrée pour retirer. */
@@ -18,8 +19,15 @@ export const OcreQuickEntry: React.FC<OcreQuickEntryProps> = ({ monsters, counts
 
   const change = (m: OcreMonsterEntry | undefined, delta: number) => {
     if (!m) return;
-    setCounts((prev) => setCount(prev, m.id, (prev[m.id] || 0) + delta));
-    setLast(`${delta > 0 ? 'Ajouté' : 'Retiré'} : ${m.name} (${Math.max(0, Math.min(99, (counts[m.id] || 0) + delta))})`);
+    const result = setCounts((prev) => setCount(prev, m.id, (prev[m.id] || 0) + delta));
+    if (!result.ok) {
+      // Même texte et même sélection : le joueur peut réessayer sans tout ressaisir.
+      setLast(result.message);
+      return;
+    }
+    const before = result.before[m.id] || 0;
+    const after = result.after[m.id] || 0;
+    setLast(`${before === after ? 'Quantité inchangée' : delta > 0 ? 'Ajouté' : 'Retiré'} : ${m.name} (${after})`);
     setQuery('');
     setIndex(0);
   };

@@ -47,11 +47,19 @@ import { useShoppingList } from '../services/shoppingList';
 const ALL_HUD_GUIDES = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
 const HudOcre: React.FC<{ profileId: string }> = ({ profileId }) => {
-  const { counts, setCounts } = useOcreCounts(profileId);
+  const { counts, status, relire, setCounts } = useOcreCounts(profileId);
   const { monsters, loading } = useOcreMonsters();
   if (loading) return <p style={{ fontSize: 11 }}>Chargement des monstres…</p>;
   if (!monsters.length) return <p style={{ fontSize: 11 }}>Liste indisponible : vérifie ta connexion puis rouvre cet onglet.</p>;
-  return <OcreQuickEntry monsters={monsters} counts={counts} setCounts={setCounts} />;
+  return <>
+    {status !== 'ok' && <div role="status" style={{ fontSize: 11 }}>
+      <p>{status === 'invalid' ? 'Suivi Ocre invalide, données conservées.' : 'Quantités Ocre non vérifiées : stockage indisponible.'}</p>
+      <button type="button" className="dofus-btn" onClick={relire}>Relire le suivi</button>
+    </div>}
+    <div style={{ display: status === 'ok' ? undefined : 'none' }}>
+      <OcreQuickEntry key={profileId} monsters={monsters} counts={counts} setCounts={setCounts} />
+    </div>
+  </>;
 };
 
 export type HudSubTab = 'guide' | 'search' | 'hunt' | 'boss' | 'cart' | 'stuff' | 'zaaps' | 'ocre';
