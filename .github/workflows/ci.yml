@@ -17,6 +17,26 @@ jobs:
       # d3-ts-renderer vient de GitHub et se compile à l'installation (script « prepare »).
       - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
       - run: npm ci
+      - run: npm test
       - run: npm run check:data
       - run: npx tsc --noEmit
       - run: npx vite build
+
+  # Vérifie que les sauvegardes Cloud sont inaccessibles sans leur clé, sur un vrai Postgres.
+  cloud-schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql postgresql://postgres:postgres@localhost:5432/postgres -f scripts/cloud-schema.test.sql

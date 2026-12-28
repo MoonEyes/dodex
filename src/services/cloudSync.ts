@@ -1,11 +1,14 @@
 import { AppSettings, CharacterProfile } from '../types/dofus';
 import { collectData } from '../utils/backup';
+import { deriveCloudKeys, legacySyncKey, MIN_SYNC_CODE, openData, sealData, type SealedData } from '../utils/cloudCrypto';
 
 export interface CloudConfig {
   supabaseUrl: string;
   supabaseAnonKey: string;
   syncPassphrase: string;
   lastSyncedAt?: number;
+  /** Version du Cloud dont ce PC est parti. Une autre version en ligne = un autre PC a sauvegardé. */
+  revision?: string;
 }
 
 const CLOUD_CONFIG_KEY = 'dodex_cloud_config_v1';
@@ -18,6 +21,7 @@ export function loadCloudConfig(): CloudConfig {
       supabaseAnonKey: String(parsed.supabaseAnonKey || ''),
       syncPassphrase: String(parsed.syncPassphrase || ''),
       lastSyncedAt: parsed.lastSyncedAt ? Number(parsed.lastSyncedAt) : undefined,
+      revision: parsed.revision ? String(parsed.revision) : undefined,
     };
   } catch {
     return { supabaseUrl: '', supabaseAnonKey: '', syncPassphrase: '' };
@@ -28,102 +32,132 @@ export function saveCloudConfig(cfg: CloudConfig) {
   localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hash))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+/** Ce PC est aligné sur cette version du Cloud (après un envoi ou une restauration réussis). */
+export function markSynced(revision: string) {
+  saveCloudConfig({ ...loadCloudConfig(), revision, lastSyncedAt: Date.now() });
 }
 
+/** Les données locales ne viennent plus du Cloud : le prochain envoi demandera confirmation. */
+export function forgetCloudRevision() {
+  saveCloudConfig({ ...loadCloudConfig(), revision: undefined });
+}
+
+interface RemoteSave {
+  data: any;
+  updated_at: string;
+  revision: string;
+}
+
+function connection(cfg: CloudConfig) {
+  let origin = '';
+  try {
+    const url = new URL(cfg.supabaseUrl.trim());
+    if (url.protocol === 'https:') origin = url.origin;
+  } catch {
+    // adresse vide ou mal écrite : refusée juste après
+  }
+  const anonKey = cfg.supabaseAnonKey.trim();
+  const code = cfg.syncPassphrase.trim();
+  if (!origin || !anonKey || !code) {
+    throw new Error("Renseigne l'URL Supabase (https://…), la clé Anon et ton Code Sync.");
+  }
+  return { origin, anonKey, code };
+}
+
+async function callCloud<T>(origin: string, anonKey: string, name: string, args: object): Promise<T> {
+  const res = await fetch(`${origin}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  if (res.status === 404) {
+    throw new Error('Supabase à mettre à jour : relance docs/SUPABASE_SCHEMA.sql dans SQL Editor.');
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Supabase HTTP ${res.status}${text ? ` : ${text.slice(0, 90)}` : ''}`);
+  }
+  return res.json();
+}
+
+const message = (err: unknown) => (err instanceof Error && err.message) || 'Erreur réseau Supabase';
+
+export type PushResult =
+  | { ok: true }
+  | { ok: false; error: string }
+  /** Le Cloud contient une version que ce PC ne connaît pas : rien n'a été écrit. */
+  | { ok: false; conflict: { updatedAt: string; revision: string } };
+
+/** `replaceRevision` : version du Cloud que le joueur accepte de remplacer après un conflit. */
 export async function pushCloudBackup(
   cfg: CloudConfig,
   profiles: CharacterProfile[],
-  settings: AppSettings
-): Promise<{ ok: boolean; error?: string }> {
-  const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
-  const anonKey = cfg.supabaseAnonKey.trim();
-  const pass = cfg.syncPassphrase.trim();
-  if (!baseUrl || !anonKey || pass.length < 4) {
-    return { ok: false, error: 'Renseigne URL Supabase, Clé Anon et un Code Sync (4 caractères min.).' };
-  }
-
+  settings: AppSettings,
+  replaceRevision?: string
+): Promise<PushResult> {
   try {
-    const syncKey = await sha256Hex(`dodex-v2:${pass}`);
-    const payload = {
-      sync_key: syncKey,
-      updated_at: new Date().toISOString(),
-      data: {
-        version: 2,
-        profiles,
-        settings: { ...settings, aiApiKey: '' },
-        extras: collectData(),
-      },
-    };
-
-    const res = await fetch(`${baseUrl}/rest/v1/dodex_cloud_saves?on_conflict=sync_key`, {
-      method: 'POST',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=minimal',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const txt = await res.text().catch(() => '');
-      return { ok: false, error: `Supabase HTTP ${res.status}${txt ? ` : ${txt.slice(0, 90)}` : ''}` };
+    const { origin, anonKey, code } = connection(cfg);
+    if (code.length < MIN_SYNC_CODE) {
+      return { ok: false, error: `Choisis un Code Sync d'au moins ${MIN_SYNC_CODE} caractères : il protège ta sauvegarde.` };
     }
-
-    saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
+    const keys = await deriveCloudKeys(code, origin);
+    const res = await callCloud<{ ok: boolean; revision: string; updated_at?: string }>(origin, anonKey, 'dodex_store_save', {
+      p_key: keys.syncKey,
+      p_data: await sealData({ version: 3, profiles, settings: { ...settings, aiApiKey: '' }, extras: collectData() }, keys),
+      p_expected: replaceRevision ?? cfg.revision ?? null,
+      p_legacy_key: await legacySyncKey(code),
+    });
+    if (!res.ok) return { ok: false, conflict: { updatedAt: res.updated_at || '', revision: res.revision } };
+    markSynced(res.revision);
     return { ok: true };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
+  } catch (err) {
+    return { ok: false, error: message(err) };
   }
 }
 
-export async function pullCloudBackup(cfg: CloudConfig): Promise<{
-  ok: boolean;
-  profiles?: CharacterProfile[];
-  settings?: Partial<AppSettings>;
-  extras?: Record<string, unknown>;
-  error?: string;
-}> {
-  const baseUrl = cfg.supabaseUrl.trim().replace(/\/+$/, '');
-  const anonKey = cfg.supabaseAnonKey.trim();
-  const pass = cfg.syncPassphrase.trim();
-  if (!baseUrl || !anonKey || pass.length < 4) {
-    return { ok: false, error: 'Renseigne URL Supabase, Clé Anon et ton Code Sync.' };
-  }
+export type PullResult =
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      profiles: unknown;
+      settings?: Partial<AppSettings>;
+      extras: Record<string, unknown>;
+      updatedAt: string;
+      revision: string;
+    };
 
+/** Lit la sauvegarde sans rien changer sur ce PC. */
+export async function pullCloudBackup(cfg: CloudConfig): Promise<PullResult> {
   try {
-    const syncKey = await sha256Hex(`dodex-v2:${pass}`);
-    const res = await fetch(
-      `${baseUrl}/rest/v1/dodex_cloud_saves?sync_key=eq.${encodeURIComponent(syncKey)}&select=data,updated_at&limit=1`,
-      {
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${anonKey}`,
-        },
+    const { origin, anonKey, code } = connection(cfg);
+    const load = (key: string) => callCloud<RemoteSave | null>(origin, anonKey, 'dodex_load_save', { p_key: key });
+
+    const keys = await deriveCloudKeys(code, origin);
+    let save = await load(keys.syncKey);
+    let content: any;
+    if (save) {
+      try {
+        content = await openData(save.data as SealedData, keys);
+      } catch {
+        return { ok: false, error: 'Sauvegarde Cloud abîmée : impossible de la déchiffrer.' };
       }
-    );
-
-    if (!res.ok) {
-      return { ok: false, error: `Supabase HTTP ${res.status}` };
+    } else {
+      save = await load(await legacySyncKey(code));
+      content = save?.data;
     }
+    if (!save || !content?.profiles) return { ok: false, error: 'Aucune sauvegarde trouvée pour ce Code Sync.' };
 
-    const rows = (await res.json()) as { data?: any }[];
-    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]?.data?.profiles) {
-      return { ok: false, error: 'Aucune sauvegarde trouvée pour ce Code Sync.' };
-    }
-
-    const { profiles, settings, extras } = rows[0].data;
-    saveCloudConfig({ ...cfg, lastSyncedAt: Date.now() });
-    return { ok: true, profiles, settings, extras: extras && typeof extras === 'object' ? extras : {} };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || 'Erreur réseau Supabase' };
+    const { profiles, settings, extras } = content;
+    return {
+      ok: true,
+      profiles,
+      settings,
+      extras: extras && typeof extras === 'object' ? extras : {},
+      updatedAt: save.updated_at,
+      revision: save.revision,
+    };
+  } catch (err) {
+    return { ok: false, error: message(err) };
   }
 }
 
