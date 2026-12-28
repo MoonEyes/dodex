@@ -516,7 +516,7 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // =========================================================================
   if (mode === 'hud') {
     const missingPrereqs = walkthrough.prerequisites.filter(
-      (p) => !p.id || !profile.completedQuestIds.includes(p.id)
+      (group) => !group.anyOf.some((p) => p.id && profile.completedQuestIds.includes(p.id))
     );
 
     return (
@@ -605,27 +605,52 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
           </div>
         )}
 
-        {/* Clickable Missing Prerequisites */}
-        {missingPrereqs.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-            {missingPrereqs.slice(0, 4).map((p, idx) => (
-              <button
-                key={idx}
-                type="button"
-                disabled={!p.id || !onSelectPrerequisiteQuest}
-                onClick={() => p.id && onSelectPrerequisiteQuest?.(p.id)}
+        {/* Clickable Missing Prerequisites & Non-Quest Criteria (Level, Alignment, etc.) */}
+        {(missingPrereqs.length > 0 || (walkthrough.otherCriteria && walkthrough.otherCriteria.length > 0)) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
+            {walkthrough.otherCriteria?.map((c, idx) => (
+              <span
+                key={`oc-${idx}`}
                 style={{
-                  fontSize: 9.5,
-                  padding: '2px 7px',
+                  fontSize: 9.2,
+                  fontWeight: 700,
+                  padding: '2px 6.5px',
                   borderRadius: 6,
-                  border: '1px solid rgba(251,191,36,0.24)',
-                  background: 'rgba(251,191,36,0.06)',
-                  color: '#fef3c7',
-                  cursor: p.id && onSelectPrerequisiteQuest ? 'pointer' : 'default',
+                  border: '1px solid color-mix(in srgb, var(--kg-accent) 32%, transparent)',
+                  background: 'color-mix(in srgb, var(--kg-accent) 10%, rgba(0,0,0,0.4))',
+                  color: 'var(--kg-highlight, #fde68a)',
                 }}
               >
-                ○ {p.name}
-              </button>
+                {c.label}
+              </span>
+            ))}
+            {missingPrereqs.slice(0, 4).map((group, groupIdx) => (
+              <div key={groupIdx} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 3, flexBasis: group.anyOf.length > 1 ? '100%' : undefined }}>
+                {group.anyOf.length > 1 && <span style={{ fontSize: 9.5, color: '#fde68a' }}>L'une de ces quêtes :</span>}
+                {group.anyOf.slice(0, 4).map((p, idx) => (
+                  <React.Fragment key={idx}>
+                    {idx > 0 && <span style={{ fontSize: 9.5, color: '#fde68a' }}>ou</span>}
+                    <button
+                      type="button"
+                      disabled={!p.id || !onSelectPrerequisiteQuest}
+                      onClick={() => p.id && onSelectPrerequisiteQuest?.(p.id)}
+                      style={{
+                        fontSize: 9.5,
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                        border: '1px solid rgba(251,191,36,0.24)',
+                        background: 'rgba(251,191,36,0.06)',
+                        color: '#fef3c7',
+                        cursor: p.id && onSelectPrerequisiteQuest ? 'pointer' : 'default',
+                      }}
+                    >
+                      ○ {p.name}
+                    </button>
+                  </React.Fragment>
+                ))}
+                {group.anyOf.length > 4 && <span style={{ fontSize: 9.5, color: '#fde68a' }}>… (+{group.anyOf.length - 4})</span>}
+                {group.orOther && <span style={{ fontSize: 9.5, color: '#fde68a' }}>ou une autre condition</span>}
+              </div>
             ))}
           </div>
         )}
@@ -1018,9 +1043,11 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
   // FULL MODE (Ganymède Focus Reader by default + Toggleable Full List View)
   // =========================================================================
   const links = walkthrough.questId > 0 ? buildVerifiedGuideLinks(walkthrough.name, walkthrough.questId, walkthrough.dplnSlug) : [];
-  const missingPrereqsCount = walkthrough.prerequisites.filter(
-    (p) => !p.id || !profile.completedQuestIds.includes(p.id)
-  ).length;
+  const missingPrereqs = walkthrough.prerequisites.filter(
+    (group) => !group.anyOf.some((p) => p.id && profile.completedQuestIds.includes(p.id))
+  );
+  const missingPrereqsCount = missingPrereqs.length;
+  const otherCriteria = walkthrough.otherCriteria || [];
 
   const handleAddStepItemsToCart = (obj: WalkthroughObjectiveNode) => {
     if (obj.items.length === 0) return;
@@ -1138,6 +1165,95 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
         </div>
       </div>
 
+      {/* Always-visible compact Prerequisites & Requirements strip when missing prereqs or criteria exist */}
+      {!showPrepDrawer && (missingPrereqs.length > 0 || otherCriteria.length > 0) && (
+        <div
+          className="anim-fade-up"
+          style={{
+            padding: '8px 11px',
+            borderRadius: 11,
+            background:
+              'linear-gradient(135deg, color-mix(in srgb, var(--kg-accent) 9%, rgba(0,0,0,0.5)), rgba(10, 9, 14, 0.72))',
+            border: '1px solid color-mix(in srgb, var(--kg-accent) 28%, rgba(255,255,255,0.08))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--kg-accent)' }}>
+              <AlertTriangle size={11.5} />
+              Prérequis de lancement
+              {missingPrereqsCount > 0 ? ` (${missingPrereqsCount} manquant${missingPrereqsCount > 1 ? 's' : ''})` : ''}
+            </span>
+            {otherCriteria.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                {otherCriteria.map((c, idx) => (
+                  <span
+                    key={`oc-full-${idx}`}
+                    className="dofus-badge"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: 'var(--kg-highlight, #fde68a)',
+                      borderColor: 'color-mix(in srgb, var(--kg-accent) 34%, transparent)',
+                      background: 'color-mix(in srgb, var(--kg-accent) 11%, rgba(0,0,0,0.4))',
+                    }}
+                  >
+                    {c.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {missingPrereqs.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+              {missingPrereqs.map((group, groupIdx) => (
+                <div
+                  key={groupIdx}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 5,
+                    fontSize: 10.5,
+                    flexBasis: group.anyOf.length > 1 ? '100%' : undefined,
+                  }}
+                >
+                  {group.anyOf.length > 1 && (
+                    <span style={{ color: 'var(--kg-text-muted)', fontWeight: 600 }}>L&apos;une de ces quêtes :</span>
+                  )}
+                  {group.anyOf.map((p, idx) => (
+                    <React.Fragment key={idx}>
+                      {idx > 0 && <span style={{ color: 'var(--kg-text-dim)', fontWeight: 700 }}>ou</span>}
+                      <button
+                        type="button"
+                        disabled={!p.id || !onSelectPrerequisiteQuest}
+                        onClick={() => p.id && onSelectPrerequisiteQuest?.(p.id)}
+                        className="dofus-badge"
+                        style={{
+                          cursor: p.id && onSelectPrerequisiteQuest ? 'pointer' : 'default',
+                          fontSize: 10.5,
+                          borderColor: 'rgba(251, 191, 36, 0.34)',
+                          background: 'rgba(251, 191, 36, 0.08)',
+                          color: '#fef3c7',
+                        }}
+                      >
+                        ○ {p.name}
+                        {p.level ? ` (Niv. ${p.level})` : ''}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                  {group.orOther && (
+                    <span style={{ color: 'var(--kg-text-muted)', fontStyle: 'italic' }}>ou une autre condition</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Collapsible Prep Items & Prerequisites Drawer (zero clutter unless needed!) */}
       {showPrepDrawer && (walkthrough.prepItems.length > 0 || walkthrough.prerequisites.length > 0) && (
         <div className="anim-fade-up" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
@@ -1181,23 +1297,35 @@ export const QuestStepGuidePanel: React.FC<QuestStepGuidePanelProps> = ({
                 Prérequis de la quête
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                {walkthrough.prerequisites.map((p, idx) => {
-                  const pDone = Boolean(p.id && profile.completedQuestIds.includes(p.id));
+                {walkthrough.prerequisites.map((group, groupIdx) => {
+                  const isDone = (id?: number) => Boolean(id && profile.completedQuestIds.includes(id));
+                  const groupDone = group.anyOf.some((p) => isDone(p.id));
                   return (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={!p.id || !onSelectPrerequisiteQuest}
-                      onClick={() => p.id && onSelectPrerequisiteQuest?.(p.id)}
-                      className={`dofus-badge ${pDone ? 'dofus-badge-green' : ''}`}
-                      style={{
-                        cursor: p.id && onSelectPrerequisiteQuest ? 'pointer' : 'default',
-                        fontSize: 10.5,
-                      }}
-                    >
-                      {pDone ? '✓ ' : '○ '}
-                      {p.name}
-                    </button>
+                    <div key={groupIdx} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, fontSize: 10.5, flexBasis: group.anyOf.length > 1 ? '100%' : undefined }}>
+                      {group.anyOf.length > 1 && <span>{groupDone ? '✓ ' : ''}L'une de ces quêtes :</span>}
+                      {group.anyOf.map((p, idx) => {
+                        const pDone = isDone(p.id);
+                        return (
+                          <React.Fragment key={idx}>
+                            {idx > 0 && <span>ou</span>}
+                            <button
+                              type="button"
+                              disabled={!p.id || !onSelectPrerequisiteQuest}
+                              onClick={() => p.id && onSelectPrerequisiteQuest?.(p.id)}
+                              className={`dofus-badge ${pDone ? 'dofus-badge-green' : ''}`}
+                              style={{
+                                cursor: p.id && onSelectPrerequisiteQuest ? 'pointer' : 'default',
+                                fontSize: 10.5,
+                              }}
+                            >
+                              {pDone ? '✓ ' : '○ '}
+                              {p.name}
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
+                      {group.orOther && !groupDone && <span>ou une autre condition</span>}
+                    </div>
                   );
                 })}
               </div>

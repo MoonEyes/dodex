@@ -14,6 +14,7 @@ import { PROGRESSION_GUIDES } from '../data/progressionGuides';
 import { dungeonIn } from '../data/dungeons';
 import { findNearestZaap, Zaap } from '../data/zaaps';
 import { getOfficialActionIcon } from '../data/uiIcons';
+import { OtherCriterionBadge, parseOtherCriteria } from '../utils/questCriterion';
 
 const ALL_CURATED_GUIDES: DofusRoadmap[] = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -81,7 +82,10 @@ export interface UnifiedQuestWalkthrough {
   dplnTotalImages?: number;
   source: 'dpln' | 'fused' | 'live' | 'curated';
   curatedMatch?: CuratedQuestMatch;
-  prerequisites: Array<{ id?: number; name: string; level?: number }>;
+  /** Toutes ces conditions sont nécessaires ; pour chacune, une seule quête de `anyOf` suffit. */
+  prerequisites: Array<{ anyOf: Array<{ id?: number; name: string; level?: number }>; orOther: boolean }>;
+  /** Conditions non-quêtes lisibles (niveau min/max, alignement, abonnement, métier, succès). */
+  otherCriteria?: OtherCriterionBadge[];
   prepItems: WalkthroughItem[];
   rewards: {
     kamas?: number;
@@ -611,19 +615,25 @@ export function buildUnifiedWalkthrough(
   }
 
   const prerequisites: UnifiedQuestWalkthrough['prerequisites'] = [];
-  if (liveDetail?.prerequisiteQuests && liveDetail.prerequisiteQuests.length > 0) {
-    for (const pq of liveDetail.prerequisiteQuests) {
-      prerequisites.push({ id: pq.id, name: pq.name, level: pq.levelMin });
-    }
-  } else if (liveDetail?.prerequisiteQuestIds && liveDetail.prerequisiteQuestIds.length > 0) {
-    for (const pid of liveDetail.prerequisiteQuestIds) {
-      prerequisites.push({ id: pid, name: `Quête #${pid}` });
+  if (liveDetail?.prerequisiteGroups?.length) {
+    const known = new Map(liveDetail.prerequisiteQuests?.map((q) => [q.id, q]));
+    for (const group of liveDetail.prerequisiteGroups) {
+      prerequisites.push({
+        anyOf: group.questIds.map((id) => ({
+          id,
+          name: known.get(id)?.name ?? `Quête #${id}`,
+          level: known.get(id)?.levelMin,
+        })),
+        orOther: group.orOther,
+      });
     }
   } else if (rq?.prerequisites) {
     for (const p of rq.prerequisites) {
-      prerequisites.push({ name: p });
+      prerequisites.push({ anyOf: [{ name: p }], orOther: false });
     }
   }
+
+  const otherCriteria = parseOtherCriteria(liveDetail?.startCriterion);
 
   return {
     questId,
@@ -641,6 +651,7 @@ export function buildUnifiedWalkthrough(
     source: useDplnSteps ? 'dpln' : liveDetail && rq ? 'fused' : liveDetail ? 'live' : 'curated',
     curatedMatch,
     prerequisites,
+    otherCriteria: otherCriteria.length > 0 ? otherCriteria : undefined,
     prepItems: [...prepMap.values()],
     rewards: {
       kamas: totalKamas > 0 ? totalKamas : undefined,
