@@ -302,7 +302,7 @@ export function PageView({
             }
           }}
           onRefreshWindows={refreshDofusWindows}
-          appVersion={window.krosmoAPI?.appVersion || '2.14.1'}
+          appVersion={window.krosmoAPI?.appVersion || '2.14.2'}
           updateInfo={updateInfo}
           updateProgress={updateProgress}
           checkingUpdate={checkingUpdate}
