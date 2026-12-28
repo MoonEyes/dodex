@@ -124,28 +124,36 @@ async function download(url: string, attempts: number, timeout: number): Promise
 }
 
 /** Après une panne, on lit la copie tout de suite pendant une minute au lieu d'attendre à chaque fois. */
-let downUntil = 0;
+const downUntil = new Map<string, number>();
+const hostOf = (url: string) => new URL(url).host;
+const isDown = (url: string) => Date.now() < (downUntil.get(hostOf(url)) ?? 0);
+/** Le bandeau « hors ligne » parle de DofusDB : une panne de Ganymède ou de Tougli ne doit pas l'afficher. */
+const isDofusDb = (url: string) => hostOf(url) === 'api.dofusdb.fr';
 let stale = false;
 const inFlightRefresh = new Set<string>();
 
-function serveCopy(copy: { data: unknown; at: number }) {
-  stale = true;
-  window.dispatchEvent(new CustomEvent(STALE_EVENT, { detail: copy.at }));
+function serveCopy(url: string, copy: { data: unknown; at: number }) {
+  if (isDofusDb(url)) {
+    stale = true;
+    window.dispatchEvent(new CustomEvent(STALE_EVENT, { detail: copy.at }));
+  }
   return copy.data;
 }
 
-function backgroundRevalidate(url: string) {
-  if (inFlightRefresh.has(url) || navigator.onLine === false || Date.now() < downUntil) return;
+function received(url: string, data: unknown) {
+  downUntil.delete(hostOf(url));
+  if (stale && isDofusDb(url)) {
+    stale = false;
+    window.dispatchEvent(new Event(FRESH_EVENT));
+  }
+  void save(url, data);
+}
+
+function backgroundRevalidate(url: string, load: () => Promise<unknown>) {
+  if (inFlightRefresh.has(url) || navigator.onLine === false || isDown(url)) return;
   inFlightRefresh.add(url);
-  download(url, 1, 7000)
-    .then((data) => {
-      downUntil = 0;
-      if (stale) {
-        stale = false;
-        window.dispatchEvent(new Event(FRESH_EVENT));
-      }
-      void save(url, data);
-    })
+  load()
+    .then((data) => received(url, data))
     .catch(() => {
       // silencieux en arrière-plan : la copie déjà servie reste valide
     })
@@ -154,13 +162,17 @@ function backgroundRevalidate(url: string) {
     });
 }
 
-export async function cachedJson<T>(url: string): Promise<T> {
+export const cachedJson = <T>(url: string): Promise<T> =>
+  cachedLoad<T>(url, () => download(url, 2, 15000), () => download(url, 1, 7000));
+
+/** `load` doit échouer si la réponse est inutilisable : elle ne remplace alors pas la copie. */
+export async function cachedLoad<T>(url: string, load: () => Promise<unknown>, refresh = load): Promise<T> {
   const copy = await lastCopy(url);
   const now = Date.now();
 
   if (copy) {
-    if (navigator.onLine === false || now < downUntil) {
-      return serveCopy(copy) as T;
+    if (navigator.onLine === false || isDown(url)) {
+      return serveCopy(url, copy) as T;
     }
     const age = now - copy.at;
     const ttl = getTtlForUrl(url);
@@ -169,21 +181,16 @@ export async function cachedJson<T>(url: string): Promise<T> {
       return copy.data as T;
     }
     // Cache périmé → retour immédiat 0 ms + rafraîchissement silencieux en arrière-plan
-    backgroundRevalidate(url);
+    backgroundRevalidate(url, refresh);
     return copy.data as T;
   }
 
   try {
-    const data = await download(url, 2, 15000);
-    downUntil = 0;
-    if (stale) {
-      stale = false;
-      window.dispatchEvent(new Event(FRESH_EVENT));
-    }
-    void save(url, data);
+    const data = await load();
+    received(url, data);
     return data as T;
   } catch (error) {
-    if (temporary(error)) downUntil = Date.now() + 60_000;
+    if (temporary(error)) downUntil.set(hostOf(url), Date.now() + 60_000);
     throw error;
   }
 }

@@ -896,6 +896,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                   autoChainTravel={autoChainTravel}
                   onChangeGuideFocus={onChangeGuideFocus}
                   onToggleQuest={onToggleQuest}
+                  onToggleAchievement={onToggleAchievement}
                   onToggleStep={onToggleStep}
                   onSetStepsCompleted={onSetStepsCompleted}
                   onTravel={onTravel}

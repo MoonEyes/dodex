@@ -47,6 +47,7 @@ interface GuidesHubViewProps {
   onAddCustomGuide: (guide: Omit<CustomGuide, 'id' | 'createdAt'>) => void;
   onDeleteCustomGuide: (id: string) => void;
   onToggleQuest: (questId: number) => void;
+  onToggleAchievement: (achievementId: string) => void;
   onSetQuestsCompleted: (questIds: number[], completed: boolean) => void;
   onToggleStep: (stepId: string) => void;
   onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
@@ -73,6 +74,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   onAddCustomGuide,
   onDeleteCustomGuide,
   onToggleQuest,
+  onToggleAchievement,
   onSetQuestsCompleted,
   onToggleStep,
   onSetStepsCompleted,
@@ -696,6 +698,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
               mode="full"
               onChangeGuideFocus={onChangeGuideFocus}
               onToggleQuest={onToggleQuest}
+              onToggleAchievement={onToggleAchievement}
               onToggleStep={onToggleStep}
               onSetStepsCompleted={onSetStepsCompleted}
               onTravel={onTravel}

@@ -3,7 +3,8 @@ const crypto = require('crypto');
 
 // Discord Rich Presence lightweight native IPC bridge (Windows named pipes \\.\pipe\discord-ipc-0..9)
 // Zero external dependencies; silently stays idle when Discord is not running.
-const DEFAULT_CLIENT_ID = '1349876245102948362';
+// Application « DODEX » du portail Discord, la même que pour les comptes. Cet identifiant est public.
+const DEFAULT_CLIENT_ID = '1586917174843416755';
 const OP_HANDSHAKE = 0;
 const OP_FRAME = 1;
 const OP_CLOSE = 2;

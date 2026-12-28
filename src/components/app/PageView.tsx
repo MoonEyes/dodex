@@ -197,6 +197,7 @@ export function PageView({
           onAddCustomGuide={addCustomGuide}
           onDeleteCustomGuide={deleteCustomGuide}
           onToggleQuest={toggleQuestCompleted}
+          onToggleAchievement={toggleAchievement}
           onSetQuestsCompleted={setQuestsCompleted}
           onToggleStep={toggleStepCompleted}
           onSetStepsCompleted={setStepsCompleted}

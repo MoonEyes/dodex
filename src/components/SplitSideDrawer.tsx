@@ -24,6 +24,7 @@ interface SplitSideDrawerProps {
   customGuides?: CustomGuide[];
   onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
   onToggleQuest: (questId: number) => void;
+  onToggleAchievement: (achievementId: string) => void;
   onToggleStep: (stepId: string) => void;
   onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
   onFollowInHud: (focus: ActiveGuideFocus) => void;
@@ -39,6 +40,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   guideFocus,
   onChangeGuideFocus,
   onToggleQuest,
+  onToggleAchievement,
   onToggleStep,
   onSetStepsCompleted,
   onFollowInHud,
@@ -279,6 +281,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
               mode="hud"
               onChangeGuideFocus={onChangeGuideFocus}
               onToggleQuest={onToggleQuest}
+              onToggleAchievement={onToggleAchievement}
               onToggleStep={onToggleStep}
               onSetStepsCompleted={onSetStepsCompleted}
               onTravel={onTravel}

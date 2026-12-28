@@ -6,8 +6,10 @@ import { OfflineNotice } from './components/OfflineNotice';
 import './index.css';
 
 import { installImageFallback } from './services/imageFallback';
+import { dropOldTougliCopies } from './services/tougli';
 
 installImageFallback();
+dropOldTougliCopies();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary fullScreen>

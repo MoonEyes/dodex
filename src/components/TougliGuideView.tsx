@@ -6,6 +6,10 @@ import {
   buildTougliFlow,
   fetchTougliCatalog,
   fetchTougliGuide,
+  loadTougliPicks,
+  saveTougliPick,
+  tougliQuestions,
+  TougliFlowNode,
   TougliGuideDetail,
   TougliGuideSummary,
   tougliWebUrl,
@@ -305,6 +309,41 @@ export const TougliCatalogBrowser: React.FC<TougliCatalogBrowserProps> = ({
   );
 };
 
+/** Alignement, métier, ordre : une réponse vaut pour tous les guides du personnage. */
+const TougliQuestions: React.FC<{
+  detail: TougliGuideDetail;
+  picks: Record<string, string>;
+  /** Dans le HUD, une question disparaît une fois répondue. */
+  compact?: boolean;
+  onPick: (id: string, value: string) => void;
+}> = ({ detail, picks, compact, onPick }) => {
+  const questions = useMemo(() => tougliQuestions(detail), [detail]).filter((q) => !compact || !picks[q.id]);
+  if (!questions.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '6px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.08)' }}>
+      {questions.map((q) => (
+        <div key={q.id} role="group" aria-label={q.label} style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: 10.5 }}>
+          <span style={{ fontWeight: 700, color: picks[q.id] ? 'var(--kg-text-muted)' : '#fde68a' }}>
+            {q.label}{picks[q.id] ? '' : ' ?'}
+          </span>
+          {q.options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className={`dofus-btn ${picks[q.id] === o.value ? 'dofus-btn-primary' : ''}`}
+              style={{ padding: '2px 7px', fontSize: 10.5 }}
+              aria-pressed={picks[q.id] === o.value}
+              onClick={() => onPick(q.id, o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 interface TougliLivePlayerProps {
   slug: string;
   requestedQuestId?: number;
@@ -313,6 +352,7 @@ interface TougliLivePlayerProps {
   autoChainTravel?: boolean;
   onChangeGuideFocus: (focus: ActiveGuideFocus) => void;
   onToggleQuest: (questId: number) => void;
+  onToggleAchievement: (achievementId: string) => void;
   onToggleStep: (stepId: string) => void;
   onSetStepsCompleted: (stepIds: string[], completed: boolean) => void;
   onTravel: (x: number, y: number, label?: string) => void;
@@ -331,6 +371,7 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
   autoChainTravel = false,
   onChangeGuideFocus,
   onToggleQuest,
+  onToggleAchievement,
   onToggleStep,
   onSetStepsCompleted,
   onTravel,
@@ -344,6 +385,16 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hideDone, setHideDone] = useState(false);
+  const [picks, setPicks] = useState(() => loadTougliPicks(profile.id));
+
+  // La réponse donnée dans l'autre fenêtre (principale ou HUD) est reprise ici.
+  useEffect(() => {
+    const refresh = () => setPicks(loadTougliPicks(profile.id));
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [profile.id]);
+  const pick = (id: string, value: string) => setPicks(saveTougliPick(profile.id, id, value));
 
   useEffect(() => {
     let alive = true;
@@ -368,8 +419,8 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
   }, [slug]);
 
   const flow = useMemo(
-    () => (detail ? buildTougliFlow(detail, profile.classId) : []),
-    [detail, profile.classId]
+    () => (detail ? buildTougliFlow(detail, profile.classId, picks) : []),
+    [detail, profile.classId, picks]
   );
 
   const orderedQuestIds = useMemo(() => {
@@ -413,8 +464,13 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
     };
   }, [currentQuestId, currentMeta, slug, detail?.title]);
 
-  const doneCount = orderedQuestIds.filter((id) => profile.completedQuestIds.includes(id)).length;
-  const pct = orderedQuestIds.length > 0 ? Math.round((doneCount / orderedQuestIds.length) * 100) : 0;
+  const doneAchievements = new Set(profile.completedAchievements);
+  const achievementIds = [...new Set(flow.flatMap((node) => (node.kind === 'achievement' ? [node.id] : [])))];
+  const total = orderedQuestIds.length + achievementIds.length;
+  const doneCount =
+    orderedQuestIds.filter((id) => profile.completedQuestIds.includes(id)).length +
+    achievementIds.filter((id) => doneAchievements.has(id)).length;
+  const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
 
   const selectQuestId = (qid: number) => {
     onChangeGuideFocus({
@@ -465,6 +521,154 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
     );
   }
 
+  const renderNode = (node: TougliFlowNode) => {
+      if (node.kind === 'section') {
+        return (
+          <div
+            key={node.key}
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              letterSpacing: '0.09em',
+              color: 'var(--kg-accent)',
+              padding: '7px 4px 2px',
+              borderBottom: '1px solid rgba(255,255,255,0.06)',
+            }}
+          >
+            {node.title}
+          </div>
+        );
+      }
+      if (node.kind === 'note') {
+        return (
+          <div
+            key={node.key}
+            style={{
+              fontSize: 10.5,
+              color: '#fde68a',
+              background: 'rgba(251,191,36,0.08)',
+              border: '1px solid rgba(251,191,36,0.22)',
+              borderRadius: 8,
+              padding: '5px 8px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 5,
+              lineHeight: 1.38,
+            }}
+          >
+            <Lightbulb size={11} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>{node.text}</span>
+          </div>
+        );
+      }
+      if (node.kind === 'tip') {
+        return (
+          <div
+            key={node.key}
+            style={{ fontSize: 10.5, color: '#bae6fd', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.24)', borderRadius: 8, padding: '4px 8px', display: 'flex', gap: 5, lineHeight: 1.38 }}
+          >
+            {node.ocre && <img src={DOFUS_UI_ICONS.dofusOcre} alt="Dofus Ocre" style={{ width: 14, height: 14, objectFit: 'contain', flexShrink: 0 }} />}
+            <span>{node.text}</span>
+          </div>
+        );
+      }
+      if (node.kind === 'guide') {
+        return (
+          <button key={node.key} type="button" className="dofus-btn" style={{ fontSize: 10.5, padding: '4px 8px', whiteSpace: 'normal', textAlign: 'left' }} onClick={() => onChangeGuideFocus({ kind: 'tougli', slug: node.slug })}>
+            {node.text}
+          </button>
+        );
+      }
+      if (node.kind === 'achievement') {
+        const done = doneAchievements.has(node.id);
+        if (hideDone && done) return null;
+        return (
+          <button
+            key={node.key}
+            type="button"
+            className="guide-row"
+            role="checkbox"
+            aria-checked={done}
+            onClick={() => onToggleAchievement(node.id)}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '6px 8px', borderRadius: 8, cursor: 'pointer', textAlign: 'left', background: 'rgba(255,255,255,0.025)', border: '1px solid transparent', color: 'var(--kg-text)', opacity: done ? 0.52 : 1 }}
+          >
+            <span style={{ color: done ? '#34d399' : 'var(--kg-text-dim)', display: 'flex', flexShrink: 0 }}>
+              {done ? <CheckCircle2 size={13} /> : <Circle size={13} />}
+            </span>
+            <span style={{ minWidth: 0, flex: 1, fontSize: 11, textDecoration: done ? 'line-through' : 'none' }}>
+              {node.name}
+              {node.dungeons.length > 0 && <span style={{ color: 'var(--kg-text-dim)' }}> · {node.dungeons.join(', ')}</span>}
+            </span>
+            <span style={{ fontSize: 9.5, color: '#fde68a', flexShrink: 0 }}>Succès</span>
+          </button>
+        );
+      }
+
+      const qid = node.questId;
+      const meta = detail.questsById[qid];
+      const done = profile.completedQuestIds.includes(qid);
+      if (hideDone && done) return null;
+      const isCurrent = qid === currentQuestId;
+
+      return (
+        <div
+          key={node.key}
+          className="guide-row"
+          data-current={isCurrent}
+          onClick={() => selectQuestId(qid)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+            flexShrink: 0,
+            padding: '6px 8px',
+            borderRadius: 8,
+            cursor: 'pointer',
+            background: isCurrent
+              ? 'color-mix(in srgb, var(--kg-accent) 18%, rgba(0,0,0,0.45))'
+              : 'rgba(255,255,255,0.025)',
+            border: isCurrent
+              ? '1px solid color-mix(in srgb, var(--kg-accent) 48%, transparent)'
+              : '1px solid transparent',
+            opacity: done && !isCurrent ? 0.52 : 1,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleQuest(qid);
+              }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: done ? '#34d399' : 'var(--kg-text-dim)', display: 'flex', flexShrink: 0 }}
+              title={done ? 'Marquer non terminée' : 'Valider cette quête'}
+            >
+              {done ? <CheckCircle2 size={13} /> : <Circle size={13} />}
+            </button>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: isCurrent ? 700 : 500,
+                color: isCurrent ? '#fff' : 'var(--kg-text)',
+                textDecoration: done ? 'line-through' : 'none',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'normal',
+              }}
+            >
+              {meta?.nameFr || `Quête #${qid}`}
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            {meta?.hasCombat && <Swords size={10} style={{ color: '#f87171' }} />}
+            {meta && <span style={{ fontSize: 9.5, color: 'var(--kg-text-dim)' }}>N.{meta.optimalLevel}</span>}
+          </div>
+        </div>
+      );
+  };
+
   // HUD / MICRO MODE
   if (mode === 'hud' || mode === 'micro') {
     return (
@@ -483,10 +687,10 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
         >
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 9.5, color: 'var(--kg-accent)', fontWeight: 800 }}>
-              Quête {activeQuestIdx + 1}/{Math.max(1, orderedQuestIds.length)} · {pct}%
+              {currentQuestId ? `Quête ${activeQuestIdx + 1}/${orderedQuestIds.length}` : `${doneCount}/${total} succès`} · {pct}%
             </div>
             <div style={{ fontSize: 11.8, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {currentMeta?.nameFr || `Quête #${currentQuestId}`}
+              {currentQuestId ? currentMeta?.nameFr || `Quête #${currentQuestId}` : detail.title}
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
@@ -512,6 +716,10 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
             </button>
           </div>
         </div>
+
+        <TougliQuestions detail={detail} picks={picks} compact onPick={pick} />
+
+        {!currentQuestId && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{flow.map(renderNode)}</div>}
 
         {currentQuestId && (
           <QuestStepGuidePanel
@@ -543,7 +751,7 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
       <div className="dofus-panel guides-chain-sticky" style={{ padding: 11, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
-            Parcours ({doneCount}/{orderedQuestIds.length})
+            Parcours ({doneCount}/{total})
           </span>
           <button
             type="button"
@@ -564,130 +772,10 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
           <div className="dofus-progress-fill shimmer-bar" style={{ width: `${pct}%` }} />
         </div>
 
+        <TougliQuestions detail={detail} picks={picks} onPick={pick} />
+
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {flow.map((node) => {
-            if (node.kind === 'section') {
-              return (
-                <div
-                  key={node.key}
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.09em',
-                    color: 'var(--kg-accent)',
-                    padding: '7px 4px 2px',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
-                  }}
-                >
-                  {node.title}
-                </div>
-              );
-            }
-            if (node.kind === 'note') {
-              return (
-                <div
-                  key={node.key}
-                  style={{
-                    fontSize: 10.5,
-                    color: '#fde68a',
-                    background: 'rgba(251,191,36,0.08)',
-                    border: '1px solid rgba(251,191,36,0.22)',
-                    borderRadius: 8,
-                    padding: '5px 8px',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 5,
-                    lineHeight: 1.38,
-                  }}
-                >
-                  <Lightbulb size={11} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span>{node.text}</span>
-                </div>
-              );
-            }
-            if (node.kind === 'take_quests') {
-              return (
-                <div
-                  key={node.key}
-                  style={{
-                    fontSize: 10,
-                    color: '#bae6fd',
-                    background: 'rgba(56,189,248,0.08)',
-                    border: '1px solid rgba(56,189,248,0.24)',
-                    borderRadius: 8,
-                    padding: '4px 8px',
-                  }}
-                >
-                  <strong>Prendre en avance :</strong>{' '}
-                  {node.questIds.map((qid) => detail.questsById[qid]?.nameFr || `#${qid}`).join(', ')}
-                </div>
-              );
-            }
-
-            const qid = node.questId;
-            const meta = detail.questsById[qid];
-            const done = profile.completedQuestIds.includes(qid);
-            if (hideDone && done) return null;
-            const isCurrent = qid === currentQuestId;
-
-            return (
-              <div
-                key={node.key}
-                className="guide-row"
-                data-current={isCurrent}
-                onClick={() => selectQuestId(qid)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 6,
-                  flexShrink: 0,
-                  padding: '6px 8px',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  background: isCurrent
-                    ? 'color-mix(in srgb, var(--kg-accent) 18%, rgba(0,0,0,0.45))'
-                    : 'rgba(255,255,255,0.025)',
-                  border: isCurrent
-                    ? '1px solid color-mix(in srgb, var(--kg-accent) 48%, transparent)'
-                    : '1px solid transparent',
-                  opacity: done && !isCurrent ? 0.52 : 1,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleQuest(qid);
-                    }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: done ? '#34d399' : 'var(--kg-text-dim)', display: 'flex', flexShrink: 0 }}
-                    title={done ? 'Marquer non terminée' : 'Valider cette quête'}
-                  >
-                    {done ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                  </button>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: isCurrent ? 700 : 500,
-                      color: isCurrent ? '#fff' : 'var(--kg-text)',
-                      textDecoration: done ? 'line-through' : 'none',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'normal',
-                    }}
-                  >
-                    {meta?.nameFr || `Quête #${qid}`}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                  {meta?.hasCombat && <Swords size={10} style={{ color: '#f87171' }} />}
-                  {meta && <span style={{ fontSize: 9.5, color: 'var(--kg-text-dim)' }}>N.{meta.optimalLevel}</span>}
-                </div>
-              </div>
-            );
-          })}
+          {flow.map(renderNode)}
         </div>
       </div>
 
@@ -702,11 +790,11 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
             />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--kg-accent)' }}>
-                Tougli · {detail.title} · Quête {activeQuestIdx + 1}/{Math.max(1, orderedQuestIds.length)}
+                Tougli · {detail.title}{currentQuestId ? ` · Quête ${activeQuestIdx + 1}/${orderedQuestIds.length}` : ''}
                 {totalKamas > 0 ? ` · ~${Math.round(totalKamas / 1000).toLocaleString('fr-FR')}k Kamas` : ''}
               </div>
               <h3 className="font-dofus" style={{ fontSize: 17, fontWeight: 800, color: '#fff', marginTop: 1 }}>
-                {currentMeta?.nameFr || `Quête #${currentQuestId}`}
+                {currentQuestId ? currentMeta?.nameFr || `Quête #${currentQuestId}` : `${doneCount}/${total} succès`}
               </h3>
             </div>
           </div>
@@ -805,7 +893,7 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
           />
         ) : (
           <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: 'var(--kg-text-muted)' }}>
-            Sélectionne une quête dans le parcours à gauche.
+            Ce guide se suit avec les succès : coche-les dans le parcours à gauche.
           </div>
         )}
       </div>

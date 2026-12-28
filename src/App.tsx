@@ -675,6 +675,7 @@ export function App() {
               }
             }}
             onToggleQuest={toggleQuestCompleted}
+            onToggleAchievement={toggleAchievement}
             onToggleStep={toggleStepCompleted}
             onSetStepsCompleted={setStepsCompleted}
             onFollowInHud={handleFollowInHud}

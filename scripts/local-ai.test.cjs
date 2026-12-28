@@ -78,10 +78,13 @@ test('installation coupée puis reprise au même endroit, et suppression', { ski
   assert.equal(cut.installed, false);
   assert.match(cut.error, /reprendra/);
   assert.equal(cut.paused, true);
+  // Selon la charge du PC, tout n'est pas arrivé avant la coupure.
+  const received = fs.statSync(path.join(dir, 'faux.gguf.part')).size;
+  assert.ok(received > 0 && received <= 100000);
   const done = await install();
   assert.equal(done.error, '');
   assert.equal(done.installed, true);
-  assert.deepEqual(web.ranges, [0, 100000]);
+  assert.deepEqual(web.ranges, [0, received]);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['faux.gguf', 'moteur-v1']);
   assert.equal((await ai.remove()).installed, false);
   assert.deepEqual(fs.readdirSync(dir), []);
