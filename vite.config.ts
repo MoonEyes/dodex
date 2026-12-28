@@ -29,6 +29,28 @@ function dplnDevProxyPlugin(): Plugin {
           res.end(JSON.stringify({ ok: false, data: null }));
         }
       });
+
+      // Dev proxy for Tougli / Barbofus API so Tougli live guides work seamlessly in browser preview
+      server.middlewares.use('/api/tougli', async (req, res) => {
+        try {
+          const suffix = (req.url || '/').replace(/^\/+/, '');
+          const upstream = `https://api.tougli.barbofus.com/api/${suffix}`;
+          const upRes = await fetch(upstream, {
+            headers: {
+              Accept: 'application/json',
+              'User-Agent': 'DODEX/2.14',
+            },
+          });
+          const body = await upRes.text();
+          res.statusCode = upRes.status;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(body);
+        } catch {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, error: 'Tougli proxy unavailable' }));
+        }
+      });
     },
   };
 }

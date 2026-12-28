@@ -107,11 +107,16 @@ export async function fetchTougliCatalog(): Promise<TougliGuideSummary[]> {
   if (window.krosmoAPI?.fetchTougliList) {
     payload = await window.krosmoAPI.fetchTougliList();
   } else {
-    try {
-      const res = await fetch(`${TOUGLI_API_ORIGIN}/api/guide/list`);
-      if (res.ok) payload = await res.json();
-    } catch {
-      payload = null;
+    for (const url of ['/api/tougli/guide/list', `${TOUGLI_API_ORIGIN}/api/guide/list`]) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          payload = await res.json();
+          if (payload?.data?.guides) break;
+        }
+      } catch {
+        payload = null;
+      }
     }
   }
 
@@ -157,11 +162,17 @@ export async function fetchTougliGuide(slug: string): Promise<TougliGuideDetail>
   if (window.krosmoAPI?.fetchTougliGuide) {
     payload = await window.krosmoAPI.fetchTougliGuide(slug);
   } else {
-    try {
-      const res = await fetch(`${TOUGLI_API_ORIGIN}/api/guide/details/${encodeURIComponent(slug)}`);
-      if (res.ok) payload = await res.json();
-    } catch {
-      payload = null;
+    const enc = encodeURIComponent(slug);
+    for (const url of [`/api/tougli/guide/details/${enc}`, `${TOUGLI_API_ORIGIN}/api/guide/details/${enc}`]) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          payload = await res.json();
+          if (payload?.data?.guide) break;
+        }
+      } catch {
+        payload = null;
+      }
     }
   }
 

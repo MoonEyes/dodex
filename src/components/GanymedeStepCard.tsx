@@ -178,34 +178,19 @@ export const GanymedeStepCard: React.FC<GanymedeStepCardProps> = ({
             )}
           </div>
 
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 10.5,
-              fontWeight: 700,
-              color: autoChainTravel ? 'var(--kg-accent)' : 'var(--kg-text-muted)',
-              cursor: 'pointer',
-              padding: '3px 8px',
-              borderRadius: 99,
-              background: autoChainTravel
-                ? 'color-mix(in srgb, var(--kg-accent) 14%, transparent)'
-                : 'rgba(255,255,255,0.03)',
-              border: autoChainTravel
-                ? '1px solid color-mix(in srgb, var(--kg-accent) 40%, transparent)'
-                : '1px solid rgba(255,255,255,0.07)',
-            }}
+          <button
+            type="button"
+            className="gany-toggle-pill"
+            aria-pressed={autoChainTravel}
+            onClick={onToggleAutoChain}
             title="Envoie automatiquement le /travel de l'étape suivante dès que tu valides celle-ci"
           >
-            <input
-              type="checkbox"
-              checked={autoChainTravel}
-              onChange={onToggleAutoChain}
-              style={{ accentColor: 'var(--kg-accent)' }}
-            />
-            <Zap size={11} /> Auto-travel suivant
-          </label>
+            <span className="gany-toggle-track">
+              <span className="gany-toggle-knob" />
+            </span>
+            <Zap size={11} />
+            <span>Auto-travel suivant</span>
+          </button>
         </div>
 
         {/* BIG CRYSTAL-CLEAR INSTRUCTION */}

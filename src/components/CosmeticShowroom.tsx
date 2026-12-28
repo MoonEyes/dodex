@@ -563,12 +563,28 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
               />
             )}
 
-            {/* Pause / Reset small icon top-right */}
-            <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 5, display: 'flex', gap: 4 }}>
+            {/* Pause / Reset compact obsidian-glass pill top-right */}
+            <div
+              style={{
+                position: 'absolute',
+                top: 10,
+                right: 10,
+                zIndex: 5,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                padding: 3,
+                borderRadius: 99,
+                background: 'rgba(6, 5, 11, 0.78)',
+                border: '1px solid color-mix(in srgb, var(--kg-accent) 28%, rgba(255,255,255,0.1))',
+                backdropFilter: 'blur(8px)',
+                boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
+              }}
+            >
               <button
                 type="button"
                 className="dofus-btn-icon"
-                style={{ width: 24, height: 24, background: 'rgba(6,6,9,0.85)' }}
+                style={{ width: 24, height: 24, borderRadius: 99, border: 'none', background: 'transparent' }}
                 onClick={() => setAnimPaused((p) => !p)}
                 title={animPaused ? 'Reprendre animation' : 'Pause'}
               >
@@ -578,7 +594,7 @@ export const CosmeticShowroom: React.FC<CosmeticShowroomProps> = ({
                 <button
                   type="button"
                   className="dofus-btn-icon"
-                  style={{ width: 24, height: 24, background: 'rgba(6,6,9,0.85)' }}
+                  style={{ width: 24, height: 24, borderRadius: 99, border: 'none', background: 'transparent' }}
                   onClick={() => onChangeCosmetics({})}
                   title="Retirer tous les cosmétiques"
                 >

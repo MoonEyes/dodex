@@ -579,35 +579,129 @@
   object-fit: contain;
 }
 
-.gany-embed-img {
-  max-width: 100%;
-  max-height: 220px;
+/* Custom Obsidian-Gold Toggle Pill (replaces raw native checkbox) */
+.gany-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--kg-text-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.gany-toggle-pill:hover {
+  border-color: color-mix(in srgb, var(--kg-accent) 42%, transparent);
+  color: #fff;
+}
+.gany-toggle-pill[aria-pressed='true'] {
+  color: var(--kg-accent);
+  background: color-mix(in srgb, var(--kg-accent) 13%, rgba(0, 0, 0, 0.5));
+  border-color: color-mix(in srgb, var(--kg-accent) 48%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--kg-accent) 16%, transparent);
+}
+.gany-toggle-track {
+  position: relative;
+  width: 24px;
+  height: 13px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.18s ease;
+  flex-shrink: 0;
+}
+.gany-toggle-pill[aria-pressed='true'] .gany-toggle-track {
+  background: color-mix(in srgb, var(--kg-accent) 85%, #fff);
+}
+.gany-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e5e7eb;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.18s ease;
+}
+.gany-toggle-pill[aria-pressed='true'] .gany-toggle-knob {
+  transform: translateX(11px);
+  background: #08070c;
+}
+
+.gany-kbd-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
   border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  font-size: 10.5px;
+  color: var(--kg-text-dim);
+}
+.gany-kbd-bar kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--kg-text);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.gany-embed-img {
+  display: block;
+  max-width: min(100%, 420px);
+  max-height: 210px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 24%, rgba(255, 255, 255, 0.12));
   cursor: zoom-in;
   object-fit: contain;
-  background: rgba(0, 0, 0, 0.4);
-  margin: 4px 0;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--kg-accent) 8%, transparent), rgba(0, 0, 0, 0.55));
+  padding: 8px;
+  margin: 6px auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.gany-embed-img:hover {
+  transform: scale(1.015);
+  border-color: color-mix(in srgb, var(--kg-accent) 60%, transparent);
 }
 
 .gany-catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-  gap: 9px;
+  gap: 10px;
 }
 .gany-catalog-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 11px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
+  padding: 12px 13px;
+  border-radius: 13px;
+  background:
+    radial-gradient(ellipse 80% 55% at 0% 0%, color-mix(in srgb, var(--kg-accent) 7%, transparent), transparent 65%),
+    rgba(255, 255, 255, 0.024);
   border: 1px solid rgba(255, 255, 255, 0.075);
-  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 .gany-catalog-card:hover {
-  border-color: color-mix(in srgb, var(--kg-accent) 45%, transparent);
-  background: color-mix(in srgb, var(--kg-accent) 6%, rgba(255, 255, 255, 0.03));
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--kg-accent) 48%, transparent);
+  background:
+    radial-gradient(ellipse 80% 60% at 0% 0%, color-mix(in srgb, var(--kg-accent) 13%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.032);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--kg-accent) 10%, transparent);
+  transform: translateY(-2px);
 }
 

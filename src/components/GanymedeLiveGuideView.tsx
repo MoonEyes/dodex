@@ -659,11 +659,12 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
         {/* Rich Ganymède Body */}
         <div
           style={{
-            padding: '9px 10px',
+            padding: '10px 11px',
             borderRadius: 11,
-            background: 'rgba(255,255,255,0.025)',
-            border: '1px solid rgba(255,255,255,0.075)',
-            maxHeight: mode === 'micro' ? 130 : 255,
+            background:
+              'radial-gradient(ellipse 80% 50% at 15% 0%, color-mix(in srgb, var(--kg-accent) 9%, transparent), transparent 65%), rgba(255,255,255,0.024)',
+            border: '1px solid color-mix(in srgb, var(--kg-accent) 22%, rgba(255,255,255,0.075))',
+            maxHeight: mode === 'micro' ? 130 : 320,
             overflowY: 'auto',
           }}
         >
@@ -680,6 +681,29 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             onOpenImage={(url, alt) => setLightboxImg({ url, alt })}
           />
         </div>
+
+        {/* Clickable Next-Step Preview ("À suivre") inside HUD */}
+        {mode !== 'micro' && safeIdx < totalSteps - 1 && guide.steps[safeIdx + 1] && (
+          <button
+            type="button"
+            className="gany-upcoming-row"
+            style={{ width: '100%', textAlign: 'left', padding: '5px 8px' }}
+            onClick={() => goToStep(safeIdx + 1, false)}
+            title="Aller à l'étape suivante"
+          >
+            <span style={{ fontSize: 10, color: 'var(--kg-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <strong style={{ color: 'var(--kg-accent)', marginRight: 5, textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 9 }}>
+                À suivre
+              </strong>
+              {summarizeGanymedeStep(guide.steps[safeIdx + 1], safeIdx + 1)}
+            </span>
+            {(guide.steps[safeIdx + 1].pos_x !== 0 || guide.steps[safeIdx + 1].pos_y !== 0) && (
+              <span className="font-mono-coord" style={{ fontSize: 9.5, color: 'var(--kg-accent)', flexShrink: 0 }}>
+                [{guide.steps[safeIdx + 1].pos_x},{guide.steps[safeIdx + 1].pos_y}]
+              </span>
+            )}
+          </button>
+        )}
 
         {toastMsg && (
           <div style={{ fontSize: 10, color: '#6ee7b7', fontWeight: 700, textAlign: 'center' }}>{toastMsg}</div>
@@ -931,35 +955,25 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
               )}
             </div>
 
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                fontSize: 10.5,
-                fontWeight: 700,
-                color: fullAutoChain ? 'var(--kg-accent)' : 'var(--kg-text-muted)',
-                cursor: 'pointer',
-                padding: '3px 8px',
-                borderRadius: 99,
-                background: fullAutoChain ? 'color-mix(in srgb, var(--kg-accent) 14%, transparent)' : 'rgba(255,255,255,0.03)',
-                border: fullAutoChain ? '1px solid color-mix(in srgb, var(--kg-accent) 40%, transparent)' : '1px solid rgba(255,255,255,0.07)',
+            <button
+              type="button"
+              className="gany-toggle-pill"
+              aria-pressed={fullAutoChain}
+              onClick={() => {
+                setFullAutoChain((v) => {
+                  const next = !v;
+                  localStorage.setItem('dodex_hud_autochain', next ? '1' : '0');
+                  return next;
+                });
               }}
+              title="Envoyer automatiquement le /travel de l'étape suivante après validation"
             >
-              <input
-                type="checkbox"
-                checked={fullAutoChain}
-                onChange={() => {
-                  setFullAutoChain((v) => {
-                    const next = !v;
-                    localStorage.setItem('dodex_hud_autochain', next ? '1' : '0');
-                    return next;
-                  });
-                }}
-                style={{ accentColor: 'var(--kg-accent)' }}
-              />
-              <Zap size={11} /> Auto-travel suivant
-            </label>
+              <span className="gany-toggle-track">
+                <span className="gany-toggle-knob" />
+              </span>
+              <Zap size={11} />
+              <span>Auto-travel suivant</span>
+            </button>
           </div>
 
           {/* GPS & Nearest Zaap Bar */}
@@ -1052,6 +1066,76 @@ export const GanymedeLivePlayer: React.FC<GanymedeLivePlayerProps> = ({
             </button>
           </div>
         </article>
+
+        {/* UPCOMING STEPS PREVIEW ("À SUIVRE") — fills viewport cleanly & speeds up planning */}
+        {safeIdx < totalSteps - 1 && (
+          <div className="gany-upcoming">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px 2px' }}>
+              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--kg-accent)' }}>
+                À suivre · Prochaines étapes
+              </span>
+              <span className="tabular-nums" style={{ fontSize: 10, color: 'var(--kg-text-dim)' }}>
+                {totalSteps - 1 - safeIdx} restante{totalSteps - 1 - safeIdx > 1 ? 's' : ''}
+              </span>
+            </div>
+            {guide.steps.slice(safeIdx + 1, safeIdx + 4).map((nextSt, offset) => {
+              const targetIdx = safeIdx + 1 + offset;
+              const nextDone = doneSet.has(nextSt.id);
+              return (
+                <button
+                  key={nextSt.id}
+                  type="button"
+                  className="gany-upcoming-row"
+                  style={{ width: '100%', textAlign: 'left', opacity: nextDone ? 0.55 : 1 }}
+                  onClick={() => goToStep(targetIdx, false)}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: nextDone ? '#34d399' : 'var(--kg-accent)',
+                        background: 'rgba(255,255,255,0.05)',
+                        padding: '1px 6px',
+                        borderRadius: 6,
+                        flexShrink: 0,
+                      }}
+                    >
+                      #{targetIdx + 1}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        color: 'var(--kg-text)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {summarizeGanymedeStep(nextSt, targetIdx)}
+                    </span>
+                  </span>
+                  {(nextSt.pos_x !== 0 || nextSt.pos_y !== 0) && (
+                    <span className="font-mono-coord" style={{ fontSize: 10, color: 'var(--kg-accent)', flexShrink: 0 }}>
+                      [{nextSt.pos_x},{nextSt.pos_y}]
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* COMPACT KEYBOARD SHORTCUT HINT BAR */}
+        <div className="gany-kbd-bar">
+          <span>
+            <kbd>←</kbd> <kbd>→</kbd> Changer d&apos;étape · Cliquer une coordonnée copie et envoie <code>/travel</code>
+          </span>
+          <span className="tabular-nums" style={{ color: 'var(--kg-text-muted)', fontWeight: 700 }}>
+            Progression : {progress.doneStepIds.length}/{totalSteps} ({pct}%)
+          </span>
+        </div>
       </div>
 
       {lightboxImg && (

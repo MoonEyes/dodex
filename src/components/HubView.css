@@ -185,14 +185,34 @@
   background:
     radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--kg-accent) 9%, transparent) 0%, transparent 62%),
     var(--kg-bg-panel);
-  transition: background 0.22s ease;
+  transition: background 0.24s ease, box-shadow 0.24s ease;
+}
+.hub-tool-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0 10% auto;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--kg-accent), var(--kg-highlight, #fff), var(--kg-accent), transparent);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition: transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease;
 }
 .hub-tool-tile:hover,
 .hub-tool-tile:focus-visible {
   outline: none;
   background:
-    radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--kg-accent) 18%, transparent) 0%, transparent 66%),
+    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--kg-accent) 20%, transparent) 0%, transparent 68%),
     var(--kg-bg-elevated);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--kg-accent) 28%, transparent);
+}
+.hub-tool-tile:hover::after,
+.hub-tool-tile:focus-visible::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.hub-tool-tile:hover .hub-tool-title {
+  color: var(--kg-highlight, #fff);
 }
 .hub-tool-stage {
   flex: 1;

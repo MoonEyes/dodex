@@ -32,6 +32,7 @@ export const TougliCatalogBrowser: React.FC<TougliCatalogBrowserProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<string>('Tous');
   const [query, setQuery] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +54,7 @@ export const TougliCatalogBrowser: React.FC<TougliCatalogBrowserProps> = ({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -167,8 +168,36 @@ export const TougliCatalogBrowser: React.FC<TougliCatalogBrowserProps> = ({
           <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> Chargement du catalogue Tougli…
         </div>
       ) : error ? (
-        <div className="dofus-panel" style={{ padding: 20, textAlign: 'center', color: '#fca5a5', fontSize: 12 }}>
-          {error}
+        <div
+          className="dofus-panel"
+          style={{
+            padding: 24,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fca5a5' }}>{error}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="dofus-btn dofus-btn-primary"
+              onClick={() => setReloadTick((n) => n + 1)}
+            >
+              Réessayer
+            </button>
+            {onOpenExternal && (
+              <button
+                type="button"
+                className="dofus-btn"
+                onClick={() => onOpenExternal('https://tougli.barbofus.com')}
+              >
+                <ExternalLink size={12} /> Ouvrir Tougli
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="gany-catalog-grid">
@@ -406,8 +435,32 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
 
   if (error || !detail) {
     return (
-      <div className="dofus-panel" style={{ padding: 18, textAlign: 'center', fontSize: 12, color: '#fca5a5' }}>
-        {error || 'Guide Tougli introuvable.'}
+      <div
+        className="dofus-panel"
+        style={{
+          padding: 24,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 10,
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fca5a5' }}>
+          {error || 'Guide Tougli introuvable.'}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {onBrowseCatalog && (
+            <button type="button" className="dofus-btn dofus-btn-primary" onClick={onBrowseCatalog}>
+              Voir le catalogue Tougli
+            </button>
+          )}
+          {onOpenExternal && (
+            <button type="button" className="dofus-btn" onClick={() => onOpenExternal(tougliWebUrl(slug))}>
+              <ExternalLink size={12} /> Ouvrir sur Tougli
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -492,15 +545,19 @@ export const TougliLivePlayer: React.FC<TougliLivePlayerProps> = ({
           <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
             Parcours ({doneCount}/{orderedQuestIds.length})
           </span>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, color: 'var(--kg-text-muted)', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={hideDone}
-              onChange={(e) => setHideDone(e.target.checked)}
-              style={{ accentColor: 'var(--kg-accent)' }}
-            />
-            À faire
-          </label>
+          <button
+            type="button"
+            className="gany-toggle-pill"
+            style={{ padding: '2px 8px 2px 5px', fontSize: 10, gap: 5 }}
+            aria-pressed={hideDone}
+            onClick={() => setHideDone((v) => !v)}
+            title="Masquer les quêtes déjà validées"
+          >
+            <span className="gany-toggle-track" style={{ width: 20, height: 11 }}>
+              <span className="gany-toggle-knob" style={{ width: 7, height: 7 }} />
+            </span>
+            <span>À faire</span>
+          </button>
         </div>
 
         <div className="dofus-progress-track" style={{ height: 4 }}>

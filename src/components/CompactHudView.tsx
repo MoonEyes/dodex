@@ -1600,17 +1600,32 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
         {/* TAB 6: QUICK STUFF */}
         {!isMicro && subTab === 'stuff' && (
-          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="dd-build dofus-panel">
-              <div className="dd-build-top">
+              <div className="dd-build-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                 <div className="dd-caption">{cls.name} · Niv. {recommendedStuff.levelBracket}</div>
-
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    padding: '1.5px 7px',
+                    borderRadius: 99,
+                    color: 'var(--kg-accent)',
+                    background: 'color-mix(in srgb, var(--kg-accent) 14%, transparent)',
+                    border: '1px solid color-mix(in srgb, var(--kg-accent) 34%, transparent)',
+                  }}
+                >
+                  {recommendedStuff.element}
+                </span>
               </div>
               <strong>{recommendedStuff.name}</strong>
               <div className="dd-stats">
-                <b>{recommendedStats?.pa ?? '…'} PA</b><b>{recommendedStats?.pm ?? '…'} PM</b><b>{recommendedStats ? recommendedStats.vit.toLocaleString('fr-FR') + ' PV' : '…'}</b>
+                <b>{recommendedStats?.pa ?? '…'} PA</b>
+                <b>{recommendedStats?.pm ?? '…'} PM</b>
+                <b>{recommendedStats ? recommendedStats.vit.toLocaleString('fr-FR') + ' PV' : '…'}</b>
               </div>
             </div>
+
             <div className="dd-gear">
               {recommendedStuff.items.map((it) => (
                 <div
@@ -1619,16 +1634,16 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: 5,
-                    padding: '4px 6px',
-                    borderRadius: 6,
-                    background: 'rgba(0,0,0,0.38)',
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    padding: '5px 7px',
+                    borderRadius: 8,
+                    background: 'rgba(0,0,0,0.42)',
+                    border: '1px solid rgba(255,255,255,0.075)',
                   }}
                 >
-                  <img src={it.iconUrl} alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+                  <img src={it.iconUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }} />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 8, color: 'var(--kg-accent)', fontWeight: 700 }}>{it.slot}</div>
-                    <div style={{ fontSize: 9.8, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 8.2, color: 'var(--kg-accent)', fontWeight: 700 }}>{it.slot}</div>
+                    <div style={{ fontSize: 10, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {it.name}
                     </div>
                   </div>
@@ -1636,7 +1651,72 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               ))}
             </div>
 
+            {/* Dofus & Trophées Strip */}
+            {recommendedStuff.dofusSlots.length > 0 && (
+              <div
+                className="dofus-panel"
+                style={{
+                  padding: '8px 9px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--kg-accent)' }}>
+                    Dofus &amp; Trophées ({recommendedStuff.dofusSlots.length})
+                  </span>
+                  <span style={{ fontSize: 9.5, color: 'var(--kg-text-dim)' }}>{recommendedStuff.budget}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 5 }}>
+                  {recommendedStuff.dofusSlots.map((d) => (
+                    <div
+                      key={d.dofusdbId}
+                      title={d.name}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 5,
+                        borderRadius: 8,
+                        background: 'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--kg-accent) 14%, transparent), rgba(0,0,0,0.5))',
+                        border: '1px solid color-mix(in srgb, var(--kg-accent) 26%, rgba(255,255,255,0.08))',
+                      }}
+                    >
+                      <img src={d.iconUrl} alt={d.name} style={{ width: 24, height: 24, objectFit: 'contain' }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
+            {/* Playstyle Summary & Secondary Stats */}
+            <div
+              className="dofus-panel"
+              style={{
+                padding: '8px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ fontSize: 10.5, color: 'var(--kg-text)', lineHeight: 1.42 }}>
+                {recommendedStuff.tagline}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, fontSize: 9.5, color: 'var(--kg-text-muted)' }}>
+                <span className="dofus-badge" style={{ fontSize: 9.5 }}>{recommendedStuff.statsSummary.primaryStat}</span>
+                <span className="dofus-badge" style={{ fontSize: 9.5 }}>{recommendedStuff.statsSummary.crit}</span>
+                <span className="dofus-badge" style={{ fontSize: 9.5 }}>+{recommendedStuff.statsSummary.po} PO</span>
+              </div>
+              <button
+                type="button"
+                className="dofus-btn dofus-btn-accent"
+                style={{ width: '100%', justifyContent: 'center', marginTop: 2, padding: '6px 10px', fontSize: 11, fontWeight: 800 }}
+                onClick={() => onExpand('stuff')}
+              >
+                <Maximize2 size={12} /> Ouvrir dans l&apos;Atelier 3D
+              </button>
+            </div>
           </div>
         )}
       </div>
