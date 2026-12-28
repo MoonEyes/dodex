@@ -1,5 +1,5 @@
 import { FilterGroup, SectionNav, ChoicePanel } from './EclipseNav';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Search, TrendingUp } from 'lucide-react';
 import { CheckCircle2, Circle, Coins, Flame, Loader2, Sparkles } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
@@ -15,37 +15,95 @@ interface WantedJobsViewProps {
 
 type SubTab = 'wanted' | 'brisage';
 
+// Le suivi des avis est propre au personnage, y compris entre deux fenêtres.
+// Ne jamais déduire une liste vide d'un JSON illisible ou d'un accès refusé.
+type CapturedData = { kind: 'known'; ids: string[] } | { kind: 'invalid' };
+type CapturedSnapshot = { epoch: symbol; data: CapturedData; message: string | null };
+const capturedObservers = new Map<string, Set<() => void>>();
+function readCaptured(key: string): CapturedData {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return { kind: 'known', ids: [] };
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(id => typeof id === 'string')) {
+      return { kind: 'known', ids: parsed };
+    }
+  } catch { /* Stockage non confirmé. */ }
+  return { kind: 'invalid' };
+}
+function notifyCaptured(key: string) {
+  for (const refresh of [...(capturedObservers.get(key) ?? [])]) {
+    try { refresh(); } catch { /* Une autre vue ne doit pas annuler l'écriture réussie. */ }
+  }
+}
+function useCapturedWanted(profileId: string) {
+  const key = `dodex_wanted_captured_${profileId}`;
+  const epoch = useMemo(() => Symbol(key), [key]);
+  const committed = useRef<symbol | null>(null);
+  const [snapshot, setSnapshot] = useState<CapturedSnapshot>(() => ({ epoch, data: readCaptured(key), message: null }));
+  // Dès le rendu de B, jamais les états de A sous son nom, même avant les effets.
+  const visible = snapshot.epoch === epoch ? snapshot : { epoch, data: readCaptured(key), message: null };
+  useLayoutEffect(() => {
+    committed.current = epoch;
+    const refresh = () => {
+      if (committed.current === epoch) setSnapshot({ epoch, data: readCaptured(key), message: null });
+    };
+    const observers = capturedObservers.get(key) ?? new Set<() => void>();
+    capturedObservers.set(key, observers);
+    observers.add(refresh);
+    const onStorage = (event: StorageEvent) => {
+      // Une notification peut être ancienne ; relire la valeur actuellement persistée.
+      if (event.key === key || event.key === null) refresh();
+    };
+    window.addEventListener('storage', onStorage);
+    refresh();
+    return () => {
+      committed.current = null;
+      window.removeEventListener('storage', onStorage);
+      observers.delete(refresh);
+      if (!observers.size) capturedObservers.delete(key);
+    };
+  }, [key, epoch]);
+
+  const toggle = (id: string) => {
+    if (committed.current !== epoch || visible.data.kind !== 'known') return;
+    const wanted = !visible.data.ids.includes(id);
+    const current = readCaptured(key);
+    if (current.kind !== 'known') {
+      setSnapshot({ epoch, data: current, message: null });
+      return;
+    }
+    const has = current.ids.includes(id);
+    if (has === wanted) {
+      setSnapshot({ epoch, data: current, message: null });
+      return;
+    }
+    // Seule l'intention affichée est appliquée, à la liste valide relue. Les
+    // identifiants anciens/inconnus et les autres avis sont conservés tels quels.
+    const next = wanted ? [...current.ids, id] : current.ids.filter(other => other !== id);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      setSnapshot({ epoch, data: readCaptured(key), message: 'Modification non confirmée : stockage indisponible.' });
+      return;
+    }
+    setSnapshot({ epoch, data: { kind: 'known', ids: next }, message: null });
+    notifyCaptured(key);
+  };
+  return { data: visible.data, message: visible.message, toggle };
+}
+
 export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTravel }) => {
   const [subTab, setSubTab] = useState<SubTab>('wanted');
 
   // --- WANTED MONSTERS STATE ---
-  const wantedStorageKey = `dodex_wanted_captured_${profile.id}`;
-  const [capturedIds, setCapturedIds] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(wantedStorageKey) || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const captured = useCapturedWanted(profile.id);
+  const capturedKnown = captured.data.kind === 'known';
+  const capturedIds = useMemo(() => captured.data.kind === 'known' ? captured.data.ids : [], [captured.data]);
+  const capturedCount = useMemo(() => new Set(WANTED_MONSTERS.filter(w => capturedIds.includes(w.id)).map(w => w.id)).size, [capturedIds]);
   const [wantedQuery, setWantedQuery] = useState('');
   const [regionFilter, setRegionFilter] = useState('Toutes');
   const [onlyMissing, setOnlyMissing] = useState(false);
-
-  useEffect(() => {
-    try {
-      setCapturedIds(JSON.parse(localStorage.getItem(wantedStorageKey) || '[]'));
-    } catch {
-      setCapturedIds([]);
-    }
-  }, [wantedStorageKey]);
-
-  const toggleCaptured = (id: string) => {
-    setCapturedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      localStorage.setItem(wantedStorageKey, JSON.stringify(next));
-      return next;
-    });
-  };
 
   const regions = useMemo(
     () => ['Toutes', ...Array.from(new Set(WANTED_MONSTERS.map((w) => w.region)))],
@@ -56,7 +114,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
     const q = wantedQuery.trim().toLowerCase();
     return WANTED_MONSTERS.filter((w) => {
       if (regionFilter !== 'Toutes' && w.region !== regionFilter) return false;
-      if (onlyMissing && capturedIds.includes(w.id)) return false;
+      if (onlyMissing && capturedKnown && capturedIds.includes(w.id)) return false;
       if (!q) return true;
       return (
         w.name.toLowerCase().includes(q) ||
@@ -65,15 +123,15 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
         (w.dofusTag || '').toLowerCase().includes(q)
       );
     });
-  }, [wantedQuery, regionFilter, onlyMissing, capturedIds]);
+  }, [wantedQuery, regionFilter, onlyMissing, capturedKnown, capturedIds]);
 
   const totalRemainingDoplons = useMemo(
     () =>
-      WANTED_MONSTERS.filter((w) => !capturedIds.includes(w.id)).reduce(
+      capturedKnown ? WANTED_MONSTERS.filter((w) => !capturedIds.includes(w.id)).reduce(
         (acc, w) => acc + w.doplons,
         0
-      ),
-    [capturedIds]
+      ) : null,
+    [capturedKnown, capturedIds]
   );
 
   // --- BRISAGE / RUNE ROI CALCULATOR STATE ---
@@ -194,7 +252,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
             style={{ padding: '5px 11px', fontSize: 11.5 }}
           >
             <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
-            Avis ({capturedIds.length}/{WANTED_MONSTERS.length})
+            Avis ({capturedKnown ? capturedCount : '?'}/{WANTED_MONSTERS.length})
           </button>
           <button
             type="button"
@@ -211,6 +269,12 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
       {/* ================= TAB 1: AVIS DE RECHERCHE ================= */}
       {subTab === 'wanted' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {!capturedKnown && (
+            <div role="status" className="dodex-surface-quiet" style={{ padding: 10, fontSize: 12 }}>
+              Suivi des avis indisponible : historique illisible. Aucun état de capture n'est confirmé ; les données existantes sont conservées.
+            </div>
+          )}
+          {captured.message && <div role="status" className="dodex-surface-quiet" style={{ padding: 10, fontSize: 12 }}>{captured.message}</div>}
           {/* Summary Strip */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
             <div className="dodex-surface-quiet" style={{ padding: '11px 13px' }}>
@@ -218,7 +282,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
                 Capturés ({profile.name})
               </div>
               <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#fff', marginTop: 2 }}>
-                {capturedIds.length} <span style={{ fontSize: 12, color: 'var(--kg-text-muted)' }}>/ {WANTED_MONSTERS.length}</span>
+                {capturedKnown ? capturedCount : '—'} <span style={{ fontSize: 12, color: 'var(--kg-text-muted)' }}>/ {WANTED_MONSTERS.length}</span>
               </div>
             </div>
             <div className="dodex-surface-quiet" style={{ padding: '11px 13px' }}>
@@ -227,7 +291,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
               </div>
               <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 2, display: 'flex', alignItems: 'center', gap: 7 }}>
                 <img src={DOFUS_UI_ICONS.doplon} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
-                {totalRemainingDoplons.toLocaleString('fr-FR')}
+                {totalRemainingDoplons === null ? '—' : totalRemainingDoplons.toLocaleString('fr-FR')}
               </div>
             </div>
             <div className="dodex-surface-quiet" style={{ padding: '11px 13px' }}>
@@ -275,7 +339,7 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
           {/* Wanted Grid */}
           <div className="stagger-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 10 }}>
             {filteredWanted.map((w) => {
-              const done = capturedIds.includes(w.id);
+              const done = capturedKnown && capturedIds.includes(w.id);
               return (
                 <div
                   key={w.id}
@@ -306,12 +370,13 @@ export const WantedJobsView: React.FC<WantedJobsViewProps> = ({ profile, onTrave
 
                     <button
                       type="button"
-                      onClick={() => toggleCaptured(w.id)}
+                      onClick={() => captured.toggle(w.id)}
+                      disabled={!capturedKnown}
                       className={`dofus-btn ${done ? 'dofus-btn-emerald' : ''}`}
                       style={{ padding: '4px 8px', fontSize: 10.5, flexShrink: 0 }}
                     >
                       {done ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                      {done ? 'Capturé' : 'À faire'}
+                      {!capturedKnown ? 'État inconnu' : done ? 'Capturé' : 'À faire'}
                     </button>
                   </div>
 
