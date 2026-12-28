@@ -160,9 +160,13 @@ export interface LiveQuestDetail extends LiveQuestSummary {
 
 export type HudSizePreset = 'micro' | 'compact' | 'comfort';
 
+export type GuideProvider = 'ganymede' | 'tougli' | 'dodex';
+
 export type ActiveGuideFocus =
   | { kind: 'roadmap'; roadmapId: string; questId?: number }
   | { kind: 'category'; categoryId: number; categoryName: string; questId?: number }
+  | { kind: 'ganymede'; guideId: number; guideName?: string; stepIndex?: number }
+  | { kind: 'tougli'; slug: string; title?: string; questId?: number }
   | { kind: 'custom'; customGuideId: string };
 
 export type ThemePresetId =
@@ -204,6 +208,8 @@ export interface AppSettings {
   aiApiKey: string;
   aiModel: string;
   ollamaUrl: string;
+  minimizeToTray?: boolean;
+  discordRpcEnabled?: boolean;
 }
 
 export interface TravelResult {
@@ -411,6 +417,10 @@ export interface KrosmoAPI {
   snapHudEdge?: (edge: 'left' | 'right') => Promise<void>;
   setClickThrough: (flag: boolean) => Promise<boolean>;
   setRespectReducedMotion?: (flag: boolean) => Promise<boolean>;
+  setMinimizeToTray?: (flag: boolean) => Promise<boolean>;
+  setDiscordRpcEnabled?: (flag: boolean) => Promise<{ enabled: boolean; connected: boolean }>;
+  setDiscordActivity?: (payload: { details: string; state: string } | null) => Promise<boolean>;
+  getDiscordRpcStatus?: () => Promise<{ enabled: boolean; connected: boolean }>;
   setKeybinds?: (map: Record<string, string>) => Promise<{ failed: string[]; defaults: Record<string, string> }>;
   listDofusWindows: () => Promise<DofusWindowInfo[]>;
   travel: (payload: {
@@ -426,6 +436,8 @@ export interface KrosmoAPI {
   openExternal: (url: string) => Promise<boolean>;
   fetchDplnGuide?: (payload: { questName: string; dplnSlug?: string }) => Promise<DplnQuestGuide | null>;
   fetchDungeonGuide?: (page: string) => Promise<DungeonGuide | null>;
+  fetchTougliList?: () => Promise<unknown>;
+  fetchTougliGuide?: (slug: string) => Promise<unknown>;
   onHudShortcut?: (cb: (action: 'prev' | 'next' | 'validate' | 'copy' | 'hint') => void) => () => void;
   openHintBubble?: (payload: {
     images: DplnHintImage[];

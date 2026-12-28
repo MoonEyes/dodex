@@ -97,3 +97,166 @@
   animation: hubGlint 8s ease-in-out infinite;
 }
 .hub .hub-feature:nth-child(2) > .hub-glint { animation-delay: -4s; }
+
+/* Architectural corner flourishes (Duffus-inspired craft in DODEX's active theme) */
+.hub .ec-hero::before,
+.hub .ec-hero::after,
+.hub .hub-feature::before {
+  content: '';
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: color-mix(in srgb, var(--kg-accent) 48%, transparent);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 3;
+}
+.hub .ec-hero::before,
+.hub .hub-feature::before {
+  top: 9px;
+  left: 9px;
+  border-width: 1.5px 0 0 1.5px;
+  border-radius: 4px 0 0 0;
+}
+.hub .ec-hero::after {
+  bottom: 9px;
+  right: 9px;
+  border-width: 0 1.5px 1.5px 0;
+  border-radius: 0 0 4px 0;
+}
+
+.hub-stat .hub-emblem img {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
+}
+
+/* Unified 5x2 Dofus-Authentic Hairline Bento Tools Grid (Adapts to all 11 DODEX themes!) */
+.hub-tools-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hub-tools-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+.hub-tools-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--kg-text-muted);
+}
+.hub-tools-eyebrow strong {
+  color: var(--kg-accent);
+}
+.hub-tools-bento {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+@media (max-width: 1040px) {
+  .hub-tools-bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .hub-tools-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.hub-tool-tile {
+  position: relative;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  padding: 18px 15px 15px;
+  min-height: 176px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--kg-accent) 9%, transparent) 0%, transparent 62%),
+    var(--kg-bg-panel);
+  transition: background 0.22s ease;
+}
+.hub-tool-tile:hover,
+.hub-tool-tile:focus-visible {
+  outline: none;
+  background:
+    radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--kg-accent) 18%, transparent) 0%, transparent 66%),
+    var(--kg-bg-elevated);
+}
+.hub-tool-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
+}
+.hub-tool-stage img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.78));
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.24s ease;
+}
+.hub-tool-stage img.pair {
+  width: 50px;
+  height: 50px;
+}
+.hub-tool-stage .egg-trio {
+  position: relative;
+  width: 82px;
+  height: 62px;
+}
+.hub-tool-stage .egg-trio img {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+}
+.hub-tool-stage .egg-trio img:nth-child(1) { left: 0; top: 10px; transform: rotate(-10deg); }
+.hub-tool-stage .egg-trio img:nth-child(2) { right: 0; top: 10px; transform: rotate(10deg); }
+.hub-tool-stage .egg-trio img:nth-child(3) { left: 16px; top: 2px; width: 52px; height: 52px; z-index: 2; }
+.hub-tool-tile:hover .hub-tool-stage img {
+  transform: translateY(-4px) scale(1.09);
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px color-mix(in srgb, var(--kg-accent) 32%, transparent));
+}
+.hub-tool-tile:hover .hub-tool-stage .egg-trio img:nth-child(1) { transform: translateY(-3px) rotate(-14deg) scale(1.06); }
+.hub-tool-tile:hover .hub-tool-stage .egg-trio img:nth-child(2) { transform: translateY(-3px) rotate(14deg) scale(1.06); }
+.hub-tool-tile:hover .hub-tool-stage .egg-trio img:nth-child(3) { transform: translateY(-5px) scale(1.1); }
+
+.hub-tool-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hub-tool-desc {
+  font-size: 11px;
+  color: var(--kg-text-muted);
+  line-height: 1.38;
+  margin-top: 3px;
+}
+.hub-tool-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--kg-accent) 14%, transparent);
+  color: var(--kg-accent);
+  border: 1px solid color-mix(in srgb, var(--kg-accent) 32%, transparent);
+}
+

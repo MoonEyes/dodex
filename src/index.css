@@ -2112,15 +2112,21 @@ body,
 .dodex-main-content {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: 18px 24px 28px;
   min-width: 0;
   position: relative;
   z-index: 2;
   transition: padding 0.18s ease;
 }
 
+.dodex-main-content > * {
+  max-width: 1480px;
+  margin-inline: auto;
+  width: 100%;
+}
+
 .dofus-shell[data-density='compact'] .dodex-main-content {
-  padding: 11px 14px;
+  padding: 11px 16px 20px;
 }
 
 .dofus-shell[data-density='compact'] .dofus-panel,
@@ -2720,15 +2726,53 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 18px;
-  background: color-mix(in srgb, var(--kg-bg-panel) 84%, transparent);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 5px 20px;
+  min-height: 36px;
+  background: color-mix(in srgb, var(--kg-bg-panel) 78%, transparent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   flex-shrink: 0;
   position: relative;
   z-index: 6;
   transition: background 0.35s ease;
+}
+
+.dodex-history-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dodex-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--kg-text-muted);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.dodex-nav-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--kg-accent) 12%, rgba(255, 255, 255, 0.04));
+  color: #fff;
+  border-color: color-mix(in srgb, var(--kg-accent) 26%, transparent);
+}
+
+.dodex-nav-btn.active {
+  color: var(--kg-accent);
+  background: color-mix(in srgb, var(--kg-accent) 12%, transparent);
+}
+
+.dodex-nav-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
 }
 
 .guides-subnav-bar {
@@ -2998,7 +3042,7 @@ select:focus-visible {
   .dofus-btn:enabled:active,.ec-option:active,.ec-trigger:active {scale:.98}
 }
 @media (prefers-reduced-motion:reduce) {
-  :is(.dd-hud,.dofus-panel,.ec-popup,.ds-strip,.pg,.dd-settings) *,
+  :is(.dd-hud,.dofus-panel,.ec-popup,.pg,.dd-settings) *,
   .dofus-btn,.dofus-btn::before,.dofus-btn::after,.anim-fade-up {
     animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;
   }

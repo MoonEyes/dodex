@@ -14,11 +14,9 @@ interface ShellShortcutsArgs {
   setFocusMode: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-/** Ctrl+Tab (cycle des onglets), Ctrl+K (palette), Alt+0..9 (onglets), Alt+B / Alt+S / Alt+F. */
+/** Ctrl+K (palette), Alt+←/→ (historique), Alt+0..8 (rubriques), Alt+B / Alt+S / Alt+F. */
 export function useShellShortcuts({
   desk,
-  activeTab,
-  setActiveTab,
   paletteOpen,
   setPaletteOpen,
   navigateTo,
@@ -26,19 +24,6 @@ export function useShellShortcuts({
   setSplitOpen,
   setFocusMode,
 }: ShellShortcutsArgs) {
-  useEffect(()=>{
-    function cycle(e:KeyboardEvent){
-      if(!e.ctrlKey || e.key!=='Tab' || paletteOpen || document.querySelector('dialog[open]'))return;
-      e.preventDefault();
-      const docked=desk.tabs.filter(t=>!desk.panes.some(w=>w.entry.id==='page-'+t));
-      const n=docked.length;
-      if(n)setActiveTab(docked[(docked.indexOf(activeTab)+(e.shiftKey?-1:1)+n)%n]);
-    }
-    window.addEventListener('keydown',cycle);
-    return ()=>window.removeEventListener('keydown',cycle);
-  },[desk.tabs,desk.panes,activeTab,paletteOpen]);
-
-  // Global keyboard shortcuts: Ctrl+K Command Palette, Alt+1..8 Tabs, Alt+B Sidebar, Alt+S Split-View
   useEffect(() => {
     const tabByKey: Record<string, AnyNavTarget> = {
       '0': 'progress',
@@ -54,10 +39,21 @@ export function useShellShortcuts({
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        desk.show('Recherche'); setPaletteOpen((v) => !v);
+        desk.show('Recherche');
+        setPaletteOpen((v) => !v);
         return;
       }
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !paletteOpen) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          desk.step(-1);
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          desk.step(1);
+          return;
+        }
         const lower = e.key.toLowerCase();
         if (tabByKey[e.key]) {
           e.preventDefault();
@@ -76,5 +72,5 @@ export function useShellShortcuts({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigateTo]);
+  }, [navigateTo, desk, paletteOpen, setPaletteOpen, setSidebarCollapsed, setSplitOpen, setFocusMode]);
 }

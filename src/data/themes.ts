@@ -197,6 +197,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   aiApiKey: '',
   aiModel: 'gemini-2.5-flash',
   ollamaUrl: 'http://localhost:11434',
+  minimizeToTray: false,
+  discordRpcEnabled: false,
 };
 
 export function getThemePreset(id: ThemePresetId): ThemePreset {

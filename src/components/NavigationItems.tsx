@@ -16,10 +16,12 @@ export const workshop: Choice<StudioTab>[] = [
 ];
 export const guides: Choice<GuidesSubSection>[] = [
   {id:'active',label:'Suivi actif',icon:<img src={icons.guidesDofus} alt=""/>},
-  {id:'dofus',label:'Dofus & Parcours',icon:<img src={icons.dofusOcre} alt=""/>},
-  {id:'series',label:'Séries par zone',icon:<img src={icons.dofusGlaces} alt=""/>},
+  {id:'ganymede',label:'Catalogue GP',icon:<img src={icons.zaapPortal} alt=""/>},
+  {id:'tougli',label:'Catalogue Tougli',icon:<img src={icons.dofusEmeraude} alt=""/>},
+  {id:'ocre',label:'Dofus Ocre',icon:<img src={icons.dofusOcre} alt=""/>},
   {id:'all-quests',label:'Base de quêtes',icon:<img src={icons.questsScroll} alt=""/>},
   {id:'beginner',label:'Débutant 1 → 200',icon:<img src={icons.beginnerManual} alt=""/>},
-  {id:'ocre',label:'Dofus Ocre',icon:<img src={icons.dofusOcre} alt=""/>},
+  {id:'dofus',label:'Fiches Dofus',icon:<img src={icons.dofusEmeraude} alt=""/>},
+  {id:'series',label:'Séries par zone',icon:<img src={icons.dofusGlaces} alt=""/>},
   {id:'custom',label:'Mes guides',icon:<img src={icons.trophyGold} alt=""/>},
 ];

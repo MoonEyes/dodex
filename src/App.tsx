@@ -27,7 +27,7 @@ import { DOFUS_ROADMAPS } from './data/roadmaps';
 import { PROGRESSION_GUIDES } from './data/progressionGuides';
 import { DOFUS_UI_ICONS, getOfficialQuestCategoryIcon } from './data/uiIcons';
 import { useShoppingList } from './services/shoppingList';
-import { initialPage, useDesk, Strip, Frame, Details, pages } from './components/Desk';
+import { initialPage, useDesk } from './components/Desk';
 import { GuidesSubSection } from './components/GuidesHubView';
 import { type StudioTab } from './components/StuffsView';
 import { QuestLiveDrawer } from './components/QuestLiveDrawer';
@@ -117,10 +117,32 @@ export function App() {
     activeProfile.activeRoadmapId || 'dofus-vulbis'
   );
   const [activeCategorySeries, setActiveCategorySeries] = useState<{ id: number; name: string } | null>(null);
-  const [guideFocus, setGuideFocus] = useState<ActiveGuideFocus>({
-    kind: 'roadmap',
-    roadmapId: activeProfile.activeRoadmapId || 'dofus-vulbis',
-  });
+  const defaultGanymedeFocus: ActiveGuideFocus = {
+    kind: 'ganymede',
+    guideId: 2747,
+    guideName: '[GP0] Guide complet Ganymède (NEW)',
+  };
+
+  const readProfileGuideFocus = (profileId: string): ActiveGuideFocus => {
+    try {
+      const raw = localStorage.getItem(`dodex_guide_focus_${profileId}`) || localStorage.getItem('dodex_guide_focus_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as ActiveGuideFocus;
+        if (parsed && typeof parsed === 'object' && 'kind' in parsed) return parsed;
+      }
+    } catch {}
+    return defaultGanymedeFocus;
+  };
+
+  const [guideFocus, setGuideFocus] = useState<ActiveGuideFocus>(() => readProfileGuideFocus(activeProfile.id));
+
+  useEffect(() => {
+    try {
+      const serialized = JSON.stringify(guideFocus);
+      localStorage.setItem(`dodex_guide_focus_${activeProfile.id}`, serialized);
+      localStorage.setItem('dodex_guide_focus_v1', serialized);
+    } catch {}
+  }, [guideFocus, activeProfile.id]);
 
   const navigateTo = useCallback((target: AnyNavTarget) => {
     if (target === 'ocre') { setGuidesSection('ocre'); setActiveTab('dofus'); return; }
@@ -154,14 +176,15 @@ export function App() {
   const [focusMode, setFocusMode] = useState(false);
   const mainScrollRef = useRef<HTMLElement>(null);
 
-  const desk=useDesk(activeProfile.id,activeTab,setActiveTab,activeTab==='stuffs'?studioTab:activeTab==='dofus'?guidesSection:'');
-  const pageLink=(id:TabId)=>({
-    onClick:()=>setActiveTab(id),
-    onMouseDown:(e:React.MouseEvent)=>{if(e.button===1)e.preventDefault()},
-    onAuxClick:(e:React.MouseEvent)=>{
-      if(e.button===1){e.preventDefault();desk.openTab(id,true)}
-    }
+  const desk = useDesk(activeProfile.id, activeTab, setActiveTab, activeTab === 'stuffs' ? studioTab : activeTab === 'dofus' ? guidesSection : '');
+  const pageLink = (id: TabId) => ({
+    onClick: () => setActiveTab(id),
   });
+
+  // Remonte proprement en haut de page lorsqu'on change de rubrique principale
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
 
   useShellShortcuts({
     desk,
@@ -336,6 +359,18 @@ export function App() {
   const currentNavBreadcrumb = useMemo(() => getNavBreadcrumb(activeTab, guidesSection), [activeTab, guidesSection]);
 
   const activeMissionBanner = useMemo(() => {
+    if (guideFocus.kind === 'ganymede') {
+      return {
+        label: guideFocus.guideName || `Guide Ganymède #${guideFocus.guideId}`,
+        icon: DOFUS_UI_ICONS.guidesDofus,
+      };
+    }
+    if (guideFocus.kind === 'tougli') {
+      return {
+        label: `Tougli · ${guideFocus.title || guideFocus.slug}`,
+        icon: DOFUS_UI_ICONS.dofusEmeraude,
+      };
+    }
     if (guideFocus.kind === 'category') {
       return {
         label: guideFocus.categoryName,
@@ -361,16 +396,45 @@ export function App() {
     [adaptiveAmbiance, activeTab, activeRoadmap, activeClass, settings.accentColor, settings.secondaryColor]
   );
 
-  // Changement de personnage : recale le guide suivi sur celui du profil
+  // Discord Rich Presence (opt-in) : synchronise l'activité en cours dans DODEX
+  useEffect(() => {
+    if (IS_HUD_WINDOW || !settings.discordRpcEnabled || !window.krosmoAPI?.setDiscordActivity) return;
+    const tabLabels: Record<TabId, string> = {
+      hub: 'Accueil · Tableau de bord',
+      dofus: activeMissionBanner.label ? `Guide · ${activeMissionBanner.label}` : 'Guides & Quêtes Dofus 3.8',
+      dungeons: 'Boss & Donjons 3.8',
+      stuffs: studioTab === 'showroom' ? 'Showroom Cosmétique Unity' : studioTab === 'poutch' ? 'Simulateur Poutch DPS' : 'Atelier Équipements',
+      hunt: 'Chasse au Trésor & Phorreurs',
+      fm: 'Forgemagie & Puits',
+      wanted: 'Avis de Recherche (Avitons)',
+      ai: 'Oracle IA Dofus',
+      profiles: 'Profils Aventuriers',
+      settings: 'Paramètres DODEX',
+      progress: 'Suivi de Progression',
+    };
+    void window.krosmoAPI.setDiscordActivity({
+      details: tabLabels[activeTab] || 'DODEX — Compagnon Dofus 3',
+      state: `${activeProfile.name} · ${activeClass.name} Niv. ${activeProfile.level} · ${activeProfile.server}`,
+    });
+  }, [
+    settings.discordRpcEnabled,
+    activeTab,
+    studioTab,
+    activeMissionBanner.label,
+    activeProfile.name,
+    activeProfile.level,
+    activeProfile.server,
+    activeClass.name,
+  ]);
+
+  // Changement de personnage : reprend le guide Ganymède (ou le guide actif) propre à ce perso
   const handleSelectProfile = useCallback(
     (id: string) => {
       setActiveProfileId(id);
       const next = profiles.find((p) => p.id === id);
-      if (next?.activeRoadmapId) {
-        setSelectedRoadmapId(next.activeRoadmapId);
-        setActiveCategorySeries(null);
-        setGuideFocus({ kind: 'roadmap', roadmapId: next.activeRoadmapId });
-      }
+      if (next?.activeRoadmapId) setSelectedRoadmapId(next.activeRoadmapId);
+      setActiveCategorySeries(null);
+      setGuideFocus(readProfileGuideFocus(id));
     },
     [profiles, setActiveProfileId]
   );
@@ -523,77 +587,78 @@ export function App() {
           onSelectProfile={handleSelectProfile}
         />
 
-        {/* Main Content Column with Permanent Breadcrumb & Active Mission Bar */}
+        {/* Main Content Column with Slim Breadcrumb & Active Mission Bar */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
           <ContextBar
             currentNavBreadcrumb={currentNavBreadcrumb}
             activeMissionBanner={activeMissionBanner}
+            canGoBack={desk.back}
+            canGoForward={desk.forward}
+            onGoBack={() => desk.step(-1)}
+            onGoForward={() => desk.step(1)}
+            isFavorite={desk.marked(desk.route)}
+            onToggleFavorite={() => desk.star(desk.route)}
+            onOpenFavorites={() => {
+              desk.show('Favoris');
+              setPaletteOpen(true);
+            }}
             onOpenActiveGuide={() => {
               setGuidesSection('active');
               setActiveTab('dofus');
             }}
-            onOpenSideGuide={() => {
-              setSplitTool('quest');
-              setSplitOpen(true);
-            }}
-            onFollowInHud={() => handleFollowInHud(guideFocus)}
           />
 
-
-        <Strip d={desk} open={m=>{desk.show(m);setPaletteOpen(true)}}/>
-        {desk.tabs.filter(id=>id===activeTab||desk.panes.some(w=>w.entry.id==='page-'+id)).map(pageId=>
-        <Frame key={desk.key+pageId} d={desk} entry={pages.find(p=>p.id==='page-'+pageId)!} attach={()=>setActiveTab(pageId)}>
-        <main onPointerMove={e => {
-          if (lite || e.pointerType === 'touch') return;
-          const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
-          if (!el) return;
-          const r = el.getBoundingClientRect();
-          el.style.setProperty('--beam-x', (e.clientX-r.left)+'px');
-          el.style.setProperty('--beam-y', (e.clientY-r.top)+'px');
-        }} ref={pageId===activeTab?mainScrollRef:undefined} className="dodex-main-content">
-          <ErrorBoundary key={pageId}>
-            <PageView
-              pageId={pageId}
-              app={appState}
-              updates={updates}
-              account={account}
-              dofusWindows={dofusWindows}
-              refreshDofusWindows={refreshDofusWindows}
-              lite={lite}
-              activeRoadmap={activeRoadmap}
-              guideFocus={guideFocus}
-              setGuideFocus={setGuideFocus}
-              guidesSection={guidesSection}
-              setGuidesSection={setGuidesSection}
-              studioTab={studioTab}
-              setStudioTab={setStudioTab}
-              selectedRoadmapId={selectedRoadmapId}
-              setSelectedRoadmapId={setSelectedRoadmapId}
-              activeCategorySeries={activeCategorySeries}
-              setActiveCategorySeries={setActiveCategorySeries}
-              selectedBossId={selectedBossId}
-              setSelectedBossId={setSelectedBossId}
-              selectedStuffId={selectedStuffId}
-              lastLoadedQuest={lastLoadedQuest}
-              pendingAiPrompt={pendingAiPrompt}
-              setPendingAiPrompt={setPendingAiPrompt}
-              setActiveTab={setActiveTab}
-              navigateTo={navigateTo}
-              setLiveQuestModal={setLiveQuestModal}
-              setCreatorWizardOpen={setCreatorWizardOpen}
-              setAdaptiveAmbiance={setAdaptiveAmbiance}
-              handleFollowInHud={handleFollowInHud}
-              handleTravel={handleTravel}
-              handleModeChange={handleModeChange}
-              handleOpenExternal={handleOpenExternal}
-              handleAskAi={handleAskAi}
-            />
-          </ErrorBoundary>
-        </main>
-        </Frame>)}
-        {/* Fenêtres flottantes détachées uniquement (détail de quête, boss, stuff, etc.) */}
-        {desk.panes.filter(w=>w.detached&&!w.entry.id.startsWith('page-')).map(({entry})=>
-          <Frame d={desk} key={entry.id} entry={entry}><Details e={entry}/></Frame>)}
+          <main
+            onPointerMove={(e) => {
+              if (lite || e.pointerType === 'touch') return;
+              const el = (e.target as Element).closest<HTMLElement>('.card-lift,.dofus-btn,.hub-stat,.ec-hero');
+              if (!el) return;
+              const r = el.getBoundingClientRect();
+              el.style.setProperty('--beam-x', e.clientX - r.left + 'px');
+              el.style.setProperty('--beam-y', e.clientY - r.top + 'px');
+            }}
+            ref={mainScrollRef}
+            className="dodex-main-content"
+          >
+            <ErrorBoundary key={activeTab}>
+              <PageView
+                pageId={activeTab}
+                app={appState}
+                updates={updates}
+                account={account}
+                dofusWindows={dofusWindows}
+                refreshDofusWindows={refreshDofusWindows}
+                lite={lite}
+                activeRoadmap={activeRoadmap}
+                guideFocus={guideFocus}
+                setGuideFocus={setGuideFocus}
+                guidesSection={guidesSection}
+                setGuidesSection={setGuidesSection}
+                studioTab={studioTab}
+                setStudioTab={setStudioTab}
+                selectedRoadmapId={selectedRoadmapId}
+                setSelectedRoadmapId={setSelectedRoadmapId}
+                activeCategorySeries={activeCategorySeries}
+                setActiveCategorySeries={setActiveCategorySeries}
+                selectedBossId={selectedBossId}
+                setSelectedBossId={setSelectedBossId}
+                selectedStuffId={selectedStuffId}
+                lastLoadedQuest={lastLoadedQuest}
+                pendingAiPrompt={pendingAiPrompt}
+                setPendingAiPrompt={setPendingAiPrompt}
+                setActiveTab={setActiveTab}
+                navigateTo={navigateTo}
+                setLiveQuestModal={setLiveQuestModal}
+                setCreatorWizardOpen={setCreatorWizardOpen}
+                setAdaptiveAmbiance={setAdaptiveAmbiance}
+                handleFollowInHud={handleFollowInHud}
+                handleTravel={handleTravel}
+                handleModeChange={handleModeChange}
+                handleOpenExternal={handleOpenExternal}
+                handleAskAi={handleAskAi}
+              />
+            </ErrorBoundary>
+          </main>
         </div>
 
         {/* Optional Split-View Companion Right Dock (Alt+S) */}
@@ -640,6 +705,12 @@ export function App() {
           setGuidesSection('active');
           setActiveTab('dofus');
         }}
+        onSelectGanymedeGuide={(guideId, guideName) => {
+          setActiveCategorySeries(null);
+          setGuideFocus({ kind: 'ganymede', guideId, guideName });
+          setGuidesSection('active');
+          setActiveTab('dofus');
+        }}
         onSelectBoss={(bossId) => {
           setSelectedBossId(bossId);
           setActiveTab('dungeons');
@@ -658,6 +729,11 @@ export function App() {
           setSplitOpen(true);
         }}
         onOpenLiveQuest={(qid) => setLiveQuestModal({ id: qid })}
+        onCopyItemName={(name) => {
+          markClipboardSelfWrite(name);
+          navigator.clipboard?.writeText(name);
+          showToast('Nom copié', `${name} — prêt à coller en HDV`, 'info');
+        }}
       />
 
       {/* Live DofusDB Quest Detail Drawer */}

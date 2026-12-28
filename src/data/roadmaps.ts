@@ -327,12 +327,12 @@ export const DOFUS_ROADMAPS: DofusRoadmap[] = [
     bonusText: '+80 Puissance • Chaque attaque à distance subie augmente vos dommages finaux de 1% (cumulable 10x, 1 tour).',
     prerequisites: [
       'Niveau 110+ recommandé',
-      '10 000 Roses des Sables (chasses au trésor ou achat HDV pour obtenir la Tablette de Totankama)',
+      '5 fragments de Tablette de Totankama (5 chasses archéologiques quotidiennes — 1/jour — ou Trésors archéologiques à la Malle aux Trésors [-25,-36])',
       'Accès à l\'Île du Minotoror (en bateau)',
     ],
     globalOptimizationTips: [
-      'OPT #1 : Achetez ou farmez les 10 000 Roses des Sables avant de commencer « Le trésor de Totankama » : vous bouclerez tout le Dofus Pourpre en une soirée !',
-      'OPT #2 : Préparez les clés du Labyrinthe du Minotoror + Minotot pour enchaîner sans attente.',
+      'OPT #1 : Lance tes chasses archéologiques quotidiennes (1/jour, sans Roses des Sables depuis la 3.4) dès le début de la série pour réunir les 5 fragments sans bloquer.',
+      'OPT #2 : Prépare les clés du Labyrinthe du Minotoror + Minotot pour enchaîner sans attente.',
     ],
     verifiedSources: [
       { name: 'Dofus Pour Les Noobs — Dofus Pourpre', url: 'https://www.dofuspourlesnoobs.com/dofus-pourpre.html' },

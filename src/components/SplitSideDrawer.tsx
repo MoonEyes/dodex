@@ -9,6 +9,8 @@ import { useShoppingList } from '../services/shoppingList';
 import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
+import { GanymedeLivePlayer } from './GanymedeLiveGuideView';
+import { TougliLivePlayer } from './TougliGuideView';
 
 export type SplitToolTab = 'hunt' | 'quest' | 'cart';
 
@@ -233,7 +235,58 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         {activeTool === 'hunt' && <TreasureHuntView compact onTravel={onTravel} />}
         {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
-        {activeTool === 'quest' && activeQuest && (
+        {activeTool === 'quest' && guideFocus.kind === 'ganymede' && (
+          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="dofus-panel-accent" style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <img src={DOFUS_UI_ICONS.guidesDofus} alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 9, color: 'var(--kg-accent)', fontWeight: 800, textTransform: 'uppercase' }}>
+                  Ganymède Officiel
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {guideFocus.guideName || `Guide #${guideFocus.guideId}`}
+                </div>
+              </div>
+            </div>
+            <GanymedeLivePlayer
+              guideId={guideFocus.guideId}
+              initialStepIndex={guideFocus.stepIndex}
+              profile={profile}
+              mode="hud"
+              onChangeGuideFocus={onChangeGuideFocus}
+              onTravel={onTravel}
+            />
+          </div>
+        )}
+
+        {activeTool === 'quest' && guideFocus.kind === 'tougli' && (
+          <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="dofus-panel-accent" style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <img src={DOFUS_UI_ICONS.dofusEmeraude} alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 9, color: 'var(--kg-accent)', fontWeight: 800, textTransform: 'uppercase' }}>
+                  Tougli · Barbofus
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {guideFocus.title || guideFocus.slug}
+                </div>
+              </div>
+            </div>
+            <TougliLivePlayer
+              slug={guideFocus.slug}
+              requestedQuestId={guideFocus.questId}
+              profile={profile}
+              mode="hud"
+              onChangeGuideFocus={onChangeGuideFocus}
+              onToggleQuest={onToggleQuest}
+              onToggleStep={onToggleStep}
+              onSetStepsCompleted={onSetStepsCompleted}
+              onTravel={onTravel}
+            />
+          </div>
+        )}
+
+        {activeTool === 'quest' && guideFocus.kind !== 'ganymede' && guideFocus.kind !== 'tougli' && activeQuest && (
           <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div
               className="dofus-panel-accent"

@@ -143,6 +143,7 @@ test('synchro : changer de page ne renvoie rien et ne crée pas de conflit', asy
   store.set('dodex.desk.1.p', desk([], 'page-settings'));
   store.set('dodex.desk.1.p.tabs', '["settings"]');
   store.set('dodex.desk.1.p.current', '"settings"');
+  for (const key of ['dodex_guide_focus_p', 'dodex_guide_focus_v1', 'dodex_guide_provider_v1', 'dodex_guide_view_mode']) store.set(key, 'x');
   assert.equal((await syncAccount('u')).kind, 'synced');
   assert.equal(calls.store, 1);
   write({ version: 1, data: { [PROFILES]: profile('Alpha', [1, 2]) } });

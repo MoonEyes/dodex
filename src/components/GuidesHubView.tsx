@@ -10,6 +10,7 @@ import {
   CharacterProfile,
   CustomGuide,
   DofusCategory,
+  GuideProvider,
   LiveQuestSummary,
 } from '../types/dofus';
 import { DOFUS_ROADMAPS } from '../data/roadmaps';
@@ -21,10 +22,14 @@ import { DofusRoadmapsView } from './DofusRoadmapsView';
 import { AllQuestsView } from './AllQuestsView';
 import { BeginnerGuideView } from './BeginnerGuideView';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
+import { GanymedeCatalogBrowser, GanymedeLivePlayer } from './GanymedeLiveGuideView';
+import { TougliCatalogBrowser, TougliLivePlayer } from './TougliGuideView';
+import { fetchGanymedeCatalog, GanymedeGuideSummary } from '../services/ganymede';
+import { fetchTougliCatalog, TougliGuideSummary } from '../services/tougli';
 import { DofusPicker, PickerOption } from './DofusPicker';
 import { CoordChip } from './CoordChip';
 
-export type GuidesSubSection = 'active' | 'dofus' | 'series' | 'all-quests' | 'beginner' | 'custom' | 'ocre';
+export type GuidesSubSection = 'active' | 'ganymede' | 'tougli' | 'dofus' | 'series' | 'all-quests' | 'beginner' | 'custom' | 'ocre';
 
 const ALL_CURATED = [...DOFUS_ROADMAPS, ...PROGRESSION_GUIDES];
 
@@ -80,6 +85,29 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   onOpenStuffs,
 }) => {
   const [categories, setCategories] = useState<DofusCategory[]>([]);
+  const [gpGuides, setGpGuides] = useState<GanymedeGuideSummary[]>([]);
+  const [tougliGuides, setTougliGuides] = useState<TougliGuideSummary[]>([]);
+  const [provider, setProvider] = useState<GuideProvider>(() => {
+    if (guideFocus.kind === 'ganymede') return 'ganymede';
+    if (guideFocus.kind === 'tougli') return 'tougli';
+    if (guideFocus.kind === 'roadmap' || guideFocus.kind === 'category' || guideFocus.kind === 'custom') return 'dodex';
+    const saved = localStorage.getItem('dodex_guide_provider_v1');
+    if (saved === 'ganymede' || saved === 'tougli' || saved === 'dodex') return saved;
+    return 'ganymede';
+  });
+
+  // Toujours garder le sélecteur de fournisseur synchronisé avec le guide actif (évite tout décalage picker/contenu)
+  useEffect(() => {
+    const expected: GuideProvider =
+      guideFocus.kind === 'ganymede' ? 'ganymede' : guideFocus.kind === 'tougli' ? 'tougli' : 'dodex';
+    setProvider((cur) => {
+      if (cur === expected) return cur;
+      try {
+        localStorage.setItem('dodex_guide_provider_v1', expected);
+      } catch {}
+      return expected;
+    });
+  }, [guideFocus.kind]);
   const [catSeriesQuests, setCatSeriesQuests] = useState<LiveQuestSummary[]>([]);
   const [loadingCatSeries, setLoadingCatSeries] = useState(false);
   const [hideDoneInChain, setHideDoneInChain] = useState(false);
@@ -90,8 +118,49 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   const [newGuideName, setNewGuideName] = useState('');
   const [newGuideStepsText, setNewGuideStepsText] = useState('');
 
+  const handleSelectProvider = (next: GuideProvider) => {
+    setProvider(next);
+    try {
+      localStorage.setItem('dodex_guide_provider_v1', next);
+    } catch {}
+    if (next === 'ganymede') {
+      if (guideFocus.kind !== 'ganymede') {
+        const first = gpGuides[0];
+        onChangeGuideFocus({
+          kind: 'ganymede',
+          guideId: first?.id || 2747,
+          guideName: first?.name || '[GP0] Guide complet Ganymède (NEW)',
+        });
+      }
+      if (activeSection !== 'active' && activeSection !== 'ganymede' && activeSection !== 'ocre' && activeSection !== 'all-quests') {
+        onChangeSection('ganymede');
+      }
+    } else if (next === 'tougli') {
+      if (guideFocus.kind !== 'tougli') {
+        const first = tougliGuides.find((g) => g.url === 'dofus-argente') || tougliGuides[0];
+        onChangeGuideFocus({
+          kind: 'tougli',
+          slug: first?.url || 'dofus-argente',
+          title: first?.title || 'Dofus Argenté',
+        });
+      }
+      if (activeSection !== 'active' && activeSection !== 'tougli' && activeSection !== 'ocre' && activeSection !== 'all-quests') {
+        onChangeSection('tougli');
+      }
+    } else {
+      if (guideFocus.kind === 'ganymede' || guideFocus.kind === 'tougli') {
+        onChangeGuideFocus({ kind: 'roadmap', roadmapId: activeRoadmap.id });
+      }
+      if (activeSection === 'ganymede' || activeSection === 'tougli') {
+        onChangeSection('dofus');
+      }
+    }
+  };
+
   useEffect(() => {
     fetchQuestCategories().then(setCategories).catch(() => {});
+    fetchGanymedeCatalog('gp').then(setGpGuides).catch(() => {});
+    fetchTougliCatalog().then(setTougliGuides).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -126,6 +195,28 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   }, [guideFocus, customGuides]);
 
   const activeSeriesData = useMemo(() => {
+    if (guideFocus.kind === 'ganymede') {
+      const matched = gpGuides.find((g) => g.id === guideFocus.guideId);
+      return {
+        pickerValue: `gany:${guideFocus.guideId}`,
+        name: guideFocus.guideName || matched?.name || `Guide Ganymède #${guideFocus.guideId}`,
+        iconUrl: matched?.node_image || DOFUS_UI_ICONS.guidesDofus,
+        accent: 'var(--kg-accent)',
+        quests: [] as Array<{ questId: number; name: string; level: number; zone: string; curatedQuest?: any }>,
+      };
+    }
+
+    if (guideFocus.kind === 'tougli') {
+      const matched = tougliGuides.find((g) => g.url === guideFocus.slug);
+      return {
+        pickerValue: `tougli:${guideFocus.slug}`,
+        name: guideFocus.title || matched?.title || guideFocus.slug,
+        iconUrl: matched?.imageUrl || DOFUS_UI_ICONS.dofusEmeraude,
+        accent: 'var(--kg-accent)',
+        quests: [] as Array<{ questId: number; name: string; level: number; zone: string; curatedQuest?: any }>,
+      };
+    }
+
     if (guideFocus.kind === 'category') {
       const catName =
         guideFocus.categoryName ||
@@ -163,7 +254,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
       accent: 'var(--kg-accent)',
       quests: buildSeriesQuestsFromRoadmap(activeRoadmap),
     };
-  }, [guideFocus, activeRoadmap, activeCustomGuide, categories, catSeriesQuests]);
+  }, [guideFocus, activeRoadmap, activeCustomGuide, categories, catSeriesQuests, gpGuides, tougliGuides]);
 
   const activeQuestIndex = useMemo(() => {
     if (activeSeriesData.quests.length === 0) return 0;
@@ -193,8 +284,27 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
     ? Math.round((doneCount / activeSeriesData.quests.length) * 100)
     : 0;
 
-  const pickerOptions: PickerOption[] = useMemo(
-    () => [
+  // Picker filtered cleanly to the chosen Guide Provider (zero clutter!)
+  const pickerOptions: PickerOption[] = useMemo(() => {
+    if (provider === 'ganymede') {
+      return gpGuides.map((g) => ({
+        value: `gany:${g.id}`,
+        label: g.name,
+        subtitle: `Ganymède Officiel · Par ${g.user?.name || 'Ganymède'}`,
+        iconUrl: g.node_image || DOFUS_UI_ICONS.guidesDofus,
+        group: `Guides Ganymède (${gpGuides.length})`,
+      }));
+    }
+    if (provider === 'tougli') {
+      return tougliGuides.map((g) => ({
+        value: `tougli:${g.url}`,
+        label: g.title,
+        subtitle: `${g.categoryFr} · Niv. ${g.optimalLevel}`,
+        iconUrl: g.imageUrl || DOFUS_UI_ICONS.dofusEmeraude,
+        group: g.categoryFr,
+      }));
+    }
+    return [
       ...DOFUS_ROADMAPS.map((r) => {
         const qs = r.phases.flatMap((p) => p.quests);
         const done = qs.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length;
@@ -204,7 +314,7 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
           subtitle: `${done}/${qs.length} quêtes · Niv. ${r.level}`,
           iconUrl: r.iconUrl,
           accentColor: r.bannerAccent,
-          group: 'Séries Dofus (14)',
+          group: 'Fiches Dofus (14)',
         };
       }),
       ...PROGRESSION_GUIDES.map((r) => {
@@ -233,12 +343,19 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
         iconUrl: getOfficialQuestCategoryIcon(cat.name),
         group: 'Séries DofusDB par Zone',
       })),
-    ],
-    [profile.completedQuestIds, customGuides, categories]
-  );
+    ];
+  }, [provider, profile.completedQuestIds, customGuides, categories, gpGuides, tougliGuides]);
 
   const handleSelectPicker = (val: string) => {
-    if (val.startsWith('roadmap:')) {
+    if (val.startsWith('gany:')) {
+      const id = Number(val.slice('gany:'.length));
+      const found = gpGuides.find((g) => g.id === id);
+      onChangeGuideFocus({ kind: 'ganymede', guideId: id, guideName: found?.name });
+    } else if (val.startsWith('tougli:')) {
+      const slug = val.slice('tougli:'.length);
+      const found = tougliGuides.find((g) => g.url === slug);
+      onChangeGuideFocus({ kind: 'tougli', slug, title: found?.title });
+    } else if (val.startsWith('roadmap:')) {
       onChangeGuideFocus({ kind: 'roadmap', roadmapId: val.slice('roadmap:'.length) });
     } else if (val.startsWith('cat:')) {
       const catId = Number(val.slice('cat:'.length));
@@ -344,9 +461,24 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   };
 
   const counts: Partial<Record<GuidesSubSection, string | number>> = {
-    active: seriesPct + '%', dofus: ALL_CURATED.length, series: categories.length || undefined,
+    active: guideFocus.kind === 'ganymede' ? 'GP' : guideFocus.kind === 'tougli' ? 'Tougli' : seriesPct + '%',
+    ganymede: gpGuides.length || 'GP',
+    tougli: tougliGuides.length || 90,
+    dofus: ALL_CURATED.length,
+    series: categories.length || undefined,
     custom: customGuides.length || undefined,
   };
+
+  // Only display clean tabs matching the active guide provider (zero clutter!)
+  const visibleSections = useMemo(() => {
+    const allowed: Record<GuideProvider, GuidesSubSection[]> = {
+      ganymede: ['active', 'ganymede', 'ocre', 'all-quests'],
+      tougli: ['active', 'tougli', 'ocre', 'all-quests'],
+      dodex: ['active', 'dofus', 'series', 'beginner', 'ocre', 'all-quests', 'custom'],
+    };
+    const set = new Set(allowed[provider]);
+    return guides.filter((g) => set.has(g.id));
+  }, [provider]);
 
   const filteredSeries = categories.filter(
     (c) => !seriesFilter.trim() || c.name.toLowerCase().includes(seriesFilter.trim().toLowerCase())
@@ -369,50 +501,125 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
   );
 
   return (
-    <div className="anim-fade-up guides-hub" style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 24 }}>
-      {/* UNIFIED RUBRIQUE NAVIGATION BAR */}
-      <SectionNav label="Guides et quêtes">
-        {guides.map(sec => (
-          <button type="button" key={sec.id} aria-pressed={activeSection === sec.id}
-            className={activeSection === sec.id ? 'active' : ''}
-            onClick={() => {
-              onChangeSection(sec.id);
-              if (sec.id === 'dofus') { onSelectCategorySeries(null); onSelectRoadmap(null); }
-            }}>
-            {sec.id === 'active' ? <img src={activeSeriesData.iconUrl} alt=""/> : sec.icon}
-            {sec.label}{counts[sec.id] !== undefined && <b>{counts[sec.id]}</b>}
-          </button>
-        ))}
-      </SectionNav>
+    <div className="anim-fade-up guides-hub" style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 24 }}>
+      {/* CLEAN GUIDE PROVIDER SWITCHER + ADAPTIVE SINGLE-ROW NAVIGATION */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 6px 4px 10px',
+            borderRadius: 11,
+            background: 'rgba(255,255,255,0.025)',
+            border: '1px solid rgba(255,255,255,0.075)',
+          }}
+        >
+          <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--kg-text-muted)' }}>
+            Fournisseur
+          </span>
+          <div className="gany-view-switch" role="group" aria-label="Choisir le fournisseur de guides">
+            {(
+              [
+                { id: 'ganymede' as GuideProvider, label: 'Ganymède', icon: DOFUS_UI_ICONS.dofusArgente, title: '97 guides officiels GP0→GP89 + Certifiés + Communauté' },
+                { id: 'tougli' as GuideProvider, label: 'Tougli', icon: DOFUS_UI_ICONS.dofusEmeraude, title: '90 guides Dofus 3.8 Barbofus (La Source, Fusions, 100% Zones, Ornements)' },
+                { id: 'dodex' as GuideProvider, label: 'DODEX', icon: DOFUS_UI_ICONS.questsScroll, title: 'Fiches Dofus, Séries par zone, Guide Débutant 1→200 & Mes guides' },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={provider === p.id}
+                title={p.title}
+                onClick={() => handleSelectProvider(p.id)}
+              >
+                <img src={p.icon} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ flex: 1, minWidth: 280 }}>
+          <SectionNav label="Guides et quêtes">
+            {visibleSections.map((sec) => (
+              <button
+                type="button"
+                key={sec.id}
+                aria-pressed={activeSection === sec.id}
+                className={activeSection === sec.id ? 'active' : ''}
+                onClick={() => {
+                  onChangeSection(sec.id);
+                  if (sec.id === 'dofus') {
+                    onSelectCategorySeries(null);
+                    onSelectRoadmap(null);
+                  }
+                }}
+              >
+                {sec.id === 'active' ? <img src={activeSeriesData.iconUrl} alt="" /> : sec.icon}
+                {sec.label}
+                {counts[sec.id] !== undefined && <b>{counts[sec.id]}</b>}
+              </button>
+            ))}
+          </SectionNav>
+        </div>
+      </div>
 
       {/* =====================================================================
           RUBRIQUE 1: SUIVI ACTIF (2-COLUMN LIVE WALKTHROUGH COCKPIT!)
           ===================================================================== */}
       {activeSection === 'ocre' && <OcreTrackerView key={profile.id} profile={profile} onTravel={onTravel}/> }
+      {activeSection === 'ganymede' && (
+        <GanymedeCatalogBrowser
+          profile={profile}
+          activeGuideId={guideFocus.kind === 'ganymede' ? guideFocus.guideId : undefined}
+          onOpenGuide={(g, startInHud) => {
+            const nextFocus: ActiveGuideFocus = { kind: 'ganymede', guideId: g.id, guideName: g.name };
+            setProvider('ganymede');
+            try { localStorage.setItem('dodex_guide_provider_v1', 'ganymede'); } catch {}
+            onChangeGuideFocus(nextFocus);
+            onChangeSection('active');
+            if (startInHud) onFollowInHud(nextFocus);
+          }}
+          onOpenExternal={onOpenExternal}
+        />
+      )}
+      {activeSection === 'tougli' && (
+        <TougliCatalogBrowser
+          profile={profile}
+          activeSlug={guideFocus.kind === 'tougli' ? guideFocus.slug : undefined}
+          onOpenGuide={(g, startInHud) => {
+            const nextFocus: ActiveGuideFocus = { kind: 'tougli', slug: g.url, title: g.title };
+            setProvider('tougli');
+            try { localStorage.setItem('dodex_guide_provider_v1', 'tougli'); } catch {}
+            onChangeGuideFocus(nextFocus);
+            onChangeSection('active');
+            if (startInHud) onFollowInHud(nextFocus);
+          }}
+          onOpenExternal={onOpenExternal}
+        />
+      )}
       {activeSection === 'active' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {/* Active Series Top Selector Bar */}
+          {/* Active Series Top Selector Bar (Compact Ganymède-style header) */}
           <div
             className="dofus-panel-accent"
             style={{
-              padding: '11px 14px',
+              padding: '8px 12px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 12,
+              gap: 10,
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 240 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, flex: 1, minWidth: 220 }}>
               <img
                 src={activeSeriesData.iconUrl}
                 alt=""
-                style={{ width: 32, height: 32, objectFit: 'contain', flexShrink: 0 }}
+                style={{ width: 26, height: 26, objectFit: 'contain', flexShrink: 0 }}
               />
-              <div style={{ flex: 1, maxWidth: 360 }}>
-                <div style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--kg-accent)', marginBottom: 3 }}>
-                  Série active synchronisée avec le HUD Compact
-                </div>
+              <div style={{ flex: 1, maxWidth: 340 }}>
                 <DofusPicker
                   compact
                   value={activeSeriesData.pickerValue}
@@ -433,13 +640,25 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
                   </div>
                 </div>
               )}
-              <button
-                type="button"
-                className="dofus-btn dofus-btn-primary"
-                onClick={() => onFollowInHud(guideFocus)}
-              >
-                <PanelRight size={13} /> Suivre en HUD Compact
-              </button>
+              {guideFocus.kind === 'ganymede' && (
+                <span style={{ fontSize: 11, color: 'var(--kg-text-muted)', fontWeight: 600 }}>
+                  {gpGuides.length ? `${gpGuides.length} guides GP disponibles` : 'Route Ganymède active'}
+                </span>
+              )}
+              {guideFocus.kind === 'tougli' && (
+                <span style={{ fontSize: 11, color: 'var(--kg-text-muted)', fontWeight: 600 }}>
+                  {tougliGuides.length ? `${tougliGuides.length} routes Dofus 3.8` : 'Route Tougli active'}
+                </span>
+              )}
+              {guideFocus.kind !== 'ganymede' && guideFocus.kind !== 'tougli' && (
+                <button
+                  type="button"
+                  className="dofus-btn dofus-btn-primary"
+                  onClick={() => onFollowInHud(guideFocus)}
+                >
+                  <PanelRight size={13} /> Suivre en HUD Compact
+                </button>
+              )}
               {guideFocus.kind === 'roadmap' && (
                 <button
                   type="button"
@@ -455,8 +674,38 @@ export const GuidesHubView: React.FC<GuidesHubViewProps> = ({
             </div>
           </div>
 
-          {/* Custom Guide Active Playback */}
-          {guideFocus.kind === 'custom' && activeCustomGuide ? (
+          {/* Live Ganymède or Tougli Guide Playback */}
+          {guideFocus.kind === 'ganymede' ? (
+            <GanymedeLivePlayer
+              guideId={guideFocus.guideId}
+              initialStepIndex={guideFocus.stepIndex}
+              profile={profile}
+              mode="full"
+              onChangeGuideFocus={onChangeGuideFocus}
+              onTravel={onTravel}
+              onOpenLiveQuest={(qid) => onOpenLiveQuest(qid)}
+              onFollowInHud={onFollowInHud}
+              onOpenExternal={onOpenExternal}
+              onBrowseCatalog={() => onChangeSection('ganymede')}
+            />
+          ) : guideFocus.kind === 'tougli' ? (
+            <TougliLivePlayer
+              slug={guideFocus.slug}
+              requestedQuestId={guideFocus.questId}
+              profile={profile}
+              mode="full"
+              onChangeGuideFocus={onChangeGuideFocus}
+              onToggleQuest={onToggleQuest}
+              onToggleStep={onToggleStep}
+              onSetStepsCompleted={onSetStepsCompleted}
+              onTravel={onTravel}
+              onOpenLiveQuest={(qid) => onOpenLiveQuest(qid)}
+              onFollowInHud={onFollowInHud}
+              onOpenExternal={onOpenExternal}
+              onAskAi={onAskAi}
+              onBrowseCatalog={() => onChangeSection('tougli')}
+            />
+          ) : guideFocus.kind === 'custom' && activeCustomGuide ? (
             <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div>

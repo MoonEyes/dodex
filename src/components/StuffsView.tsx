@@ -1417,6 +1417,7 @@ export const StuffsView: React.FC<StuffsViewProps> = ({ studioTab, setStudioTab,
       {/* TAB: SHOWROOM COSMÉTIQUE UNITY */}
       {studioTab === 'showroom' && (
         <CosmeticShowroom
+          profileId={profile.id}
           classId={classId}
           gender={gender}
           faceIndex={faceIndex}

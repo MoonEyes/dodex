@@ -38,6 +38,10 @@ import { DodexEggLogo } from './DodexEggLogo';
 import { TreasureHuntView } from './TreasureHuntView';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { QuestStepGuidePanel } from './QuestStepGuidePanel';
+import { GanymedeLivePlayer } from './GanymedeLiveGuideView';
+import { TougliLivePlayer } from './TougliGuideView';
+import { fetchGanymedeCatalog, GanymedeGuideSummary } from '../services/ganymede';
+import { fetchTougliCatalog, TougliGuideSummary } from '../services/tougli';
 import { EnergyField } from './LivingFx';
 import { DailiesChip } from './DailiesChip';
 import { useShoppingList } from '../services/shoppingList';
@@ -127,6 +131,8 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
   // Live DofusDB quest categories & active category series
   const [categories, setCategories] = useState<DofusCategory[]>([]);
+  const [gpGuides, setGpGuides] = useState<GanymedeGuideSummary[]>([]);
+  const [tougliGuides, setTougliGuides] = useState<TougliGuideSummary[]>([]);
   const [categorySeriesQuests, setCategorySeriesQuests] = useState<LiveQuestSummary[]>([]);
   const [loadingCategorySeries, setLoadingCategorySeries] = useState(false);
 
@@ -151,6 +157,8 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
 
   useEffect(() => {
     fetchQuestCategories().then(setCategories).catch(() => {});
+    fetchGanymedeCatalog('gp').then(setGpGuides).catch(() => {});
+    fetchTougliCatalog().then(setTougliGuides).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -240,6 +248,28 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   }, [guideFocus, customGuides]);
 
   const seriesMeta = useMemo(() => {
+    if (guideFocus.kind === 'ganymede') {
+      const matched = gpGuides.find((g) => g.id === guideFocus.guideId);
+      return {
+        pickerValue: `gany:${guideFocus.guideId}`,
+        name: guideFocus.guideName || matched?.name || `Guide Ganymède #${guideFocus.guideId}`,
+        iconUrl: matched?.node_image || DOFUS_UI_ICONS.guidesDofus,
+        accent: 'var(--kg-accent)',
+        quests: [] as Array<{ questId: number; name: string; level: number; zone: string; curatedQuest?: any }>,
+      };
+    }
+
+    if (guideFocus.kind === 'tougli') {
+      const matched = tougliGuides.find((g) => g.url === guideFocus.slug);
+      return {
+        pickerValue: `tougli:${guideFocus.slug}`,
+        name: guideFocus.title || matched?.title || guideFocus.slug,
+        iconUrl: matched?.imageUrl || DOFUS_UI_ICONS.dofusEmeraude,
+        accent: 'var(--kg-accent)',
+        quests: [] as Array<{ questId: number; name: string; level: number; zone: string; curatedQuest?: any }>,
+      };
+    }
+
     if (guideFocus.kind === 'category') {
       const catName =
         guideFocus.categoryName ||
@@ -279,7 +309,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
       accent: 'var(--kg-accent)',
       quests,
     };
-  }, [guideFocus, activeRoadmap, activeCustomGuide, categories, categorySeriesQuests]);
+  }, [guideFocus, activeRoadmap, activeCustomGuide, categories, categorySeriesQuests, gpGuides, tougliGuides]);
 
   // Focused Quest index inside the active series
   const activeQuestIndex = useMemo(() => {
@@ -312,6 +342,17 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   const selectQuestAtIndex = (nextIndex: number) => {
     const q = seriesMeta.quests[nextIndex];
     if (!q) return;
+    if (guideFocus.kind === 'tougli') {
+      const matched = tougliGuides.find((g) => g.url === guideFocus.slug);
+      return {
+        pickerValue: `tougli:${guideFocus.slug}`,
+        name: guideFocus.title || matched?.title || guideFocus.slug,
+        iconUrl: matched?.imageUrl || DOFUS_UI_ICONS.dofusEmeraude,
+        accent: 'var(--kg-accent)',
+        quests: [] as Array<{ questId: number; name: string; level: number; zone: string; curatedQuest?: any }>,
+      };
+    }
+
     if (guideFocus.kind === 'category') {
       onChangeGuideFocus({
         kind: 'category',
@@ -331,6 +372,20 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
   // Unified Series Picker Options (Dofus Roadmaps + Progression + Custom Guides + DofusDB Zone Series!)
   const seriesPickerOptions: PickerOption[] = useMemo(() => {
     const opts: PickerOption[] = [
+      ...gpGuides.map((g) => ({
+        value: `gany:${g.id}`,
+        label: g.name,
+        subtitle: `Ganymède · Par ${g.user?.name || 'Ganymède'}`,
+        iconUrl: g.node_image || DOFUS_UI_ICONS.guidesDofus,
+        group: `Guides Ganymède (${gpGuides.length})`,
+      })),
+      ...tougliGuides.map((g) => ({
+        value: `tougli:${g.url}`,
+        label: g.title,
+        subtitle: `Tougli · ${g.categoryFr} · Niv. ${g.optimalLevel}`,
+        iconUrl: g.imageUrl || DOFUS_UI_ICONS.dofusEmeraude,
+        group: `Guides Tougli (${tougliGuides.length})`,
+      })),
       ...DOFUS_ROADMAPS.map((r) => {
         const qs = r.phases.flatMap((p) => p.quests);
         const done = qs.filter((q) => profile.completedQuestIds.includes(q.dofusdbId)).length;
@@ -371,10 +426,18 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
       })),
     ];
     return opts;
-  }, [profile.completedQuestIds, customGuides, categories]);
+  }, [profile.completedQuestIds, customGuides, categories, gpGuides, tougliGuides]);
 
   const handleSelectSeriesPicker = (val: string) => {
-    if (val.startsWith('roadmap:')) {
+    if (val.startsWith('gany:')) {
+      const id = Number(val.slice('gany:'.length));
+      const found = gpGuides.find((g) => g.id === id);
+      onChangeGuideFocus({ kind: 'ganymede', guideId: id, guideName: found?.name });
+    } else if (val.startsWith('tougli:')) {
+      const slug = val.slice('tougli:'.length);
+      const found = tougliGuides.find((g) => g.url === slug);
+      onChangeGuideFocus({ kind: 'tougli', slug, title: found?.title });
+    } else if (val.startsWith('roadmap:')) {
       onChangeGuideFocus({ kind: 'roadmap', roadmapId: val.slice('roadmap:'.length) });
     } else if (val.startsWith('cat:')) {
       const catId = Number(val.slice('cat:'.length));
@@ -722,8 +785,125 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
               </div>
             )}
 
-            {/* CUSTOM / IMPORTED GUIDE PLAYBACK DIRECTLY IN HUD */}
-            {guideFocus.kind === 'custom' && activeCustomGuide ? (
+            {/* LIVE GANYMÈDE OFFICIAL GUIDE DIRECTLY IN HUD */}
+            {guideFocus.kind === 'ganymede' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="hud-quest-hero dd-custom-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: isMicro ? '6px 8px' : '8px 10px' }}>
+                  {isMicro && <NavRailCrest/>}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                    <img src={seriesMeta.iconUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <button
+                        type="button"
+                        onClick={() => { if (isMicro) { setSubTab('guide'); applySizePreset('compact'); } setShowSeriesPicker((v) => isMicro || !v); }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: 9.5,
+                          color: 'var(--hud-accent)',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Ganymède Officiel
+                        <ChevronDown size={10} />
+                      </button>
+                      <div style={{ fontSize: 12.2, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {seriesMeta.name}
+                      </div>
+                    </div>
+                  </div>
+                  {!isMicro && (
+                    <button
+                      type="button"
+                      onClick={() => setAutoChainTravel((v) => !v)}
+                      aria-pressed={autoChainTravel}
+                      title="Auto-travel à l'étape suivante"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 2.5,
+                        padding: '2.5px 6px',
+                        borderRadius: 6,
+                        fontSize: 9,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        border: autoChainTravel ? '1px solid rgba(52,211,153,0.5)' : '1px solid rgba(255,255,255,0.08)',
+                        background: autoChainTravel ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.03)',
+                        color: autoChainTravel ? '#6ee7b7' : 'var(--kg-text-dim)',
+                      }}
+                    >
+                      <Zap size={10} /> Auto
+                    </button>
+                  )}
+                </div>
+
+                <GanymedeLivePlayer
+                  guideId={guideFocus.guideId}
+                  initialStepIndex={guideFocus.stepIndex}
+                  profile={profile}
+                  mode={isMicro ? 'micro' : 'hud'}
+                  autoChainTravel={autoChainTravel}
+                  onChangeGuideFocus={onChangeGuideFocus}
+                  onTravel={onTravel}
+                  onOpenExternal={onOpenExternal}
+                />
+              </div>
+            ) : guideFocus.kind === 'tougli' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="hud-quest-hero dd-custom-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: isMicro ? '6px 8px' : '8px 10px' }}>
+                  {isMicro && <NavRailCrest/>}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                    <img src={seriesMeta.iconUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain', flexShrink: 0 }} />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <button
+                        type="button"
+                        onClick={() => { if (isMicro) { setSubTab('guide'); applySizePreset('compact'); } setShowSeriesPicker((v) => isMicro || !v); }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: 9.5,
+                          color: 'var(--hud-accent)',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Tougli · Barbofus
+                        <ChevronDown size={10} />
+                      </button>
+                      <div style={{ fontSize: 12.2, fontWeight: 800, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {seriesMeta.name}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <TougliLivePlayer
+                  slug={guideFocus.slug}
+                  requestedQuestId={guideFocus.questId}
+                  profile={profile}
+                  mode={isMicro ? 'micro' : 'hud'}
+                  autoChainTravel={autoChainTravel}
+                  onChangeGuideFocus={onChangeGuideFocus}
+                  onToggleQuest={onToggleQuest}
+                  onToggleStep={onToggleStep}
+                  onSetStepsCompleted={onSetStepsCompleted}
+                  onTravel={onTravel}
+                  onOpenExternal={onOpenExternal}
+                  onAskAi={onAskAi}
+                />
+              </div>
+            ) : guideFocus.kind === 'custom' && activeCustomGuide ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div className="hud-quest-hero dd-custom-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   {isMicro && <NavRailCrest/>}

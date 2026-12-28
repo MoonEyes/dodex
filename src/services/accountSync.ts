@@ -16,8 +16,10 @@ const DEVICE_KEYS = [
 ];
 /** Bureau d'un personnage : favoris et historique, plus `.tabs` et `.current` pour la page ouverte. */
 const DESK_KEY = 'dodex.desk.1.';
+/** Guide ouvert et façon de l'afficher, réécrits à chaque lancement. */
+const GUIDE_VIEW_KEY = /^dodex_guide_(focus|provider|view_mode)/;
 const isDevice = (key: string) =>
-  DEVICE_KEYS.includes(key) || (key.startsWith(DESK_KEY) && /\.(tabs|current)$/.test(key));
+  DEVICE_KEYS.includes(key) || GUIDE_VIEW_KEY.test(key) || (key.startsWith(DESK_KEY) && /\.(tabs|current)$/.test(key));
 
 /** Dernier état commun entre ce PC et le compte. */
 interface SyncState {

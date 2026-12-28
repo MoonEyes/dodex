@@ -133,6 +133,8 @@ export function useAppState() {
       window.krosmoAPI.setOpacity(settings.windowOpacity);
       window.krosmoAPI.setAlwaysOnTop(settings.alwaysOnTop);
       window.krosmoAPI.setZoom?.(settings.uiScale);
+      window.krosmoAPI.setMinimizeToTray?.(Boolean(settings.minimizeToTray));
+      window.krosmoAPI.setDiscordRpcEnabled?.(Boolean(settings.discordRpcEnabled));
     }
   }, [settings]);
 

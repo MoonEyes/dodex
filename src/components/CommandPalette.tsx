@@ -1,6 +1,6 @@
 import { SectionNav } from './EclipseNav';
 import {Desk,Entry,Details,pages,Mode} from './Desk';
-import {Star,PanelsTopLeft,ArrowRight} from 'lucide-react';
+import { Star, ArrowRight } from 'lucide-react';
 import {searchEquipmentItems,LiveItemDetail} from '../services/dofusdb';
 const norm=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe');
 import React, { useEffect, useMemo, useState } from 'react';
@@ -22,6 +22,7 @@ import { DOFUS_UI_ICONS } from '../data/uiIcons';
 import { WANTED_MONSTERS } from '../data/wantedAndJobs';
 import { LiveQuestSummary } from '../types/dofus';
 import { searchQuests } from '../services/dofusdb';
+import { fetchGanymedeCatalog, GanymedeGuideSummary } from '../services/ganymede';
 
 interface CommandPaletteProps {
   desk:Desk; onPage:(id:string)=>void;
@@ -29,6 +30,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   onTravel: (x: number, y: number, label?: string) => void;
   onSelectGuide: (guideId: string) => void;
+  onSelectGanymedeGuide?: (guideId: number, guideName: string) => void;
   onSelectBoss: (bossId: string) => void;
   onSelectStuff: (stuffId: string) => void;
   onOpenHunt?: () => void;
@@ -37,6 +39,7 @@ interface CommandPaletteProps {
   onOpenBeginner?: () => void;
   onOpenCart?: () => void;
   onOpenLiveQuest: (questId: number) => void;
+  onCopyItemName?: (name: string) => void;
 }
 
 interface PaletteItem extends Entry {
@@ -57,6 +60,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   onTravel,
   onSelectGuide,
+  onSelectGanymedeGuide,
   onSelectBoss,
   onSelectStuff,
   onOpenHunt,
@@ -65,10 +69,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenBeginner,
   onOpenCart,
   onOpenLiveQuest,
+  onCopyItemName,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [liveQuests, setLiveQuests] = useState<LiveQuestSummary[]>([]);
+  const [gpGuides, setGpGuides] = useState<GanymedeGuideSummary[]>([]);
   const [searchingLive, setSearchingLive] = useState(false);
 
   useEffect(() => {
@@ -78,6 +84,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       setLiveQuests([]);
       return;
     }
+    fetchGanymedeCatalog('gp').then(setGpGuides).catch(() => {});
   }, [open]);
 
   const [items,setItems]=useState<LiveItemDetail[]>([]);
@@ -106,6 +113,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       const id=e.id.slice(e.id.indexOf('-')+1);
       return {...e,onSelect:()=>{
         if(e.id.startsWith('page-'))onPage(id);
+        else if(e.id.startsWith('gany-'))onSelectGanymedeGuide?.(+id, e.title);
         else if(e.id.startsWith('boss-'))onSelectBoss(id);
         else if(e.id.startsWith('stuff-'))onSelectStuff(id);
         else if(e.id.startsWith('guide-'))onSelectGuide(id);
@@ -117,7 +125,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }else if(e.id.startsWith('tool-')){
           const tools:Record<string,(()=>void)|undefined>={'treasure-hunt':onOpenHunt,'ocre-tracker':onOpenOcre,'wanted-jobs':onOpenWanted,beginner:onOpenBeginner,'shopping-cart':onOpenCart};
           tools[id]?.();
-        }else desk.floating(e);
+        }else if(e.id.startsWith('item-')){
+          onCopyItemName?.(e.title);
+        }
         onClose();
       }};
     }
@@ -146,6 +156,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClose();
         },
       });
+    }
+
+    // 1a. Official Ganymède GP Guides (Primary!)
+    if (onSelectGanymedeGuide && gpGuides.length > 0) {
+      const matchingGp = q
+        ? gpGuides.filter((g) => norm(`${g.name} ${g.description || ''} ganymede gp`).includes(q)).slice(0, 8)
+        : gpGuides.slice(0, 3);
+      for (const g of matchingGp) {
+        list.push({
+          id: `gany-${g.id}`,
+          group: 'Guides Ganymède (GP)',
+          title: g.name,
+          subtitle: `Route officielle Ganymède · Par ${g.user?.name || 'Ganymède'}`,
+          badge: 'GP',
+          iconUrl: g.node_image || DOFUS_UI_ICONS.guidesDofus,
+          onSelect: () => {
+            onSelectGanymedeGuide(g.id, g.name);
+            onClose();
+          },
+        });
+      }
     }
 
     // 1b. Quick Treasure Hunt Assistant Shortcut
@@ -193,8 +224,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'tool-wanted-jobs',
         group: 'Outils Rapides',
         title: 'Avis de recherche',
-        subtitle: 'Suivi des captures, zones et doplons',
-        badge: 'Doplons',
+        subtitle: 'Suivi des captures, zones et Avitons',
+        badge: 'Avitons',
         iconUrl: DOFUS_UI_ICONS.doplon,
         onSelect: () => {
           onOpenWanted();
@@ -386,11 +417,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const index=Math.min(activeIndex,Math.max(0,results.length-1));
   const selected=results[index];
   const clean=({onSelect,...entry}:PaletteItem)=>entry;
-  function launch(item:PaletteItem,float=false){
+  function launch(item:PaletteItem){
     const e=clean(item);
     desk.visit(e);
-    if(float&&!/^(page|tool)-/.test(e.id)){desk.floating(e);onClose()}
-    else item.onSelect();
+    item.onSelect();
   }
   useEffect(()=>{
     if(!open)return;
@@ -403,7 +433,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         const next=(index+(event.key==='ArrowDown'?1:-1)+n)%n;
         setActiveIndex(next);rail.current?.children[next]?.scrollIntoView({block:'nearest'});
       }
-      if(event.key==='Enter'&&selected){event.preventDefault();launch(selected,event.shiftKey)}
+      if(event.key==='Enter'&&selected){event.preventDefault();launch(selected)}
     };
     window.addEventListener('keydown',keys);
     return ()=>window.removeEventListener('keydown',keys);
@@ -429,13 +459,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <span><b>{r.title}</b><small>{r.group}{mode==='Historique'&&r.time?' · '+new Date(r.time).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</small></span>
             </button>
             <button title={desk.marked(r)?'Retirer des favoris':'Ajouter aux favoris'} aria-pressed={desk.marked(r)} onClick={()=>desk.star(clean(r))}><Star fill={desk.marked(r)?'currentColor':'none'}/></button>
-            {!r.id.startsWith('page-')&&!r.id.startsWith('tool-')&&<button title="Ouvrir en fenêtre" onClick={()=>launch(r,true)}><PanelsTopLeft/></button>}
           </div>)}
           {!results.length&&<p>{searchingLive?'Recherche en cours…':query?'Aucun résultat':mode==='Favoris'?'Clique sur une étoile pour enregistrer un favori.':'Aucune visite enregistrée.'}</p>}
         </div>
         {selected&&<aside>
           <Details key={selected.id} e={selected}/>
-          <button onClick={()=>launch(selected)}>{/^(coord|wanted|zaap)-/.test(selected.id)?'Envoyer /travel':'Ouvrir'}<ArrowRight/></button>
+          <button onClick={()=>launch(selected)}>{/^(coord|wanted|zaap)-/.test(selected.id)?'Envoyer /travel':selected.id.startsWith('item-')?'Copier le nom (HDV)':'Ouvrir'}<ArrowRight/></button>
         </aside>}
       </div>
       <footer>{offline?'DofusDB partiellement indisponible · résultats locaux':results.length+' résultat'+(results.length>1?'s':'')}<span>↑ ↓ Parcourir　 Entrée Ouvrir　 Échap Fermer</span></footer>
