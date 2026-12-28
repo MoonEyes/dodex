@@ -10,6 +10,7 @@ import { CharacterColors } from '../services/characterRenderer';
 import { DofusUnityCanvas, getOfficialUnityColors, UNITY_BREEDS } from './DofusUnityCanvas';
 import { DofusPicker } from './DofusPicker';
 import { DodexEggLogo } from './DodexEggLogo';
+import type { AccountSync } from '../hooks/useAccountSync';
 
 export interface OnboardingResult {
   name: string;
@@ -24,6 +25,7 @@ export interface OnboardingResult {
 }
 
 interface OnboardingWizardProps {
+  account: AccountSync;
   mode: 'welcome' | 'create';
   initialName?: string;
   initialClassId?: number;
@@ -71,6 +73,7 @@ const COLOR_CHANNELS: { key: keyof CharacterColors; label: string }[] = [
 ];
 
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
+  account,
   mode,
   initialName = '',
   initialClassId = 8,
@@ -274,6 +277,23 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
         {/* Step Indicator + Skip/Close */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {mode === 'welcome' && account.status?.configured && (
+            <>
+              {account.error && <span role="alert" style={{ fontSize: 11.5, color: '#fda4af', maxWidth: 260 }}>{account.error}</span>}
+              {account.status.connected ? (
+                <span style={{ fontSize: 11.5, color: '#6ee7b7' }}>Connecté : {account.status.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="dofus-btn"
+                  onClick={account.busy === 'signin' ? account.cancelSignIn : account.signIn}
+                  title="Récupère ta progression enregistrée avec ton compte Discord. DODEX reçoit ton identifiant, ton pseudo et ton e-mail Discord."
+                >
+                  {account.busy === 'signin' ? 'Annuler la connexion' : 'Se connecter avec Discord'}
+                </button>
+              )}
+            </>
+          )}
           <div className="titlebar-pill" style={{ padding: 3, gap: 3 }}>
             <button
               type="button"

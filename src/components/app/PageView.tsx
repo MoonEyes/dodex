@@ -2,6 +2,7 @@ import React from 'react';
 import type { TabId } from '../../app/types';
 import type { useAppState } from '../../hooks/useAppState';
 import type { useAppUpdates } from '../../hooks/useAppUpdates';
+import type { AccountSync } from '../../hooks/useAccountSync';
 import type { ActiveGuideFocus, DofusRoadmap, DofusWindowInfo, LiveQuestDetail, OverlayMode } from '../../types/dofus';
 import type { GuidesSubSection } from '../GuidesHubView';
 import type { StudioTab } from '../StuffsView';
@@ -38,6 +39,7 @@ export interface PageViewProps {
   pageId: TabId;
   app: AppState;
   updates: Updates;
+  account: AccountSync;
   dofusWindows: DofusWindowInfo[];
   refreshDofusWindows: () => void;
   lite: boolean;
@@ -75,6 +77,7 @@ export function PageView({
   pageId,
   app,
   updates,
+  account,
   dofusWindows,
   refreshDofusWindows,
   lite,
@@ -292,6 +295,7 @@ export function PageView({
 
       {pageId === 'settings' && (
         <SettingsView
+          account={account}
           settings={settings}
           profiles={profiles}
           dofusWindows={dofusWindows}
@@ -302,7 +306,7 @@ export function PageView({
             }
           }}
           onRefreshWindows={refreshDofusWindows}
-          appVersion={window.krosmoAPI?.appVersion || '2.14.2'}
+          appVersion={window.krosmoAPI?.appVersion || '2.15.0'}
           updateInfo={updateInfo}
           updateProgress={updateProgress}
           checkingUpdate={checkingUpdate}

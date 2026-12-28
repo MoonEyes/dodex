@@ -42,6 +42,15 @@ contextBridge.exposeInMainWorld('krosmoAPI', {
   copyText: (text) => ipcRenderer.invoke('clipboard:copy', text),
   readClipboardText: () => ipcRenderer.invoke('clipboard:read'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
+  account: {
+    status: () => ipcRenderer.invoke('account:status'),
+    signIn: () => ipcRenderer.invoke('account:sign-in'),
+    cancelSignIn: () => ipcRenderer.invoke('account:cancel-sign-in'),
+    signOut: () => ipcRenderer.invoke('account:sign-out'),
+    deleteAccount: () => ipcRenderer.invoke('account:delete'),
+    load: (known) => ipcRenderer.invoke('account:load', known),
+    store: (payload) => ipcRenderer.invoke('account:store', payload),
+  },
   ai: {
     status: () => ipcRenderer.invoke('ai:status'),
     signIn: (options) => ipcRenderer.invoke('ai:sign-in', options),
