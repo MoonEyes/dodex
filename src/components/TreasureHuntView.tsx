@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste, Crosshair, Footprints, RotateCcw, Search, Trophy, Undo2, Zap } from 'lucide-react';
 import { CheckCircle2, Compass, Loader2, Navigation, Sparkles } from './DofusGlyphs';
 import { DOFUS_UI_ICONS } from '../data/uiIcons';
@@ -35,6 +35,23 @@ interface PersistedHuntState {
   direction: TreasureDirection;
   autoTravel: boolean;
   history: HuntHistoryStep[];
+}
+
+type HuntScan =
+  | { epoch: symbol; status: 'pending' | 'unavailable' }
+  | { epoch: symbol; status: 'ready'; result: TreasureHuntLineResult };
+
+// La réponse doit appartenir au rayon demandé, et contenir les champs
+// réellement lus par l'écran. Ne pas réinterpréter un ancien rayon.
+function usableScan(result: TreasureHuntLineResult, x: number, y: number, direction: TreasureDirection): boolean {
+  const point = (p: { x: number; y: number; distance: number } | null) =>
+    p !== null && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.distance);
+  return !!result && result.x === x && result.y === y && result.direction === direction
+    && Array.isArray(result.clues) && result.clues.every(c =>
+      point(c) && Number.isFinite(c.poiId) && typeof c.name === 'string'
+      && Array.isArray(c.allMatches) && c.allMatches.every(point))
+    && !!result.mapsByDistance && typeof result.mapsByDistance === 'object' && !Array.isArray(result.mapsByDistance)
+    && Object.values(result.mapsByDistance).every(m => m && Number.isFinite(m.poiCount));
 }
 
 const STORAGE_HUNT_STATE = 'dodex_treasure_hunt_v1';
@@ -121,9 +138,21 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
 
   const [clueQuery, setClueQuery] = useState('');
   const [phorreurMode, setPhorreurMode] = useState(false);
-  const [hoveredDistance, setHoveredDistance] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [lineResult, setLineResult] = useState<TreasureHuntLineResult | null>(null);
+  const scanEpoch = useMemo(() => Symbol('rayon'), [posX, posY, direction]);
+  const [hoveredDistance, setHoveredDistance] = useState<{ epoch: symbol; distance: number } | null>(null);
+  const [scan, setScan] = useState<HuntScan | null>(null);
+  // Un changement de rayon retire les anciennes données dès le rendu, avant
+  // même le démarrage de l'effet de lecture. A→B→A est un nouveau scan.
+  const currentScan = scan?.epoch === scanEpoch ? scan : null;
+  const loading = !currentScan || currentScan.status === 'pending';
+  const scanUnavailable = currentScan?.status === 'unavailable';
+  const lineResult = currentScan?.status === 'ready' ? currentScan.result : null;
+  const committedScan = useRef<{ epoch: symbol; result: TreasureHuntLineResult | null; autoTravel: boolean; selected: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const committed = { epoch: scanEpoch, result: lineResult, autoTravel, selected: false };
+    committedScan.current = committed;
+    return () => { if (committedScan.current === committed) committedScan.current = null; };
+  }, [scanEpoch, lineResult, autoTravel]);
   const [completedToday, setCompletedToday] = useState<number>(() => {
     const n = Number(localStorage.getItem(getTodayCountKey()) || '0');
     return Number.isFinite(n) ? n : 0;
@@ -144,21 +173,24 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
     localStorage.setItem(STORAGE_HUNT_STATE, JSON.stringify(state));
   }, [posX, posY, direction, autoTravel, history]);
 
-  // Fetch official DofusDB clues along the active ray (1..10 maps)
+  // Fetch the clues for this scan only. A late response cannot become the
+  // visible result under another committed origin or direction.
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetchTreasureHuntClues(posX, posY, direction, 1)
-      .then((res) => {
-        if (active) setLineResult(res);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
+    const current = () => active && committedScan.current?.epoch === scanEpoch;
+    const unavailable = () => {
+      if (current()) setScan({ epoch: scanEpoch, status: 'unavailable' });
     };
-  }, [posX, posY, direction]);
+    if (current()) setScan({ epoch: scanEpoch, status: 'pending' });
+    try {
+      void fetchTreasureHuntClues(posX, posY, direction, 1).then(res => {
+        if (!current()) return;
+        if (!usableScan(res, posX, posY, direction)) { unavailable(); return; }
+        setScan({ epoch: scanEpoch, status: 'ready', result: res });
+      }).catch(unavailable);
+    } catch { unavailable(); }
+    return () => { active = false; };
+  }, [scanEpoch, posX, posY, direction]);
 
   const setCoordinates = useCallback((nx: number, ny: number) => {
     const clampedX = Math.max(-100, Math.min(100, Math.round(nx)));
@@ -247,6 +279,13 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
   const dirMeta = getDirMeta(direction);
 
   const handleSelectClue = (clue: TreasureClueCandidate, overrideCoord?: { x: number; y: number; distance: number }) => {
+    const committed = committedScan.current;
+    if (!lineResult || !committed || committed.epoch !== scanEpoch || committed.result !== lineResult
+      || committed.autoTravel !== autoTravel || committed.selected || !lineResult.clues.includes(clue)
+      || (overrideCoord && !clue.allMatches.includes(overrideCoord))) return;
+    // Deux activations du même résultat avant le prochain commit ne doivent
+    // pas produire deux jalons/actions à partir de la même origine.
+    committed.selected = true;
     const targetX = overrideCoord ? overrideCoord.x : clue.x;
     const targetY = overrideCoord ? overrideCoord.y : clue.y;
     const dist = overrideCoord ? overrideCoord.distance : clue.distance;
@@ -329,7 +368,8 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
   };
 
   const topMatch = filteredClues[0] || null;
-  const activeRadarDist = hoveredDistance ?? (clueQuery.trim() && topMatch ? topMatch.distance : null);
+  const activeRadarDist = lineResult && hoveredDistance?.epoch === scanEpoch ? hoveredDistance.distance
+    : (clueQuery.trim() && topMatch ? topMatch.distance : null);
 
   return (
     <div
@@ -661,7 +701,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                 Direction ({dirMeta.label})
               </span>
               <span className="tabular-nums" style={{ fontSize: 10, color: 'var(--kg-text-dim)' }}>
-                {loading ? 'Scan...' : `${lineResult?.clues.length || 0} indices`}
+                {loading ? 'Scan...' : scanUnavailable ? 'Scan indisponible' : lineResult?.clues.length ? `${lineResult.clues.length} indices` : 'Aucun indice reçu'}
               </span>
             </div>
 
@@ -754,7 +794,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                     <button
                       key={dist}
                       type="button"
-                      onClick={() => onTravel(tx, ty, `${dirMeta.label} +${dist}`)}
+                      onClick={() => { if (committedScan.current?.epoch === scanEpoch) onTravel(tx, ty, `${dirMeta.label} +${dist}`); }}
                       title={`[${tx}, ${ty}] — +${dist} map${dist > 1 ? 's' : ''}${mapInfo ? ` (${mapInfo.poiCount} indices)` : ''}`}
                       style={{
                         height: 22,
@@ -1067,6 +1107,8 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                 <span>
                   {loading
                     ? 'Recherche des indices DofusDB...'
+                    : scanUnavailable ? 'Recherche des indices non confirmée.'
+                    : !lineResult?.clues.length ? 'Aucun indice reçu pour cette direction.'
                     : `${filteredClues.length} indice${filteredClues.length > 1 ? 's' : ''} trouvé${filteredClues.length > 1 ? 's' : ''} vers ${dirMeta.label}`}
                 </span>
                 {topMatch && clueQuery.trim() && (
@@ -1117,7 +1159,12 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                     fontSize: 11.5,
                   }}
                 >
-                  {clueQuery.trim() ? (
+                  {scanUnavailable ? (
+                    <>Indices indisponibles pour ce scan.</>
+                  ) : !lineResult?.clues.length ? (
+                    <>Aucun indice reçu à 1–10 maps vers <strong style={{ color: '#fff' }}>{dirMeta.label}</strong> depuis{' '}
+                      <strong style={{ color: '#fff' }}>[{posX}, {posY}]</strong>. Vérifie la coordonnée ou change de direction.</>
+                  ) : clueQuery.trim() ? (
                     <>
                       Aucun indice ne correspond à <strong style={{ color: '#fff' }}>"{clueQuery}"</strong> dans cette direction.
                       <div style={{ marginTop: 8 }}>
@@ -1133,8 +1180,7 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                     </>
                   ) : (
                     <>
-                      Aucun indice répertorié à 1–10 maps vers <strong style={{ color: '#fff' }}>{dirMeta.label}</strong> depuis{' '}
-                      <strong style={{ color: '#fff' }}>[{posX}, {posY}]</strong>. Vérifie la coordonnée ou change de direction.
+                      Aucun indice à afficher dans ce scan.
                     </>
                   )}
                 </div>
@@ -1154,8 +1200,8 @@ export const TreasureHuntView: React.FC<TreasureHuntViewProps> = ({
                     return (
                       <div
                         key={clue.poiId}
-                        onMouseEnter={() => setHoveredDistance(clue.distance)}
-                        onMouseLeave={() => setHoveredDistance(null)}
+                        onMouseEnter={() => { if (committedScan.current?.epoch === scanEpoch && committedScan.current.result === lineResult) setHoveredDistance({ epoch: scanEpoch, distance: clue.distance }); }}
+                        onMouseLeave={() => { if (committedScan.current?.epoch === scanEpoch && committedScan.current.result === lineResult) setHoveredDistance(null); }}
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
