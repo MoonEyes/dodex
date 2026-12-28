@@ -2,8 +2,8 @@ import type { AppSettings, CharacterProfile } from '../types/dofus';
 
 /** Toutes les clés que DODEX écrit dans le stockage local. */
 const OWN_KEY = /^(dodex[_.-]|krosmoguide_)/;
-/** Jamais dans un fichier : identifiants du Cloud, et le cache Ocre qui se retélécharge. */
-const SKIPPED = new Set(['dodex_cloud_config_v1', 'dodex_ocre_catalog_v1']);
+/** Jamais dans un fichier : identifiants du Cloud, état de synchro du compte, et le cache Ocre qui se retélécharge. */
+const SKIPPED = new Set(['dodex_cloud_config_v1', 'dodex_ocre_catalog_v1', 'dodex_account_sync_v1']);
 const PROFILES_KEY = 'krosmoguide_profiles_v1';
 const SETTINGS_KEY = 'krosmoguide_settings_v1';
 

@@ -40,3 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: psql postgresql://postgres:postgres@localhost:5432/postgres -f scripts/cloud-schema.test.sql
+      - run: createdb -h localhost -U postgres comptes
+        env:
+          PGPASSWORD: postgres
+      - run: psql postgresql://postgres:postgres@localhost:5432/comptes -f scripts/account-schema.test.sql

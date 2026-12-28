@@ -364,8 +364,37 @@ export interface AiBridge {
   };
 }
 
+export interface AccountStatus {
+  /** Faux tant que le projet Supabase officiel n'est pas renseigné dans electron/account-config.json. */
+  configured: boolean;
+  connected: boolean;
+  userId: string;
+  name: string;
+}
+
+export interface AccountSave {
+  revision: string;
+  updated_at: string;
+  /** Vide si ce PC a déjà cette version. */
+  data: { version: 1; data: Record<string, string> } | null;
+}
+
+/** Compte Discord : les jetons restent dans le processus principal. */
+export interface AccountBridge {
+  status: () => Promise<AiResult<AccountStatus>>;
+  signIn: () => Promise<AiResult<AccountStatus>>;
+  cancelSignIn: () => Promise<AiResult<void>>;
+  signOut: () => Promise<AiResult<AccountStatus>>;
+  deleteAccount: () => Promise<AiResult<AccountStatus>>;
+  load: (known: string | null) => Promise<AiResult<AccountSave | null>>;
+  store: (payload: { data: AccountSave['data']; expected: string | null }) => Promise<
+    AiResult<{ ok: true; revision: string; updated_at: string } | { ok: false }>
+  >;
+}
+
 export interface KrosmoAPI {
   ai?: AiBridge;
+  account?: AccountBridge;
   isElectron: boolean;
   appVersion?: string;
   unityAssetsBaseUrl?: string;

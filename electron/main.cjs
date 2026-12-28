@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const readline = require('readline');
 const { fetchDplnQuestGuide, fetchDplnDungeonGuide } = require('./dplnScraper.cjs');
 const { createAiBridge, registerAiIpc } = require('./ai-bridge.cjs');
+const { createAccountBridge, registerAccountIpc } = require('./account-bridge.cjs');
 const { createLocalAi } = require('./local-ai.cjs');
 const localAiCatalog = require('./local-ai-catalog.json');
 
@@ -1297,20 +1298,17 @@ app.whenReady().then(async () => {
     fetch: (url, init) => net.fetch(url, init),
     onChange: (status) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('ai:local', status)),
   });
-  registerAiIpc({
-    ipcMain,
-    localAi,
-    bridge: createAiBridge({
-      localAi,
-      dir: app.getPath('userData'),
-      encrypt: (text) => {
-        if (!safeStorage.isEncryptionAvailable()) throw new Error('Chiffrement Windows indisponible');
-        return safeStorage.encryptString(text);
-      },
-      decrypt: (buffer) => safeStorage.decryptString(buffer),
-      fetch: (url, init) => net.fetch(url, init),
-      openBrowser: (url) => shell.openExternal(url),
-    }),
+  const secure = {
+    dir: app.getPath('userData'),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Chiffrement Windows indisponible');
+      return safeStorage.encryptString(text);
+    },
+    decrypt: (buffer) => safeStorage.decryptString(buffer),
+    fetch: (url, init) => net.fetch(url, init),
+    openBrowser: (url) => shell.openExternal(url),
+  };
+  const guard = {
     isTrusted: (event) => {
       const url = event.senderFrame?.url || '';
       const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -1330,7 +1328,9 @@ app.whenReady().then(async () => {
         }
       }
     },
-  });
+  };
+  registerAiIpc({ ipcMain, localAi, bridge: createAiBridge({ localAi, ...secure }), ...guard });
+  registerAccountIpc({ ipcMain, bridge: createAccountBridge({ config: require('./account-config.json'), ...secure }), ...guard });
 
   ipcMain.handle('shell:open-external', (_e, url) => {
     if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {

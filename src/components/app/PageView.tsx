@@ -2,6 +2,7 @@ import React from 'react';
 import type { TabId } from '../../app/types';
 import type { useAppState } from '../../hooks/useAppState';
 import type { useAppUpdates } from '../../hooks/useAppUpdates';
+import type { AccountSync } from '../../hooks/useAccountSync';
 import type { ActiveGuideFocus, DofusRoadmap, DofusWindowInfo, LiveQuestDetail, OverlayMode } from '../../types/dofus';
 import { HubView } from '../HubView';
 import { GuidesHubView, GuidesSubSection } from '../GuidesHubView';
@@ -24,6 +25,7 @@ export interface PageViewProps {
   pageId: TabId;
   app: AppState;
   updates: Updates;
+  account: AccountSync;
   dofusWindows: DofusWindowInfo[];
   refreshDofusWindows: () => void;
   lite: boolean;
@@ -61,6 +63,7 @@ export function PageView({
   pageId,
   app,
   updates,
+  account,
   dofusWindows,
   refreshDofusWindows,
   lite,
@@ -269,6 +272,7 @@ export function PageView({
 
     {pageId === 'settings' && (
       <SettingsView
+        account={account}
         settings={settings}
         profiles={profiles}
         dofusWindows={dofusWindows}
