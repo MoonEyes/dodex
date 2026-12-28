@@ -135,3 +135,33 @@ test('synchro : une sauvegarde de compte illisible ne remplace rien', async () =
   }
   assert.equal(calls.store, 0);
 });
+
+test('synchro : changer de page ne renvoie rien et ne crée pas de conflit', async () => {
+  const desk = (favorites, page) => JSON.stringify({ favorites, history: [{ id: page, time: Date.now() }] });
+  store.set('dodex.desk.1.p', desk([], 'page-hub'));
+  await syncAccount('u');
+  store.set('dodex.desk.1.p', desk([], 'page-settings'));
+  store.set('dodex.desk.1.p.tabs', '["settings"]');
+  store.set('dodex.desk.1.p.current', '"settings"');
+  assert.equal((await syncAccount('u')).kind, 'synced');
+  assert.equal(calls.store, 1);
+  write({ version: 1, data: { [PROFILES]: profile('Alpha', [1, 2]) } });
+  assert.equal((await syncAccount('u')).kind, 'newer');
+});
+
+test('synchro : les favoris suivent le compte, la navigation reste sur ce PC', async () => {
+  const favorites = [{ id: 'page-hunt', title: 'Chasse' }];
+  store.set('dodex.desk.1.p', JSON.stringify({ favorites, history: [{ id: 'page-pc1' }] }));
+  await syncAccount('u');
+  assert.ok(!JSON.stringify(remote).includes('page-pc1'));
+  store = pc('Aventurier');
+  store.set('dodex.desk.1.p', JSON.stringify({ favorites: [], history: [{ id: 'page-pc2' }] }));
+  store.set('dodex.desk.1.p.current', '"settings"');
+  const res = await syncAccount('u', { fresh: true });
+  assert.equal(res.kind, 'newer');
+  (await prepareAccountRestore('u', res.save))();
+  assert.deepEqual(JSON.parse(store.get('dodex.desk.1.p')), { favorites, history: [{ id: 'page-pc2' }] });
+  assert.equal(store.get('dodex.desk.1.p.current'), '"settings"');
+  assert.equal((await syncAccount('u')).kind, 'synced');
+  assert.equal(calls.store, 1);
+});

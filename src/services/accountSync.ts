@@ -14,6 +14,10 @@ const DEVICE_KEYS = [
   'dodex_respect_os_motion',
   'dodex_sfx_enabled',
 ];
+/** Bureau d'un personnage : favoris et historique, plus `.tabs` et `.current` pour la page ouverte. */
+const DESK_KEY = 'dodex.desk.1.';
+const isDevice = (key: string) =>
+  DEVICE_KEYS.includes(key) || (key.startsWith(DESK_KEY) && /\.(tabs|current)$/.test(key));
 
 /** Dernier état commun entre ce PC et le compte. */
 interface SyncState {
@@ -45,11 +49,27 @@ const saveState = (state: SyncState) => localStorage.setItem(STATE_KEY, JSON.str
 /** À appeler quand les données viennent d'ailleurs : la prochaine synchro demandera quoi garder. */
 export const forgetAccountSync = () => localStorage.removeItem(STATE_KEY);
 
-function snapshot(): Record<string, string> {
-  const data = collectData();
-  for (const key of DEVICE_KEYS) delete data[key];
+function readDesk(raw: string | undefined): { favorites: unknown[]; history: unknown[] } {
+  try {
+    const { favorites, history } = JSON.parse(raw || '{}');
+    return { favorites: Array.isArray(favorites) ? favorites : [], history: Array.isArray(history) ? history : [] };
+  } catch {
+    return { favorites: [], history: [] };
+  }
+}
+
+/** Ce qui suit le compte. La navigation reste sur le PC : sinon, ouvrir une page suffirait à créer un conflit. */
+function shared(all: Record<string, string>): Record<string, string> {
+  const data: Record<string, string> = {};
+  for (const [key, value] of Object.entries(all)) {
+    if (isDevice(key)) continue;
+    if (!key.startsWith(DESK_KEY)) data[key] = value;
+    else if (readDesk(value).favorites.length) data[key] = JSON.stringify({ favorites: readDesk(value).favorites });
+  }
   return data;
 }
+
+const snapshot = () => shared(collectData());
 
 async function hashOf(data: Record<string, string>): Promise<string> {
   const text = JSON.stringify(Object.entries(data).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -93,7 +113,7 @@ export async function syncAccount(userId: string, { fresh = false, checkRemote =
     if (!remote || !validProfiles(readProfiles(remote))) {
       return { kind: 'error', code: 'failed', message: 'La sauvegarde du compte est illisible. Mets DODEX à jour, puis réessaie.' };
     }
-    if ((await hashOf(remote)) === hash) {
+    if ((await hashOf(shared(remote))) === hash) {
       const at = Date.now();
       saveState({ userId, revision: save.revision, hash, at });
       return { kind: 'synced', at };
@@ -121,12 +141,17 @@ export async function keepThisPc(userId: string, save: AccountSave): Promise<Syn
 
 /** Prépare le remplacement des données de ce PC par celles du compte (à passer à `replaceData`). */
 export async function prepareAccountRestore(userId: string, save: AccountSave): Promise<() => void> {
-  const remote = save.data!.data;
+  const remote = shared(save.data!.data);
   const hash = await hashOf(remote);
   return () => {
     const data = { ...remote };
     const local = collectData();
-    for (const key of DEVICE_KEYS) if (key in local) data[key] = local[key];
+    for (const [key, value] of Object.entries(local)) {
+      if (isDevice(key)) data[key] = value;
+      else if (key.startsWith(DESK_KEY)) {
+        data[key] = JSON.stringify({ favorites: readDesk(data[key]).favorites, history: readDesk(value).history });
+      }
+    }
     restoreData(data, true);
     saveState({ userId, revision: save.revision, hash, at: Date.now() });
   };
