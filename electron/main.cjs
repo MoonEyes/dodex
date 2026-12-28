@@ -815,7 +815,8 @@ function createWindow() {
   mainWindow.webContents.on('did-finish-load', () => applyMotionPreference(mainWindow));
 
   mainWindow.on('close', (e) => {
-    if (!isQuitting && minimizeToTray) {
+    // Sans icône près de l'horloge, une fenêtre cachée serait impossible à rouvrir.
+    if (!isQuitting && minimizeToTray && tray) {
       e.preventDefault();
       mainWindow.hide();
     }

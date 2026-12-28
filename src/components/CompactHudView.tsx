@@ -515,12 +515,12 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         className="dofus-titlebar"
         style={{
           padding: isMicro ? '4px 6px' : '5px 7px',
-          gap: 5,
+          gap: sizePreset === 'compact' ? 3 : 5,
           background: 'var(--kg-bg-panel)',
           borderBottom: '1px solid rgba(255,255,255,0.06)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: sizePreset === 'compact' ? 3 : 5, minWidth: 0, flex: 1 }}>
           <DodexEggLogo size={isMicro ? 17 : 19} />
           <DofusTooltip
             position="bottom"
@@ -565,7 +565,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         {/* Right Compact Window Controls */}
         <div className="no-drag" style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative', flexShrink: 0 }}>
           {!isMicro && (
-            <div className="titlebar-pill" style={{ padding: 1 }}>
+            <div className="titlebar-pill hud-snap" style={{ padding: 1 }}>
               <button
                 type="button"
                 className="dofus-btn-icon"
@@ -748,6 +748,7 @@ export const CompactHudView: React.FC<CompactHudViewProps> = ({
         style={{
           flex: 1,
           overflowY: 'auto',
+          overflowX: 'hidden', // la lave des jauges dépasse de quelques pixels
           padding: isMicro ? '6px 7px' : '8px 9px',
           display: 'flex',
           flexDirection: 'column',
