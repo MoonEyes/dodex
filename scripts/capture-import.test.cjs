@@ -383,13 +383,13 @@ test('fermer l’import pendant une lecture la libère, et la suivante repart av
     const reading = capture.readWindow(electron, target);
     await soon();
     await capture.stopCapture();
-    assert.deepEqual(await reading, { status: 'unchanged' });
+    assert.deepEqual(await reading, { status: 'interrupted' });
     assert.deepEqual([created, ended], [2 * round, 2 * round]);
   }
   // Fermé pendant la recherche de la fenêtre : aucun moteur ne démarre pour rien
   const session = capture.captureSession();
   await capture.stopCapture();
-  assert.deepEqual(await capture.readWindow(electron, { ...target, session }), { status: 'unchanged' });
+  assert.deepEqual(await capture.readWindow(electron, { ...target, session }), { status: 'interrupted' });
   await soon();
   assert.equal(created, 4);
 });

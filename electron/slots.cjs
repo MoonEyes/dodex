@@ -203,7 +203,7 @@ function gridAt({ upright, level, squares }, width, height, like) {
   for (let r = 0; r < rows.count; r += 1) for (let c = 0; c < columns.count; c += 1) {
     const x = Math.round(columns.start + c * columns.pitch - side / 2);
     const y = Math.round(rows.start + r * rows.pitch - side / 2);
-    if (x >= 0 && y >= 0 && x + side <= width && y + side <= height) cells.push({ x, y });
+    if (x >= 0 && y >= 0 && x + side <= width && y + side <= height) cells.push({ x, y, rank: r * columns.count + c });
   }
   return { side: Math.floor(side), columns: columns.count, rows: rows.count, cells };
 }

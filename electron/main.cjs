@@ -1152,7 +1152,7 @@ app.whenReady().then(async () => {
 
   let captureBusy = false;
   ipcMain.handle('capture:read', async (_e, payload) => {
-    if (captureBusy) return { status: 'unchanged' };
+    if (captureBusy) return { status: 'interrupted' };
     captureBusy = true;
     const session = captureSession();
     try {

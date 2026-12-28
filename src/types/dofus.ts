@@ -308,20 +308,31 @@ export interface CaptureLine {
 
 /** Une case de banque ou d'inventaire : empreinte de l'icône, miniature et quantité (`null` si illisible). */
 export interface CaptureSlot {
+  /** Rang original dans la grille, avant retrait des cases vides ou sombres. */
+  rank?: number;
   print: number[];
   icon: string;
   qty: number | null;
 }
 
 export interface CaptureArea { x0: number; y0: number; x1: number; y1: number }
+export interface CaptureGrid {
+  area: CaptureArea;
+  slots: CaptureSlot[];
+  dim: number;
+  /** Géométrie du lecteur ; absente sur un ancien IPC, jamais preuve de continuité. */
+  columns?: number;
+  rows?: number;
+  side?: number;
+}
 
 export interface CaptureReading {
-  status: 'read' | 'unchanged' | 'blank' | 'not-found' | 'ambiguous' | 'error';
+  status: 'read' | 'unchanged' | 'interrupted' | 'blank' | 'not-found' | 'ambiguous' | 'error';
   lines?: CaptureLine[];
   /** Onglet ouvert du livre de quêtes et bord droit de sa liste ; `null` s'il n'est pas certain. */
   questTab?: { name: 'running' | 'finished' | 'hidden'; right: number } | null;
   /** Grilles d'objets visibles et leur place, dans le même repère que les lignes. Un coffre ouvert en montre deux. `dim` : objets trop sombres pour être vus. */
-  grids?: { area: CaptureArea; slots: CaptureSlot[]; dim: number }[];
+  grids?: CaptureGrid[];
   /** Cases trop petites pour lire leurs quantités. */
   tooSmall?: boolean;
 }

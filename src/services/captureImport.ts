@@ -291,6 +291,7 @@ export function showsForeignItems(lines: CaptureLine[]): boolean {
 const INVENTORY = '[a-z]{1,3}venta[a-z]{1,2}e';
 const INVENTORY_TITLE = titled(INVENTORY);
 const STORAGE_TITLE = titled(`${INVENTORY}|banque|coffre`);
+const BANK_TITLE = titled('banque');
 /** Titres des autres fenêtres du jeu : ce qu'elles montrent ne prouve ni un succès ni un objet possédé. */
 const OTHER_TITLE = titled('(?:mes )?sorts|personnage|metiers|amis|guilde|alliances?|montures?|elevage|hotel (?:de|des) ventes?|boutique|concasseur|bestiaire|echange|artisanat|atelier');
 /** Éloignement d'un titre de fenêtre placé au-dessus de la grille, `Infinity` s'il ne peut pas être le sien. */
@@ -307,18 +308,26 @@ function titleDistance(l: CaptureLine, grid: CaptureArea): number {
  * Le titre de fenêtre le plus proche au-dessus de la grille est « Inventaire », « Banque » ou « Coffre ».
  * Un titre plus proche d'une autre grille ne compte pas : il nomme la fenêtre d'à côté.
  */
-export function isStorageGrid(lines: CaptureLine[], grid: CaptureArea | undefined, others: CaptureArea[] = []): boolean {
-  if (!grid) return false;
-  let nearest = { away: Infinity, storage: false };
+export type StorageRole = 'inventaire' | 'banque' | 'coffre';
+
+export function storageGridRole(lines: CaptureLine[], grid: CaptureArea | undefined, others: CaptureArea[] = []): StorageRole | null {
+  if (!grid) return null;
+  let nearest: { away: number; role: StorageRole | null } = { away: Infinity, role: null };
   for (const l of lines) {
     const text = normalize(l.text);
-    const storage = STORAGE_TITLE.test(text);
-    if (!storage && !OTHER_TITLE.test(text)) continue;
+    const role: StorageRole | null = STORAGE_TITLE.test(text)
+      ? INVENTORY_TITLE.test(text) ? 'inventaire' : BANK_TITLE.test(text) ? 'banque' : 'coffre' : null;
+    if (!role && !OTHER_TITLE.test(text)) continue;
     const away = titleDistance(l, grid);
     if (away === Infinity || others.some((o) => titleDistance(l, o) < away)) continue;
-    if (away < nearest.away || (away === nearest.away && !storage)) nearest = { away, storage };
+    if (away < nearest.away) nearest = { away, role };
+    else if (away === nearest.away && role !== nearest.role) nearest = { away, role: null };
   }
-  return nearest.storage;
+  return nearest.role;
+}
+
+export function isStorageGrid(lines: CaptureLine[], grid: CaptureArea | undefined, others: CaptureArea[] = []): boolean {
+  return storageGridRole(lines, grid, others) !== null;
 }
 
 /** Fenêtre à lire : celle choisie par le joueur, sinon celle qui porte le nom du personnage. Jamais devinée. */
