@@ -6,7 +6,7 @@ import {
   storageGridRole, checkDofusWindow, loweredItems, lowerKey, mergeItems, normalize, pickDofusWindow, windowKey,
 } from '../services/captureImport';
 import {
-  type IconStack, type GridView, createGridReader, emptyGridRead, interruptGridRead, resolveRepeatPage, resolveReviewOverlap, unprovenPiles, learnIcons, loadIconMemory, saveIconMemory, stacksToItems, askedItems,
+  type IconStack, type GridView, createGridReader, emptyGridRead, interruptGridRead, resolveRepeatPage, resolveOptionalRepeat, resolveReviewOverlap, resolveReviewPair, canResolveOverlap, dismissReviewOverlap, hasPreview, unprovenPiles, learnIcons, loadIconMemory, saveIconMemory, stacksToItems, askedItems,
 } from '../services/iconMemory';
 import { IconStacks } from './IconStacks';
 
@@ -327,13 +327,35 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
           <p style={{ fontSize: 11.5, color: '#fbbf24' }}>{dim > 1 ? `${dim} objets affichés sont trop sombres pour être reconnus : survole-les pour faire lire leur nom.` : 'Un objet affiché est trop sombre pour être reconnu : survole-le pour faire lire son nom.'}</p>
         )}
 
+        {(captured.optionalRepeats?.length || 0) > 0 && (
+          <details style={{ margin: 0, padding: 9, borderRadius: 8, border: '1px solid var(--kg-border)', fontSize: 11.5 }}>
+            <summary style={{ cursor: 'pointer' }}>Page strictement identique réellement nouvelle ? (facultatif)</summary>
+            <p style={HELP}>La lecture ordinaire suit les piles dans la même fenêtre. Deux pages physiquement distinctes mais indiscernables ne peuvent pas être séparées automatiquement. Utilise cette option seulement si tu sais que c'était une nouvelle page.</p>
+            {captured.optionalRepeats!.map(group => (
+              <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 6 }}>
+                <span>{group.view.grid.role} · {group.view.keys.length} cases{group.count > 1 ? ` · ${group.count} relectures` : ''}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, maxHeight: 100, overflowY: 'auto' }}>
+                  {group.view.grid.slots.map((slot, i) => hasPreview(slot.icon) && <img key={i} src={slot.icon} width={30} height={30} alt={`Case observée ${slot.rank === undefined ? i + 1 : slot.rank + 1}, quantité ${slot.qty ?? '?'}`} />)}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveOptionalRepeat(s, group.id, true, group.count))}>Compter une page supplémentaire</button>
+                  <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveOptionalRepeat(s, group.id, false, group.count))}>Ignorer</button>
+                </div>
+              </div>
+            ))}
+          </details>
+        )}
+
         {(captured.repeatPages?.length || 0) > 0 && (
           <fieldset style={{ margin: 0, padding: 11, borderRadius: 8, border: '1px solid var(--kg-accent)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <strong style={{ fontSize: 12.5, color: '#fff' }}>Page ou cases identiques revues</strong>
             <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Les cases proposées correspondent exactement à une page déjà lue. Elles restent un minimum tant que leur identité physique n'est pas confirmée. Les éventuels sosies exclus restent à traiter séparément.</span>
             {captured.repeatPages!.map(group => (
               <div key={group.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 11, flex: 1 }}>{group.view.grid.role} · {group.view.keys.length} cases{group.count > 1 ? ` · ${group.count} relectures` : ''}</span>
+                <span style={{ fontSize: 11, flex: '1 1 100%' }}>{group.view.grid.role} · {group.view.keys.length} cases{group.count > 1 ? ` · ${group.count} relectures` : ''}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, flex: '1 1 100%', maxHeight: 100, overflowY: 'auto' }}>
+                  {group.view.grid.slots.map((slot, i) => hasPreview(slot.icon) && <img key={i} src={slot.icon} width={30} height={30} alt={`Case observée ${slot.rank === undefined ? i + 1 : slot.rank + 1}, quantité ${slot.qty ?? '?'}`} />)}
+                </div>
                 <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveRepeatPage(s, group.id, false, group.count))}>{group.partial ? 'Ces cases déjà comptées' : 'Même page déjà comptée'}</button>
                 <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveRepeatPage(s, group.id, true, group.count))}>{group.partial ? 'Toutes ces cases en plus' : 'Une page différente en plus'}</button>
               </div>
@@ -347,9 +369,33 @@ export const CaptureImport: React.FC<CaptureImportProps> = ({ profile, dofusWind
             <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>Ces cases pourraient correspondre à des piles déjà lues, mais leur identité n'est pas attestée. N'arbitre le groupe que si tu sais que toutes ces piles sont restées identiques, ou que toutes sont distinctes. Si seules certaines ont changé, réponds individuellement.</span>
             {captured.reviewOverlaps!.map(group => (
               <div key={group.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 11, flex: 1 }}>{group.pairs.length} cases à vérifier ensemble</span>
-                <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveReviewOverlap(s, group.id, true))}>Mêmes piles, contenu inchangé</button>
-                <button type="button" className="dofus-btn" onClick={() => setCaptured(s => resolveReviewOverlap(s, group.id, false))}>Toutes des piles différentes</button>
+                <span style={{ fontSize: 11, flex: '1 1 100%' }}>{group.pairs.length === 1 ? 'Cette case pourrait être déjà comptée' : `${group.pairs.length} cases à vérifier ensemble`}{group.strict ? ' · aucune pile fusionnée sans ta réponse' : ''}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, flex: '1 1 100%', maxHeight: 120, overflowY: 'auto' }}>
+                  {group.pairs.map(([key, old]) => {
+                    const a = stacks.find(s => s.key === old), b = stacks.find(s => s.key === key);
+                    return <span key={key} style={{ display: 'inline-flex', gap: 2, alignItems: 'center', fontSize: 10 }}>
+                      {a && hasPreview(a.icon) ? <img src={a.icon} width={28} height={28} alt={`Ancienne case ${a.key}, quantité ${a.qty ?? '?'}`} /> : <span>Ancienne case {old}</span>}
+                      <span aria-hidden="true">→</span>
+                      {b && hasPreview(b.icon) ? <img src={b.icon} width={28} height={28} alt={`Nouvelle case ${b.key}, quantité ${b.qty ?? '?'}`} /> : <span>Nouvelle case {key}</span>}
+                    </span>;
+                  })}
+                </div>
+                {(group.pairs.length === 1 || group.pairs.every(([key, old]) => {
+                  const a = stacks.find(s => s.key === old), b = stacks.find(s => s.key === key);
+                  return a && b && hasPreview(a.icon) && hasPreview(b.icon);
+                })) && <>
+                  <button type="button" className="dofus-btn" disabled={!canResolveOverlap(captured, group.pairs, true, group)} onClick={() => setCaptured(s => resolveReviewOverlap(s, group.id, true, group))}>{group.pairs.length === 1 ? 'Même pile' : 'Mêmes piles, contenu inchangé'}</button>
+                  <button type="button" className="dofus-btn" disabled={!canResolveOverlap(captured, group.pairs, false, group)} onClick={() => setCaptured(s => resolveReviewOverlap(s, group.id, false, group))}>{group.pairs.length === 1 ? 'Pile différente' : 'Toutes des piles différentes'}</button>
+                </>}
+                {group.pairs.length > 1 && <details style={{ flex: '1 1 100%', fontSize: 11 }}>
+                  <summary>Répondre case par case</summary>
+                  {group.pairs.map(([key, old]) => <div key={key} style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 4 }}>
+                    <span style={{ flex: 1 }}>Case {old} → {key}</span>
+                    <button type="button" className="dofus-btn" disabled={!canResolveOverlap(captured, [[key,old]], true, group)} onClick={() => setCaptured(s => resolveReviewPair(s, group.id, key, old, true, group))}>Même pile</button>
+                    <button type="button" className="dofus-btn" disabled={!canResolveOverlap(captured, [[key,old]], false, group)} onClick={() => setCaptured(s => resolveReviewPair(s, group.id, key, old, false, group))}>Pile différente</button>
+                  </div>)}
+                </details>}
+                {!canResolveOverlap(captured, group.pairs, false, group) && <button type="button" className="dofus-btn" onClick={() => setCaptured(s => dismissReviewOverlap(s, group.id, group))}>Retirer la proposition obsolète (doutes conservés)</button>}
               </div>
             ))}
           </fieldset>

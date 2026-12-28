@@ -35,8 +35,6 @@ export interface IconStack {
   edited?: boolean;
   /** Pile ressemblante conservée parce que la continuité de la grille n'est pas prouvée. */
   unproven?: number[];
-  /** Une page déjà observée a été revue sans continuité attestée. Le total reste un minimum. */
-  possibleRepeat?: boolean;
   /** Groupes de relectures exactes non encore arbitrés par le joueur. */
   repeatRefs?: number[];
   /** Retirée par le joueur : gardée pour ne pas réapparaître à la lecture suivante. */
@@ -262,16 +260,34 @@ function bestOf(old: Count, now: Count): Count {
 export interface GridView extends CaptureGrid { role: StorageRole }
 interface SeenGrid { grid: GridView; keys: number[] }
 export interface RepeatPage { id: number; view: SeenGrid; priorKeys: number[]; names: (number | null)[]; count: number; partial?: boolean }
-export interface ReviewOverlap { id: number; pairs: [key: number, previous: number][] }
+interface StrictPairEvidence {
+  readonly key: number;
+  readonly old: number;
+  readonly current: string;
+  readonly previous: string;
+}
+export interface ReviewOverlap {
+  id: number; pairs: [key: number, previous: number][]; strict?: true;
+  evidence?: readonly StrictPairEvidence[];
+}
 export interface GridReadState {
   stacks: IconStack[]; views: SeenGrid[]; pages?: SeenGrid[];
-  repeatPages?: RepeatPage[]; reviewOverlaps?: ReviewOverlap[]; nextReviewId?: number;
+  repeatPages?: RepeatPage[]; optionalRepeats?: RepeatPage[]; reviewOverlaps?: ReviewOverlap[]; nextReviewId?: number;
 }
+export const hasPreview = (icon: string): boolean => /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(icon);
 const MAX_SEEN_PAGES = 32;
 const MAX_PENDING_PAGES = 16;
-export const emptyGridRead = (): GridReadState => ({ stacks: [], views: [], pages: [], repeatPages: [], reviewOverlaps: [], nextReviewId: 1 });
+export const emptyGridRead = (): GridReadState => ({ stacks: [], views: [], pages: [], repeatPages: [], optionalRepeats: [], reviewOverlaps: [], nextReviewId: 1 });
 /** Une interruption annule le défilement continu, pas les réponses d'une page exactement revue. */
-export const interruptGridRead = (state: GridReadState): GridReadState => state.views.length ? { ...state, views: [] } : state;
+export const interruptGridRead = (state: GridReadState): GridReadState => {
+  // Un groupe strict appartient à la génération continue qui l'a proposé.
+  // Une coupure retire seulement cette offre collective : les observations
+  // et leurs doutes individuels (et les groupes historiques) restent intacts.
+  const strict = state.reviewOverlaps?.some(g => g.strict);
+  return state.views.length || strict
+    ? { ...state, views: [], ...(strict ? { reviewOverlaps: state.reviewOverlaps!.filter(g => !g.strict) } : {}) }
+    : state;
+};
 function unresolvedKeys(stack: IconStack, stacks: IconStack[]): number[] {
   const byKey = new Map(stacks.map((s) => [s.key, s]));
   const uncertain = new Set<number>();
@@ -293,7 +309,7 @@ function unresolvedKeys(stack: IconStack, stacks: IconStack[]): number[] {
   return [...uncertain];
 }
 const hasUnproven = (stack: IconStack, stacks: IconStack[]): boolean => unresolvedKeys(stack, stacks).length > 0;
-export const unprovenPiles = (stacks: IconStack[]): number => stacks.filter((s) => !s.removed && (s.possibleRepeat || !!s.repeatRefs?.length || hasUnproven(s, stacks))).length;
+export const unprovenPiles = (stacks: IconStack[]): number => stacks.filter((s) => !s.removed && (!!s.repeatRefs?.length || hasUnproven(s, stacks))).length;
 
 // Une ressemblance est un motif de doute, pas une preuve. Les seuils de l'empreinte et du garde-fou sont ceux de #8.
 const similarImage = (a: readonly number[], b: readonly number[], limit = MOVED): boolean => {
@@ -305,6 +321,13 @@ const strictImage = (a: readonly number[], b: readonly number[]): boolean =>
 const compatibleCounts = (a: CaptureSlot, b: CaptureSlot): boolean => a.qty === null || b.qty === null || a.qty === b.qty;
 const exactImage = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === PRINT_SIZE && b.length === PRINT_SIZE && a.every((v, k) => v === b[k]);
+/** Les deux empreintes indépendantes peuvent rester au bit près tandis
+ * que le seul garde-fou de fond varie. Garder son seuil strict déjà
+ * existant ; ce n'est un indice que dans un contexte unique sans rival. */
+const stableShape = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === PRINT_SIZE && b.length === PRINT_SIZE
+  && a.slice(0, OLD_SIZE + FINE_SIZE).every((v,k) => v === b[k]) && plainGap(a, b) <= PLAIN;
+
 
 function ranked(grid: GridView): Map<number, number> | null {
   const { columns, rows, side, area } = grid;
@@ -457,6 +480,340 @@ function rowMatches(old: SeenGrid, now: GridView, recognize: (print: number[]) =
   return possible.length === 1 ? possible[0] : none();
 }
 
+
+/** Reconstituer uniquement les ancres stables de l'historique.
+ * Les vues partielles d'une même lecture peuvent se compléter (deux pages
+ * différentes recouvrent le milieu). Une insertion/consommation ne détruit
+ * pas l'ordre des observations restantes. Ni un seul dessin proche, ni un
+ * nombre de cases égal, ni une quantité seule ne constituent une ancre.
+ * Deux clés concurrentes ou deux chemins incompatibles interdisent la
+ * réutilisation de la case ; aucune somme de piles n'est faite ici. */
+function stableHistoryMatches(
+  history: SeenGrid[], now: GridView, recognize: (print: number[]) => Recognition,
+  twins: Pick<ReadonlySet<number>, 'has'>, byKey: Map<number, IconStack>,
+  known: { id: number; print: number[] }[],
+): Map<number, number> | null {
+  const after = ranked(now);
+  if (!after) return null;
+  const previous = history.filter(view => ranked(view.grid) && sameGrid(view.grid, now) && view.grid.dim === now.dim);
+  const localKeys = new Set(previous.flatMap(view => view.keys));
+  if ([...localKeys].some(key => byKey.get(key)?.sameAs !== undefined)) return null;
+  const roots = [...localKeys].flatMap(key => {
+    const stack = byKey.get(key);
+    return stack && !stack.removed ? [stack] : [];
+  });
+  type Anchor = { i: number; j: number; a: number; b: number; key: number };
+  const supported = new Map<number, Set<number>>();
+  let multipleGaps = false, largestPage = 0;
+  for (const view of previous) {
+    const before = ranked(view.grid)!;
+    const upstream = view.grid.slots, downstream = now.slots;
+    const graph: Anchor[] = [];
+    const oldDegree = new Map<number, number>(), newDegree = new Map<number, number>();
+    for (const [a, i] of before) for (const [b, j] of after) {
+      const key = view.keys[i];
+      if (key === undefined || !byKey.has(key)) continue;
+      if (!similarImage(upstream[i].print, downstream[j].print)) continue;
+      graph.push({ i, j, a, b, key });
+      oldDegree.set(i, (oldDegree.get(i) ?? 0) + 1);
+      newDegree.set(j, (newDegree.get(j) ?? 0) + 1);
+    }
+    const anchors = graph.filter(e => oldDegree.get(e.i) === 1 && newDegree.get(e.j) === 1
+      && stableShape(upstream[e.i].print, downstream[e.j].print)).sort((a,b) => a.a - b.a);
+    // Chaque page atteste le même ordre relatif. Le nombre de trous n'est
+    // pas la preuve ; une permutation des ancres invalide cette page.
+    if (anchors.some(e => { const s = byKey.get(e.key)!;
+      return s.removed || s.sameAs !== undefined || (s.itemId !== null && twins.has(s.itemId));
+    })) return null;
+    if (anchors.length < 3 || anchors.some((e,i) => i > 0 && e.b <= anchors[i-1].b)) continue;
+    const offsets = [...new Set(anchors.map(e => e.b - e.a))];
+    const changes = anchors.slice(1).map((e,i) => (e.b-e.a) - (anchors[i].b-anchors[i].a)).filter(v => v !== 0);
+    const overlap = Math.max(...offsets.map(offset => [...before.keys()].filter(rank => after.has(rank + offset)).length));
+    if (anchors.length * 2 <= overlap) continue;
+    let run = 1, longest = 1;
+    for (let i = 1; i < anchors.length; i++) {
+      run = anchors[i].a === anchors[i-1].a + 1 && anchors[i].b === anchors[i-1].b + 1 ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    if (longest < 3) continue;
+    let pageCount = 0;
+    for (const e of anchors) {
+      const remembered = byKey.get(e.key)!;
+      if (remembered.removed || remembered.sameAs !== undefined) continue;
+      const a = upstream[e.i], b = downstream[e.j];
+      const ar = recognize(a.print), br = recognize(b.print), id = remembered.itemId;
+      if (ar.id !== br.id || (id !== null && (twins.has(id) || (br.id !== null && br.id !== id)))
+        || (br.id !== null && twins.has(br.id))) continue;
+      const identityHints = new Set([...(ar.id === null ? ar.guesses : [ar.id]), ...(br.id === null ? br.guesses : [br.id])]);
+      if (identityHints.size > 1 || (id !== null && [...identityHints].some(name => name !== id))) continue;
+      // Une autre clé jamais confondue par l'utilisateur reste un rival
+      // physique même si son nom ou sa quantité est identique.
+      if (roots.some(other => other.key !== e.key && similarImage(other.print, b.print))
+        || upstream.some((slot,k) => k !== e.i && similarImage(slot.print,b.print))
+        || downstream.some((slot,k) => k !== e.j && similarImage(slot.print,a.print))
+        || (id !== null && known.some(k => k.id !== id && exactImage(k.print,b.print)))) continue;
+      const last = remembered.read === undefined ? remembered.qty : remembered.read;
+      const quantitiesAgree = compatibleCounts(a,b) && (last == null || b.qty === null || last === b.qty);
+      const independentlyNamed = id !== null && ar.id === id && br.id === id && !twins.has(id);
+      if (!quantitiesAgree && !(exactImage(a.print,b.print) && independentlyNamed)) continue;
+      if (a.qty !== b.qty && !independentlyNamed && (a.qty === null || b.qty === null)) continue;
+      const keys = supported.get(e.j) ?? new Set<number>();
+      keys.add(e.key);
+      supported.set(e.j, keys);
+      pageCount++;
+    }
+    if (pageCount >= 3) {
+      largestPage = Math.max(largestPage, pageCount);
+      if (changes.length > 1 || changes.some(v => Math.abs(v) > 1)) multipleGaps = true;
+    }
+  }
+  // Deux vues peuvent apporter des *parties* complémentaires du même
+  // alignement ; elles ne peuvent pas voter une clé différente pour une
+  // même observation, ni répéter la même clé à deux rangs.
+  const keyCounts = new Map<number,number>();
+  for (const keys of supported.values()) for (const key of keys) keyCounts.set(key,(keyCounts.get(key) ?? 0)+1);
+  const out = new Map<number,number>();
+  for (const [j, keys] of supported) {
+    if (keys.size !== 1) continue;
+    const key = [...keys][0];
+    if (keyCounts.get(key) === 1) out.set(j,key);
+  }
+  // Conserver le chemin V6 pour une seule page ordinaire : cette
+  // preuve additionnelle sert uniquement aux vrais trous multiples ou
+  // au recouvrement complémentaire de plusieurs vues.
+  return out.size >= 3 && (multipleGaps || out.size > largestPage) ? out : null;
+}
+
+/** Le parcours ordinaire conserve le budget de gestes de #8. Les seuils de
+ * ressemblance restent ceux de #8, mais une paire ne vote que dans un
+ * alignement ordonné, unique, de la même grille et de la même lecture
+ * du personnage. Une interruption d'affichage n'efface pas cette provenance.
+ * Exactement deux pages physiques indiscernables sans autre indice restent
+ * une limite de l'observation, et non une preuve universelle d'identité. */
+function contextualMatches(
+  history: SeenGrid[], now: GridView, recognize: (print: number[]) => Recognition,
+  twins: Pick<ReadonlySet<number>, 'has'>, byKey: Map<number, IconStack>,
+  known: { id: number; print: number[] }[],
+): Map<number, number> | null {
+  const after = ranked(now);
+  if (!after) return null;
+  const previous = history.filter(view => ranked(view.grid) && sameGrid(view.grid, now) && view.grid.dim === now.dim);
+  const localKeys = new Set(previous.flatMap(view => view.keys));
+  if ([...localKeys].some(key => byKey.get(key)?.sameAs !== undefined)) return null;
+  const roots = [...localKeys].flatMap(key => {
+    const stack = byKey.get(key);
+    return stack && !stack.removed ? [stack] : [];
+  });
+  type Edge = { i: number; j: number; a: number; b: number; key: number; exact: boolean; stable: boolean };
+  type Proposal = { view: SeenGrid; edges: Edge[]; score: number; collision: boolean };
+  const proposals: Proposal[] = [];
+  for (const view of previous) {
+    const before = ranked(view.grid)!;
+    const upstream = view.grid.slots, downstream = now.slots;
+    const graph: Edge[] = [];
+    const oldDegree = new Map<number, number>(), newDegree = new Map<number, number>();
+    for (const [a, i] of before) for (const [b, j] of after) {
+      const key = view.keys[i];
+      if (key === undefined || !byKey.has(key)) continue;
+      const left = upstream[i].print, right = downstream[j].print;
+      if (!similarImage(left, right)) continue;
+      graph.push({ i, j, a, b, key, exact: exactImage(left, right), stable: stableShape(left, right) });
+      oldDegree.set(i, (oldDegree.get(i) ?? 0) + 1);
+      newDegree.set(j, (newDegree.get(j) ?? 0) + 1);
+    }
+    // Une quantité lue ne doit pas rendre artificiellement unique une
+    // empreinte sosie. La collision est cherchée AVANT le filtre de quantité.
+    const edges = graph.filter(edge => oldDegree.get(edge.i) === 1 && newDegree.get(edge.j) === 1)
+      .sort((a, b) => a.a - b.a);
+    if (edges.length < 3 || edges.some((e, i) => i > 0 && e.b <= edges[i - 1].b)) continue;
+    const offsets = edges.map(e => e.b - e.a);
+    const changes = offsets.flatMap((v, i) => i && v !== offsets[i - 1] ? [v - offsets[i - 1]] : []);
+    // Une case insérée/consommée produit un seul changement de rang,
+    // pas un réordonnancement arbitraire.
+    if (changes.length > 1 || changes.some(v => Math.abs(v) !== 1)) continue;
+    let run = 1, longest = 1;
+    for (let i = 1; i < edges.length; i++) {
+      run = edges[i].a === edges[i - 1].a + 1 && edges[i].b === edges[i - 1].b + 1 ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    if (longest < 3) continue;
+    const overlap = Math.max(...[...new Set(offsets)].map(offset => [...before.keys()].filter(rank => after.has(rank + offset)).length));
+    if (edges.length * 2 <= overlap) continue;
+    const exact = edges.filter(e => e.exact).length;
+    const stable = edges.filter(e => e.stable).length;
+    // Une seule rangée proche, sans ancre exacte, ne distingue pas un
+    // nouveau groupe de voisines d'un déplacement. Ne rien deviner.
+    if (exact === 0 && edges.length <= now.columns!) continue;
+    proposals.push({ view, edges, score: edges.length * 2 + stable, collision: graph.length !== edges.length });
+  }
+  proposals.sort((a, b) => b.score - a.score);
+  if (!proposals.length) return null;
+  const best = proposals[0];
+  const signature = (proposal: Proposal) => new Map(proposal.edges.map(e => [e.j, e.key]));
+  if (proposals.some(p => p.score === best.score && !equalPairs(signature(p), signature(best)))) return null;
+  const prev = best.view.grid.slots, curr = now.slots;
+  const exactCount = best.edges.filter(e => e.stable).length;
+  const near = best.edges.filter(e => !e.stable);
+  // Les corrections manuelles et les collisions observées restent sur le
+  // chemin prudent existant ; l'alignement ordinaire ne les résout pas.
+  if (best.edges.some(e => { const s = byKey.get(e.key)!; return s.removed || s.sameAs !== undefined || (s.itemId !== null && twins.has(s.itemId)); })) return null;
+  if (near.length && best.collision) return null;
+  const signatures = new Map<string, number>();
+  const drift = (e: Edge) => prev[e.i].print.map((v, k) => curr[e.j].print[k] - v).join(',');
+  for (const e of near) {
+    const key = drift(e);
+    signatures.set(key, (signatures.get(key) ?? 0) + 1);
+  }
+  const recurring = [...signatures.entries()].find(([, count]) => count >= 2 && count * 2 > near.length)?.[0];
+  // Une perturbation identique de nombreux octets est précisément le
+  // contre-banc indiscernable des jumelles : les données ne prouvent pas
+  // qu'il s'agit d'une vraie dérive de rendu. Garder la réponse explicite.
+  if (recurring) return null;
+  const out = new Map<number, number>();
+  const acceptedRun = (edge: Edge) => {
+    const offset = edge.b - edge.a;
+    const ranks = new Set(best.edges.filter(e => e.b - e.a === offset).map(e => e.a));
+    let lo = edge.a, hi = edge.a;
+    while (ranks.has(lo - 1)) --lo;
+    while (ranks.has(hi + 1)) ++hi;
+    return hi - lo + 1;
+  };
+  for (const e of best.edges) {
+    const remembered = byKey.get(e.key)!;
+    // Un retrait ou un alias doit suivre les actions explicites existantes,
+    // pas être réinterprété par l'alignement ordinaire.
+    if (remembered.removed || remembered.sameAs !== undefined) continue;
+    const a = prev[e.i], b = curr[e.j];
+    const ar = recognize(a.print), br = recognize(b.print);
+    const id = remembered.itemId;
+    if (ar.id !== br.id || (id !== null && (twins.has(id) || (br.id !== null && br.id !== id)))
+      || (br.id !== null && twins.has(br.id))) {
+      if (!e.stable && near.length > exactCount) return null;
+      continue;
+    }
+    const identityHints = new Set([...(ar.id === null ? ar.guesses : [ar.id]), ...(br.id === null ? br.guesses : [br.id])]);
+    if (identityHints.size > 1 || (id !== null && [...identityHints].some(name => name !== id))) {
+      if (!e.stable && near.length > exactCount) return null;
+      continue;
+    }
+    // Toute collision réellement observée dans cette grille l'emporte
+    // sur le vote. Les autres grilles/rôles ne partagent pas de piles.
+    if (roots.some(other => other.key !== e.key && similarImage(other.print, b.print))
+      || prev.some((slot, k) => k !== e.i && similarImage(slot.print, b.print))
+      || curr.some((slot, k) => k !== e.j && similarImage(slot.print, a.print))) continue;
+    if (id !== null && known.some(k => k.id !== id && exactImage(k.print, b.print))) continue;
+    const last = remembered.read === undefined ? remembered.qty : remembered.read;
+    const quantitiesAgree = compatibleCounts(a, b) && (last == null || b.qty === null || last === b.qty);
+    // Avec quantité réellement changée, only identité reconnue de part et
+    // d'autre + empreinte exacte + alignement. bestOf marque le minimum.
+    const independentlyNamed = id !== null && ar.id === id && br.id === id && !twins.has(id);
+    if (!quantitiesAgree && !(e.exact && independentlyNamed)) continue;
+    if (a.qty !== b.qty && !independentlyNamed && e.stable && (a.qty === null || b.qty === null)) continue;
+    if (!e.stable) {
+      const independentlyLearned = independentlyNamed &&
+        known.some(k => k.id === id && exactImage(a.print, k.print)) &&
+        known.some(k => k.id === id && exactImage(b.print, k.print));
+      // Un changement local dans une page majoritairement exacte est
+      // un signal de remplacement, pas une dérive d'acquisition.
+      if (!independentlyLearned && (near.length <= exactCount || (recurring && drift(e) !== recurring))) continue;
+      const limit = br.id === null ? MOVED_UNSURE : MOVED;
+      const minimumRun = br.id === null ? 4 : 3;
+      if (!similarImage(a.print, b.print, limit) || !similarImage(remembered.print, b.print, limit)
+        || (!almostSame(a.print, b.print) && acceptedRun(e) < minimumRun)) continue;
+    }
+    out.set(e.j, e.key);
+  }
+  return out.size >= 3 && new Set(out.values()).size === out.size ? out : null;
+}
+
+
+/** La reconnaissance d'un objet et la continuité d'une pile sont deux preuves
+ * distinctes. Lors d'une relecture CONTINUE, le reconnaisseur historique peut
+ * nommer une nouvelle observation sans l'unir à une pile précédente. Exiger
+ * une dérive répartie dans un alignement géométrique unique, et refuser tout
+ * rival observé. Un changement isolé ou deux images non départagées ne
+ * bénéficient pas de ce chemin. Le doute physique reste résoluble et sa
+ * quantité reste un minimum jusqu'à une décision explicite. */
+interface DriftEvidence {
+  names: Map<number, { key: number; id: number }>;
+  review: Map<number, number>;
+}
+function independentlyNamedDrift(
+  previous: SeenGrid, now: GridView, recognize: (print: number[]) => Recognition,
+  twins: Pick<ReadonlySet<number>, 'has'>, byKey: Map<number, IconStack>,
+  known: { id: number; print: number[] }[],
+): DriftEvidence {
+  const none: DriftEvidence = { names: new Map(), review: new Map() };
+  const before = ranked(previous.grid), after = ranked(now);
+  if (!before || !after || !sameGrid(previous.grid, now) || previous.grid.dim !== now.dim) return none;
+  const old = previous.grid.slots, current = now.slots;
+  const edges: { a: number; b: number; i: number; j: number; key: number; stable: boolean }[] = [];
+  const leftDegree = new Map<number, number>(), rightDegree = new Map<number, number>();
+  for (const [a, i] of before) for (const [b, j] of after) {
+    const key = previous.keys[i];
+    if (key === undefined || !byKey.has(key) || !similarImage(old[i].print, current[j].print)) continue;
+    edges.push({ a, b, i, j, key, stable: stableShape(old[i].print, current[j].print) });
+    leftDegree.set(i, (leftDegree.get(i) ?? 0) + 1);
+    rightDegree.set(j, (rightDegree.get(j) ?? 0) + 1);
+  }
+  // Aucun départage par quantité ni par ordre des réponses : la collision
+  // est cherchée dans toutes les observations avant d'examiner les noms.
+  if (edges.length < 3 || edges.some(e => leftDegree.get(e.i) !== 1 || rightDegree.get(e.j) !== 1)) return none;
+  const offsets = new Set(edges.map(e => e.b - e.a));
+  if (offsets.size !== 1) return none;
+  const offset = edges[0].b - edges[0].a;
+  const overlap = [...before.keys()].filter(a => after.has(a + offset)).length;
+  const nonStable = edges.filter(e => !e.stable);
+  if (edges.length * 2 <= overlap || nonStable.length * 2 <= overlap
+    || new Set(nonStable.map(e => Math.floor(e.a / previous.grid.columns!))).size < 2) return none;
+  // Des perturbations identiques répétées ne constituent pas une preuve de
+  // rendu : elles pourraient être le même signe distinctif sur des jumelles.
+  const variations = new Set(nonStable.map(e => old[e.i].print.map((v,k) => current[e.j].print[k] - v).join(',')));
+  if (variations.size !== nonStable.length) return none;
+  const ranks = new Set(edges.map(e => e.a));
+  // Le vote collectif est déjà unique et majoritaire. Pour un NOM indépendant,
+  // demander une seconde observation adjacente évite l'empreinte isolée ;
+  // la suite de trois/quatre cases de #8 reste réservée à la fusion physique.
+  const adjacent = (a: number) => ranks.has(a - 1) || ranks.has(a + 1);
+  if (edges.some(e => {
+    const s = byKey.get(e.key)!;
+    return s.removed || s.sameAs !== undefined || (s.itemId !== null && twins.has(s.itemId));
+  })) return none;
+  for (const e of nonStable) {
+    const saved = byKey.get(e.key)!, a = old[e.i], b = current[e.j];
+    const id = recognize(b.print).id;
+    // Le nom vient du reconnaisseur de la NOUVELLE empreinte, pas du lien.
+    // L'ancienne reconnaissance ne sert que de veto en cas de contradiction.
+    if (id === null || id !== saved.itemId || twins.has(id) || recognize(a.print).id !== id
+      || !adjacent(e.a) || !compatibleCounts(a, b)) continue;
+    const last = saved.read === undefined ? saved.qty : saved.read;
+    if (last !== null && b.qty !== null && last !== b.qty) continue;
+    if ([...byKey.values()].some(s => s.key !== e.key && similarImage(s.print,b.print))
+      || known.some(s => s.id !== id && (similarImage(s.print,a.print) || similarImage(s.print,b.print)))) continue;
+    none.names.set(e.j, { key: e.key, id });
+  }
+
+  // Même contexte collectif, mais AUCUNE preuve d'identité physique : on
+  // prépare seulement les questions individuelles déjà possibles. Les noms
+  // reconnus restent ceux de V8 ; une question peut être proposée si le nom
+  // courant est encore une hypothèse non contradictoire du même objet.
+  const stacks = [...byKey.values()];
+  for (const e of nonStable) {
+    const saved = byKey.get(e.key)!, a = old[e.i], b = current[e.j];
+    const id = saved.itemId, ar = recognize(a.print), br = recognize(b.print);
+    const last = saved.read === undefined ? saved.qty : saved.read;
+    if (id === null || ar.id !== id || twins.has(id)
+      || (br.id !== id && !(br.id === null && br.guesses.length === 1 && br.guesses[0] === id))
+      || !adjacent(e.a) || a.qty !== b.qty || last !== b.qty || saved.qty !== b.qty
+      || hasUnproven(saved, stacks) || saved.repeatRefs?.length
+      || !hasPreview(saved.icon) || !hasPreview(b.icon)) continue;
+    if (stacks.some(s => s.key !== e.key && (similarImage(s.print, a.print) || similarImage(s.print, b.print)))
+      || known.some(s => s.id !== id && (similarImage(s.print,a.print) || similarImage(s.print,b.print)))) continue;
+    none.review.set(e.j, e.key);
+  }
+  return none;
+}
+
 /** Lit les grilles successives sans les aplatir avant la preuve ; aucune fusion en l'absence de métadonnées. */
 export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<number>, 'has'> = new Set()) {
   const naming = createRecognizer(memory, twins);
@@ -470,22 +827,51 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
     const index = new Map(state.stacks.map((s, i) => [s.key, i]));
     const byKey = new Map(state.stacks.map((s) => [s.key, s]));
     const matched = new Map<number, number>(), unresolved = new Map<number, number[]>(), named = new Map<number, number>();
-    const repeat = new Set<number>();
-    const repeatViews = new Map<number, { priorKeys: number[]; positions: number[] }>(), reviewViews = new Map<number, Map<number, number>>();
+    const driftNames = new Map<number, { key: number; id: number }>();
+    const driftReviews = new Map<number, { start: number; pairs: Map<number, number> }>();
+    const repeatViews = new Map<number, { priorKeys: number[]; positions: number[] }>(), optionalViews = new Map<number, { priorKeys: number[]; positions: number[] }>(), reviewViews = new Map<number, Map<number, number>>();
     const slots: CaptureSlot[] = [];
     const pages = state.pages ?? state.views;
     let nextReviewId = state.nextReviewId ?? 1;
-    const repeatPages = [...(state.repeatPages ?? [])], reviewOverlaps = [...(state.reviewOverlaps ?? [])];
+    const repeatPages = [...(state.repeatPages ?? [])], optionalRepeats = [...(state.optionalRepeats ?? [])], reviewOverlaps = [...(state.reviewOverlaps ?? [])];
     for (const [viewIndex, grid] of grids.entries()) {
       const start = slots.length;
       const same = state.views.filter((v) => ranked(v.grid) && ranked(grid) && sameGrid(v.grid, grid));
       const unique = ranked(grid) && grids.filter(g => ranked(g) && sameGrid(grid, g)).length === 1 && same.length <= 1;
       let pairs = new Map<number, number>(), uncertain = new Set<number>(), review = new Map<number, number>();
-      let repeatPrior: number[] = [], repeatPositions: number[] = [];
+      let repeatPrior: number[] = [], repeatPositions: number[] = [], optionalPrior: number[] = [];
       if (unique) {
         const immediate = same.length === 1 ? exactPage(same[0], grid, byKey) : null;
+        const history = [...pages, ...state.views];
+        // Le chemin de dérive non exacte reste séparé et inchangé. Seules
+        // des ancres stables peuvent compléter des pages historiques.
+        const contextual = immediate ? null : contextualMatches(history, grid, recognize, twins, byKey, known);
+        const stable = immediate || contextual?.size === grid.slots.length
+          ? null : stableHistoryMatches(history, grid, recognize, twins, byKey, known);
+        let ordinary = contextual ?? stable;
+        if (contextual && stable) {
+          const combined = new Map(contextual);
+          let conflict = false;
+          for (const [j,key] of stable) {
+            if (combined.has(j) && combined.get(j) !== key) { conflict = true; break; }
+            combined.set(j,key);
+          }
+          ordinary = !conflict && new Set(combined.values()).size === combined.size ? combined : null;
+        }
         if (immediate) {
           pairs = immediate; // La même vue continue, y compris sa rangée partielle.
+        } else if (ordinary) {
+          pairs = ordinary; // Le chemin ordinaire ne crée pas de question de page.
+          // L'utilisateur peut néanmoins signaler volontairement une vraie
+          // page distincte indiscernable, avec les images observées. Aucun
+          // minimum ni geste obligatoire n'est ajouté par cette option.
+          if (pairs.size === grid.slots.length && grid.slots.every(s => hasPreview(s.icon))) {
+            const exact = pages.flatMap(p => {
+              const found = exactPage(p, grid, byKey, true);
+              return found && equalPairs(found, pairs) ? [found] : [];
+            });
+            if (exact.length) optionalPrior = [...new Set(exact.flatMap(p => [...p.values()]))];
+          }
         } else {
           const earlier = historicalPage(grid) ? pages.flatMap(p => {
             const found = exactPage(p, grid, byKey, true);
@@ -510,7 +896,7 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
             }
             // Les sosies exclus restent des questions locales. Les autres rangs exacts
             // forment un groupe résoluble même si la page n'est pas entièrement réutilisable.
-            if (pairs.size && repeatPages.length + repeatViews.size < MAX_PENDING_PAGES) {
+            if (pairs.size && [...pairs.keys()].every(j => hasPreview(grid.slots[j].icon)) && repeatPages.length + repeatViews.size < MAX_PENDING_PAGES) {
               repeatPositions = [...pairs.keys()].sort((a, b) => a - b);
               repeatPrior = [...new Set(earlier.flatMap(p => repeatPositions.map(j => p.get(j)!)))];
               uncertain = new Set();
@@ -548,11 +934,20 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
       // Une paire absente ou déjà utilisée invalide la preuve pour la grille entière.
       if ([...pairs.values()].every((key) => index.has(key) && ![...matched.values()].includes(index.get(key)!))) {
         for (const [j, key] of pairs) {
+          // Un doute individuel conserve ses deux observations. Ne pas
+          // créer le booléen irréversible possibleRepeat sur une fusion.
+          if (uncertain.has(j)) { review.set(j, key); continue; }
           matched.set(start + j, index.get(key)!);
-          if (uncertain.has(j)) repeat.add(start + j);
         }
+        if (optionalPrior.length && optionalRepeats.length + optionalViews.size < MAX_PENDING_PAGES)
+          optionalViews.set(viewIndex, { priorKeys: optionalPrior, positions: [...pairs.keys()].sort((a,b) => a-b) });
         if (repeatPrior.length) repeatViews.set(viewIndex, { priorKeys: repeatPrior, positions: repeatPositions });
         if (review.size && reviewOverlaps.length + reviewViews.size < MAX_PENDING_PAGES) reviewViews.set(viewIndex, review);
+      }
+      if (unique && same.length === 1 && !pairs.size && !review.size && !repeatPrior.length && !optionalPrior.length) {
+        const evidence = independentlyNamedDrift(same[0], grid, recognize, twins, byKey, known);
+        for (const [j, nomination] of evidence.names) driftNames.set(start + j, nomination);
+        if (evidence.review.size >= 2) driftReviews.set(viewIndex, { start, pairs: evidence.review });
       }
       slots.push(...grid.slots);
     }
@@ -564,6 +959,8 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
       const rivals = state.stacks.filter((old, i) => !present.has(i) && similarImage(old.print, s.print)).map((old) => old.key);
       if (!rivals.length) return;
       unresolved.set(j, rivals);
+      const driftName = driftNames.get(j);
+      if (driftName && rivals.length === 1 && rivals[0] === driftName.key) named.set(j, driftName.id);
       const exactNames = new Set([
         ...state.stacks.flatMap(old => !old.removed && old.itemId !== null && exactImage(old.print, s.print) ? [old.itemId] : []),
         ...known.flatMap(k => exactImage(k.print, s.print) ? [k.id] : []),
@@ -574,7 +971,7 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
       const id = [...exactNames][0], rec = recognize(s.print);
       if (!twins.has(id) && (rec.id === null || rec.id === id) && rec.guesses.every(g => g === id)) named.set(j, id);
     });
-    let next = applySlotMatches(state.stacks, slots, recognize, matched, unresolved, named, repeat);
+    let next = applySlotMatches(state.stacks, slots, recognize, matched, unresolved, named);
     let start = 0;
     const views = grids.map((grid) => {
       const keys = next.keys.slice(start, start + grid.slots.length);
@@ -602,10 +999,54 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
       next = { ...next, stacks: next.stacks.map(s => roots.has(s.key)
         ? { ...s, repeatRefs: [...new Set([...(s.repeatRefs ?? []), entry.id])] } : s) };
     }
+    for (const [i, { priorKeys, positions }] of optionalViews) {
+      const current = seenPage({ ...grids[i], slots: positions.map(j => grids[i].slots[j]) }, positions.map(j => views[i].keys[j]), true);
+      const byCurrent = new Map(next.stacks.map(s => [s.key, s]));
+      const currentPairs = new Map(current.keys.map((key, j) => [j, key]));
+      const old = optionalRepeats.findIndex(p => {
+        const found = exactPage(p.view, current.grid, byCurrent, true);
+        return found && equalPairs(found, currentPairs);
+      });
+      const names = current.keys.map(key => byCurrent.get(rootKey(next.stacks, key) ?? -1)?.itemId ?? null);
+      const entry = old >= 0
+        ? { ...optionalRepeats[old], count: optionalRepeats[old].count + 1, view: current, names }
+        : { id: nextReviewId++, view: current, priorKeys, names, count: 1 };
+      if (old >= 0) optionalRepeats[old] = entry; else optionalRepeats.push(entry);
+    }
     for (const [i, review] of reviewViews) {
       const pairs: [number, number][] = [...review].map(([j, key]) => [views[i].keys[j], key]);
-      if (pairs.every(([key, old]) => key !== undefined && key !== old) && reviewOverlaps.length < MAX_PENDING_PAGES)
-        reviewOverlaps.push({ id: nextReviewId++, pairs });
+      if (pairs.every(([key, old]) => key !== undefined && key !== old) && reviewOverlaps.length < MAX_PENDING_PAGES) {
+        const previews = pairs.every(([key, old]) => {
+          const a = next.stacks.find(s => s.key === key), b = next.stacks.find(s => s.key === old);
+          return a && b && hasPreview(a.icon) && hasPreview(b.icon);
+        });
+        if (previews) reviewOverlaps.push({ id: nextReviewId++, pairs });
+        else {
+          // Sans les images observées, pas de choix agrégé à l'aveugle.
+          for (const pair of pairs) {
+            if (reviewOverlaps.length >= MAX_PENDING_PAGES) break;
+            reviewOverlaps.push({ id: nextReviewId++, pairs: [pair] });
+          }
+        }
+      }
+    }
+
+    // Le groupement ne change ni les piles ni leurs noms ni leurs quantités.
+    // Ne proposer un bouton collectif que pour les doutes réellement créés,
+    // encore uniques, avec leurs deux miniatures et aucun groupe concurrent.
+    for (const [i, proposal] of driftReviews) {
+      if (reviewOverlaps.length >= MAX_PENDING_PAGES) break;
+      const pairs: [number, number][] = [];
+      const occupied = new Set(reviewOverlaps.flatMap(g => g.pairs.flat()));
+      for (const [j, old] of proposal.pairs) {
+        const key = views[i].keys[j], candidates = unresolved.get(proposal.start + j);
+        if (key === undefined || key === old || candidates?.length !== 1 || candidates[0] !== old
+          || occupied.has(key) || occupied.has(old)) continue;
+        pairs.push([key, old]);
+      }
+      if (pairs.length >= 2 && strictPairsCurrent(next.stacks, pairs)) {
+        reviewOverlaps.push(freezeStrictGroup(nextReviewId++, pairs, next.stacks));
+      }
     }
     const remembered = [...pages];
     const afterByKey = new Map(next.stacks.map(s => [s.key, s]));
@@ -619,7 +1060,7 @@ export function createGridReader(memory: IconMemory, twins: Pick<ReadonlySet<num
       if (identical >= 0) remembered.splice(identical, 1);
       remembered.push(view);
     }
-    return { stacks: next.stacks, views, pages: remembered.slice(-MAX_SEEN_PAGES), repeatPages, reviewOverlaps, nextReviewId };
+    return { stacks: next.stacks, views, pages: remembered.slice(-MAX_SEEN_PAGES), repeatPages, optionalRepeats, reviewOverlaps, nextReviewId };
   };
 }
 
@@ -699,12 +1140,128 @@ export function resolveRepeatPage(state: GridReadState, id: number, different: b
   };
 }
 
+/** L'option n'est jamais un doute obligatoire. Le joueur qui sait avoir
+ * ouvert une autre page identique peut certifier une page supplémentaire. */
+export function resolveOptionalRepeat(state: GridReadState, id: number, different: boolean, expectedCount?: number): GridReadState {
+  const group = state.optionalRepeats?.find(p => p.id === id);
+  if (!group || (expectedCount !== undefined && expectedCount !== group.count)) return state;
+  const without = { ...state, optionalRepeats: state.optionalRepeats!.filter(p => p.id !== id) };
+  if (!different) return without;
+  return resolveRepeatPage({ ...without, repeatPages: [...(without.repeatPages ?? []), group] }, id, true, expectedCount);
+}
+
+
+/** Une proposition groupée stricte est une liste immuable de références aux
+ * observations affichées, pas une permission de suivre des alias ou des IDs
+ * de groupes réutilisés après un changement de fenêtre. L'objet exact que
+ * l'interface a montré sert de jeton : une nouvelle proposition (même id)
+ * ne peut pas recevoir le clic d'une ancienne. */
+
+/** Valeurs réellement présentées (et preuve de l'observation d'origine).
+ * Les chaînes sont des copies exactes, pas des références aux piles qui
+ * pourront être éditées. Les vues répétées à preuve inchangée peuvent
+ * ajouter des numéros de lecture ; ce qui change le jugement (nouveau nom,
+ * montant, miniature, retrait, lien, rival vu) est revérifié. */
+function strictEvidence(stack: IconStack): string {
+  const first = stack.shots[0];
+  return JSON.stringify({
+    key: stack.key, icon: stack.icon, print: stack.print, first, rank: stack.at?.[first],
+    itemId: stack.itemId, qty: stack.qty, read: stack.read === undefined ? stack.qty : stack.read,
+    edited: !!stack.edited, atLeast: !!stack.atLeast,
+    removed: !!stack.removed, sameAs: stack.sameAs, unproven: stack.unproven ?? [], apart: stack.apart ?? [],
+  });
+}
+function freezeStrictGroup(id: number, pairs: [number, number][], stacks: IconStack[],
+  previous?: readonly StrictPairEvidence[]): ReviewOverlap {
+  const copy = pairs.map(([key, old]): [number, number] => {
+    const pair: [number, number] = [key, old];
+    Object.freeze(pair);
+    return pair;
+  });
+  Object.freeze(copy);
+  const byKey = new Map(stacks.map(s => [s.key, s]));
+  const evidence = copy.flatMap(([key, old]): StrictPairEvidence[] => {
+    // Une réponse individuelle ne renouvelle jamais en cachette la preuve
+    // d'une autre paire ; il faut la relire/corriger explicitement si elle
+    // a changé, et les doutes restent disponibles hors groupe.
+    if (previous) {
+      const original = previous.find(p => p.key === key && p.old === old);
+      return original ? [original] : [];
+    }
+    const a = byKey.get(key), b = byKey.get(old);
+    return a && b ? [Object.freeze({ key, old, current: strictEvidence(a), previous: strictEvidence(b) })] : [];
+  });
+  Object.freeze(evidence);
+  const group: ReviewOverlap = { id, pairs: copy, strict: true, evidence };
+  Object.freeze(group);
+  return group;
+}
+/** Contrôle les relations actuelles, sans résolution d'alias. Un seul rival
+ * réellement observé, un retrait, une correction de nom/quantité, ou une
+ * relation déjà arbitrée rend la paire obsolète. */
+function strictPairsCurrent(stacks: IconStack[], pairs: readonly [number, number][]): boolean {
+  if (!pairs.length || new Set(pairs.flat()).size !== pairs.length * 2) return false;
+  const byKey = new Map(stacks.map(s => [s.key, s]));
+  for (const [key, old] of pairs) {
+    const a = byKey.get(key), b = byKey.get(old);
+    if (!a || !b || a.removed || b.removed || a.sameAs !== undefined || b.sameAs !== undefined
+      || !hasPreview(a.icon) || !hasPreview(b.icon) || together(a, b)
+      || a.unproven?.length !== 1 || a.unproven[0] !== old
+      || !similarImage(a.print, b.print) || b.repeatRefs?.length || a.repeatRefs?.length
+      || hasUnproven(b, stacks)) return false;
+    const pending = unresolvedKeys(a, stacks);
+    if (pending.length !== 1 || pending[0] !== old) return false;
+    const ar = a.read === undefined ? a.qty : a.read, br = b.read === undefined ? b.qty : b.read;
+    if (a.qty !== b.qty || ar !== br || b.itemId === null
+      || (a.itemId !== null && a.itemId !== b.itemId)) return false;
+    if (stacks.some(s => s.key !== key && s.key !== old
+      && (similarImage(s.print, a.print) || similarImage(s.print, b.print)))) return false;
+  }
+  return true;
+}
+const pairIn = (group: ReviewOverlap, pair: readonly [number, number]) =>
+  group.pairs.some(([key, old]) => key === pair[0] && old === pair[1]);
+function isCurrentStrictGroup(state: GridReadState, pairs: readonly [number, number][], expected?: ReviewOverlap): boolean {
+  if (!expected?.strict || !state.reviewOverlaps?.includes(expected)
+    || !expected.evidence || expected.evidence.length !== expected.pairs.length
+    || !pairs.every(p => pairIn(expected, p)) || !strictPairsCurrent(state.stacks, pairs)) return false;
+  const byKey = new Map(state.stacks.map(s => [s.key, s]));
+  if (pairs.some(([key, old]) => {
+    const evidence = expected.evidence!.find(p => p.key === key && p.old === old);
+    const a = byKey.get(key), b = byKey.get(old);
+    return !evidence || !a || !b || strictEvidence(a) !== evidence.current || strictEvidence(b) !== evidence.previous;
+  })) return false;
+  const keys = new Set(pairs.flat());
+  return !state.reviewOverlaps.some(g => g !== expected && g.pairs.some(p => p.some(k => keys.has(k))));
+}
+function requiresStrictGroup(state: GridReadState, pairs: readonly [number, number][], expected?: ReviewOverlap): boolean {
+  return !!expected?.strict || !!state.reviewOverlaps?.some(g => g.strict && pairs.some(p => pairIn(g, p)));
+}
+
+/** Une question ne peut plus promettre une fusion si les observations ont
+ * été modifiées depuis sa présentation. La décision individuelle reste possible
+ * pour les autres paires d'un groupe. */
+export function canResolveOverlap(state: GridReadState, pairs: readonly [number, number][], same: boolean, expected?: ReviewOverlap): boolean {
+  if (requiresStrictGroup(state, pairs, expected)) return isCurrentStrictGroup(state, pairs, expected);
+  const resolved = pairs.map(([key, old]) => [rootKey(state.stacks, key), rootKey(state.stacks, old)] as const);
+  if (!resolved.length || resolved.some(([a,b]) => a === null || b === null)) return false;
+  const distinct = resolved.filter(([a,b]) => a !== b) as [number, number][];
+  if (!distinct.length || new Set(distinct.flat()).size !== distinct.length * 2) return false;
+  return !same || !distinct.some(([key, old]) => {
+    const a = state.stacks.find(s => s.key === key)!, b = state.stacks.find(s => s.key === old)!;
+    return together(a, b) || (a.itemId !== null && b.itemId !== null && a.itemId !== b.itemId)
+      || (a.read != null && b.read != null && a.read !== b.read)
+      || (a.edited && b.edited && a.qty !== b.qty);
+  });
+}
+
 /** L'utilisateur confirme que les cases proposées sont bien les mêmes piles inchangées,
  * ou qu'elles sont distinctes. Les liens ne sont jamais appliqués si une correction
  * ou une nouvelle vue a rendu le groupe contradictoire depuis sa proposition. */
-export function resolveReviewOverlap(state: GridReadState, id: number, same: boolean): GridReadState {
+export function resolveReviewOverlap(state: GridReadState, id: number, same: boolean, expected?: ReviewOverlap): GridReadState {
   const group = state.reviewOverlaps?.find(p => p.id === id);
-  if (!group) return state;
+  if (!group || ((group.strict || expected?.strict) && group !== expected)
+    || !canResolveOverlap(state, group.pairs, same, expected)) return state;
   const without = { ...state, reviewOverlaps: state.reviewOverlaps!.filter(p => p.id !== id) };
   const pairs = group.pairs.map(([key, old]) => [rootKey(state.stacks, key), rootKey(state.stacks, old)] as const);
   if (pairs.some(([key, old]) => key === null || old === null)) return without;
@@ -733,10 +1290,33 @@ export function resolveReviewOverlap(state: GridReadState, id: number, same: boo
   return { ...without, stacks };
 }
 
+/** Résoudre une seule paire sans certifier les autres cases du groupe. */
+export function resolveReviewPair(state: GridReadState, id: number, key: number, old: number, same: boolean, expected?: ReviewOverlap): GridReadState {
+  const group = state.reviewOverlaps?.find(p => p.id === id);
+  const pair = group?.pairs.find(([a,b]) => a === key && b === old);
+  if (!group || !pair || ((group.strict || expected?.strict) && group !== expected)
+    || !canResolveOverlap(state, [pair], same, expected)) return state;
+  const chosen = group.strict ? freezeStrictGroup(id, [pair], state.stacks, group.evidence) : { ...group, pairs: [pair] };
+  const partial = { ...state, reviewOverlaps: state.reviewOverlaps!.map(p => p.id === id ? chosen : p) };
+  const answered = resolveReviewOverlap(partial, id, same, group.strict ? chosen : undefined);
+  if (answered === partial) return state;
+  const remaining = group.pairs.filter(p => p !== pair);
+  const rest = group.strict ? freezeStrictGroup(id, remaining, answered.stacks, group.evidence) : { ...group, pairs: remaining };
+  return remaining.length ? { ...answered, reviewOverlaps: [...answered.reviewOverlaps!, rest] } : answered;
+}
+
+/** Une proposition devenue obsolète peut être retirée volontairement ;
+ * les doutes individuels (unproven) ne sont pas effacés par ce geste. */
+export function dismissReviewOverlap(state: GridReadState, id: number, expected?: ReviewOverlap): GridReadState {
+  const groups = state.reviewOverlaps ?? [];
+  const group = groups.find(p => p.id === id);
+  if (!group || ((group.strict || expected?.strict) && group !== expected)) return state;
+  return { ...state, reviewOverlaps: groups.filter(p => p.id !== id) };
+}
+
 /** Applique la preuve déjà calculée ; chaque pile ne sert qu'une fois. Exposé pour tester les corrections manuelles. */
 export function applySlotMatches(stacks: IconStack[], slots: CaptureSlot[], recognize: (print: number[]) => Recognition,
-  matched: Map<number, number>, unresolved = new Map<number, number[]>(), named = new Map<number, number>(),
-  repeat = new Set<number>()): { stacks: IconStack[]; keys: number[] } {
+  matched: Map<number, number>, unresolved = new Map<number, number[]>(), named = new Map<number, number>()): { stacks: IconStack[]; keys: number[] } {
   const shot = stacks.reduce((max, s) => Math.max(max, ...s.shots), 0) + 1;
   const next = [...stacks];
   const keys: number[] = [];
@@ -767,7 +1347,6 @@ export function applySlotMatches(stacks: IconStack[], slots: CaptureSlot[], reco
     const at = into >= 0 && !present.has(into) ? into : j;
     if (at !== j) next[at] = { ...next[at], shots: [...next[at].shots, shot] };
     if (!next[at].edited) next[at] = { ...next[at], ...bestOf(next[at], slot) };
-    if (repeat.has(i)) next[at] = { ...next[at], possibleRepeat: true };
   });
   return { stacks: next, keys };
 }
@@ -799,7 +1378,7 @@ export function samePile(stacks: IconStack[], key: number, into: number): IconSt
   const gone = stacks.find((s) => s.key === key);
   if (!gone) return stacks;
   return stacks.map((s) => {
-    if (s.key === into) return { ...s, shots: [...new Set([...s.shots, ...gone.shots])], ...(s.edited ? {} : bestOf(s, gone)), ...(gone.possibleRepeat ? { possibleRepeat: true } : {}), ...(gone.repeatRefs?.length ? { repeatRefs: [...new Set([...(s.repeatRefs ?? []), ...gone.repeatRefs])] } : {}) };
+    if (s.key === into) return { ...s, shots: [...new Set([...s.shots, ...gone.shots])], ...(s.edited ? {} : bestOf(s, gone)), ...(gone.repeatRefs?.length ? { repeatRefs: [...new Set([...(s.repeatRefs ?? []), ...gone.repeatRefs])] } : {}) };
     if (s.key === key) {
       const other = stacks.find((o) => o.key === into)!;
       return { ...s, removed: true, unproven: [], sameAs: into, kept: { qty: other.qty, atLeast: other.atLeast } };
@@ -837,7 +1416,7 @@ export function stacksToItems(stacks: IconStack[], catalog: Pick<CaptureCatalog,
       : Math.max(...[...new Set(group.flatMap((s) => s.shots))].map((shot) => sum(group.filter((s) => s.shots.includes(shot)))));
     const name = byId.get(id)![1];
     if (group.every((s) => s.qty === null)) return { id, name };
-    const atLeast = doubtful || unsure.has(id) || group.some((s) => s.atLeast || s.possibleRepeat || !!s.repeatRefs?.length || s.qty === null || uncertainKeys.has(s.key));
+    const atLeast = doubtful || unsure.has(id) || group.some((s) => s.atLeast || !!s.repeatRefs?.length || s.qty === null || uncertainKeys.has(s.key));
     return { id, name, qty: total, ...(atLeast ? { atLeast: true } : {}) };
   });
 }

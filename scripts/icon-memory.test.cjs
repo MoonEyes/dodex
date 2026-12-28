@@ -9,7 +9,7 @@ const file = path.join(__dirname, '..', 'src', 'services', 'iconMemory.ts');
 const mod = new Module(file, module);
 mod.filename = file;
 mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022' } }).outputText, file);
-const { addSlots, applySlotMatches, createGridReader, emptyGridRead, interruptGridRead, resolveRepeatPage, resolveReviewOverlap, unprovenPiles, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
+const { addSlots, applySlotMatches, createGridReader, emptyGridRead, interruptGridRead, resolveRepeatPage, resolveOptionalRepeat, resolveReviewOverlap, resolveReviewPair, canResolveOverlap, dismissReviewOverlap, hasPreview, unprovenPiles, createRecognizer, doubleDoubts, isLearned, learnIcons, otherPile, samePile, stacksToItems, lookalikes } = mod.exports;
 
 // Empreintes inventées : 100 blocs de 4 valeurs. Aucune image de jeu.
 const BASE = Array.from({ length: 400 }, (_, i) => [200, 90, 110, 70][i % 4]);
@@ -18,7 +18,10 @@ const print = (blocks = 0, delta = 0, from = 0) => BASE.map((v, i) => (Math.floo
 // Trois « runes » : même forme, seul un petit signe change
 const [ME, AR, SO] = [print(), print(8, 50, 60), print(8, 50, 80)];
 const catalog = { items: [[1, 'Rune Me', 11], [2, 'Rune Ar', 12], [3, 'Rune So', 13], [4, 'Relique', 14], [5, 'Arc', 14]] };
-const slot = (p, qty) => ({ print: p, qty, icon: '' });
+// Miniature PNG fictive de fixture ; l'application n'en génère jamais à
+// partir des empreintes. Les essais sans miniature utilisent icon = ''.
+const syntheticPreview = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jg1sAAAAASUVORK5CYII=';
+const slot = (p, qty) => ({ print: p, qty, icon: syntheticPreview });
 const b64 = (p) => Buffer.from(p).toString('base64');
 const memory = (...entries) => entries.map(([id, p]) => [id, b64(p)]);
 const read = (stacks, slots, known = [], twins) => addSlots(stacks, slots, createRecognizer(known, twins));
@@ -603,21 +606,22 @@ test('20 réponses manuelles survivent à deux interruptions identiques sans 40 
   assert.equal(third.stacks.filter(p=>p.itemId===null).length,0);
   assert.equal(doubleDoubts(third.stacks).size,0);
   assert.equal(quantity(third),230);
-  assert.equal(lowerCount(third),20);
-  assert.equal(third.repeatPages.length,1);
-  assert.equal(third.repeatPages[0].count,2);
-  assert.equal(rd(third,[page]).repeatPages[0].count,2);
+  assert.equal(lowerCount(third),0);
+  assert.equal(third.repeatPages.length,0);
+  assert.equal(third.optionalRepeats.length,1);
+  assert.equal(third.optionalRepeats[0].count,2);
+  assert.equal(rd(third,[page]).optionalRepeats[0].count,2);
 });
 
 test('page identique : même page certifiée, ou page différente explicitement ajoutée une seule fois', () => {
   const rd=createGridReader([]), page=uniqueGrid();
   const first=namedPage(rd(emptyGridRead(),[page]));
   const second=rd(interruptGridRead(first),[page]);
-  const id=second.repeatPages[0].id;
-  const same=resolveRepeatPage(second,id,false,1);
+  const id=second.optionalRepeats[0].id;
+  const same=resolveOptionalRepeat(second,id,false,1);
   assert.equal(quantity(same),230);
   assert.equal(lowerCount(same),0);
-  const different=resolveRepeatPage(second,id,true,1);
+  const different=resolveOptionalRepeat(second,id,true,1);
   assert.equal(liveCount(different),40);
   assert.equal(quantity(different),460);
   assert.equal(lowerCount(different),0);
@@ -631,8 +635,8 @@ test('deux relectures indiscernables : la seconde activation obsolète ne compte
   const rd=createGridReader([]), page=uniqueGrid();
   const initial=namedPage(rd(emptyGridRead(),[page]));
   const twice=rd(interruptGridRead(rd(interruptGridRead(initial),[page])),[page]);
-  const id=twice.repeatPages[0].id;
-  const one=resolveRepeatPage(twice,id,true,2);
+  const id=twice.optionalRepeats[0].id;
+  const one=resolveOptionalRepeat(twice,id,true,2);
   assert.equal(quantity(one),460);
   assert.equal(one.repeatPages[0].count,1);
   assert.equal(resolveRepeatPage(one,id,true,2),one);
@@ -660,9 +664,10 @@ test('A puis B puis A : retrouver la page exacte, sans confirmer son identité p
   const returned=rd(named,[a]);
   assert.equal(liveCount(returned),40);
   assert.ok(returned.stacks.every(s=>s.itemId!==null));
-  assert.equal(returned.repeatPages.length,1);
-  assert.equal(returned.repeatPages[0].view.keys.length,20);
-  assert.equal(unprovenPiles(returned.stacks),20);
+  assert.equal(returned.repeatPages.length,0);
+  assert.equal(returned.optionalRepeats.length,1);
+  assert.equal(returned.optionalRepeats[0].view.keys.length,20);
+  assert.equal(unprovenPiles(returned.stacks),0);
 });
 
 test('une valeur d’empreinte changée : seulement cette case reste à vérifier', () => {
@@ -728,8 +733,10 @@ test('après interruption, null et une quantité lue ne constituent pas une page
   a.slots[1].qty=null;
   const after=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[a]))),[b]);
   assert.equal(after.repeatPages.length,0);
-  assert.equal(liveCount(after),40);
+  assert.equal(liveCount(after),21);
   assert.equal(after.stacks[1].qty,null);
+  assert.equal(after.stacks.find(s=>s.key===after.views[0].keys[1]).qty,3);
+  assert.equal(unprovenPiles(after.stacks),1);
 });
 
 test('l’ordre des slots IPC ne change pas la signature des rangs ni le groupe de relecture', () => {
@@ -738,8 +745,9 @@ test('l’ordre des slots IPC ne change pas la signature des rangs ni le groupe 
   const one=rd(interruptGridRead(first),[page]);
   const reversed={...page,slots:[...page.slots].reverse()};
   const two=rd(interruptGridRead(one),[reversed]);
-  assert.equal(two.repeatPages.length,1);
-  assert.equal(two.repeatPages[0].count,2);
+  assert.equal(two.repeatPages.length,0);
+  assert.equal(two.optionalRepeats.length,1);
+  assert.equal(two.optionalRepeats[0].count,2);
   assert.equal(liveCount(two),20);
   assert.equal(quantity(two),230);
 });
@@ -757,7 +765,7 @@ test('une correction de nom intervenue pendant la question de page ne se propage
   const rd=createGridReader([]), page=uniqueGrid();
   const pending=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[page]))),[page]);
   const changed={...pending,stacks:pending.stacks.map((p,i)=>i===0?{...p,itemId:99}:p)};
-  const different=resolveRepeatPage(changed,changed.repeatPages[0].id,true,1);
+  const different=resolveOptionalRepeat(changed,changed.optionalRepeats[0].id,true,1);
   assert.equal(liveCount(different),40);
   assert.equal(different.stacks[0].itemId,99);
   assert.equal(different.stacks[20].itemId,null);
@@ -786,9 +794,9 @@ test('page identique certifiée différente après retrait manuel : la nouvelle 
 test('un alias cyclique/absent ne transmet pas de nom, mais ne bloque pas la nouvelle page certifiée', () => {
   const rd=createGridReader([]), page=uniqueGrid();
   const pending=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[page]))),[page]);
-  const group=pending.repeatPages[0];
+  const group=pending.optionalRepeats[0];
   const corrupt={...pending,stacks:pending.stacks.map((p,i)=>i===0?{...p,removed:true,sameAs:2}:i===1?{...p,removed:true,sameAs:1}:p)};
-  const different=resolveRepeatPage(corrupt,group.id,true,group.count);
+  const different=resolveOptionalRepeat(corrupt,group.id,true,group.count);
   assert.equal(liveCount(different),38);
   assert.equal(different.stacks[0].removed,true);
   assert.equal(different.stacks[1].removed,true);
@@ -823,27 +831,22 @@ test('un sosie connu n’empêche pas de résoudre les dix-neuf autres rangs exa
   assert.equal(distinct.stacks.filter(s=>!s.removed&&s.itemId===null).length,1);
   assert.equal(liveCount(rd(distinct,[page])),40);
 });
-test('historique null puis valeur : dix-neuf rangs stables peuvent être certifiés, la quantité ambiguë reste locale', () => {
+test('historique null puis valeur : dix-neuf rangs géométriques stables ne redemandent pas de nom, la quantité ambiguë reste locale', () => {
   const rd=createGridReader([]), a=uniqueGrid(), b=uniqueGrid();
   a.slots[1].qty=null;
   const first=namedPage(rd(emptyGridRead(),[a]));
   const after=rd(interruptGridRead(first),[b]);
   assert.equal(after.repeatPages.length,0);
-  assert.equal(liveCount(after),40);
-  assert.equal(after.reviewOverlaps.length,1);
-  const group=after.reviewOverlaps[0];
-  assert.equal(group.pairs.length,19);
-  assert.ok(group.pairs.every(([key,old])=>old!==first.stacks[1].key));
+  assert.equal(after.reviewOverlaps.length,0);
+  assert.equal(liveCount(after),21);
   const localKey=after.views[0].keys[1];
-  const confirmed=resolveReviewOverlap(after,group.id,true);
-  assert.equal(liveCount(confirmed),21);
-  assert.equal(confirmed.stacks[1].qty,null);
-  assert.equal(confirmed.stacks.find(s=>s.key===localKey).qty,3);
-  assert.equal(doubleDoubts(confirmed.stacks).size,1);
-  const same={...confirmed,stacks:samePile(confirmed.stacks,localKey,first.stacks[1].key)};
+  assert.equal(after.stacks[1].qty,null);
+  assert.equal(after.stacks.find(s=>s.key===localKey).qty,3);
+  assert.equal(doubleDoubts(after.stacks).size,1);
+  const same={...after,stacks:samePile(after.stacks,localKey,first.stacks[1].key)};
   assert.equal(liveCount(same),20);
   assert.equal(quantity(same),230);
-  const diff={...confirmed,stacks:otherPile(confirmed.stacks,localKey,first.stacks[1].key)};
+  const diff={...after,stacks:otherPile(after.stacks,localKey,first.stacks[1].key)};
   assert.equal(liveCount(diff),21);
   assert.equal(diff.stacks[1].qty,null);
   assert.equal(diff.stacks.find(s=>s.key===localKey).qty,3);
@@ -854,6 +857,398 @@ test('une quantité connue contradictoire après coupure interdit le choix de gr
   const after=rd(interruptGridRead(namedPage(rd(emptyGridRead(),[a]))),[b]);
   assert.equal(after.reviewOverlaps.length,0);
   assert.equal(after.repeatPages.length,0);
-  assert.equal(liveCount(after),40);
+  assert.equal(liveCount(after),21);
   assert.equal(after.stacks[1].qty,3);
+  assert.equal(after.stacks.find(s=>s.key===after.views[0].keys[1]).qty,300);
+  assert.equal(unprovenPiles(after.stacks),1);
+});
+
+// --- Parcours ordinaires du refus V5, valeurs fictives seulement ---
+function mulberry32(seed) {
+  return () => { let t=seed+=0x6d2b79f5; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; };
+}
+function judgeOrdinary() {
+  const r=mulberry32(5);
+  const prints=Array.from({length:40},()=>Array.from({length:800},()=>Math.floor(r()*256)));
+  const known=memory(...prints.map((p,k)=>[1000+k,p]));
+  const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+  const page=(ks,change=false)=>gridOf(ks.map((k,i)=>slot(prints[k],k+2+(change&&i===0?1:0))),
+    {area:{x0:0,y0:0,x1:340,y1:272}});
+  return {known,range,page};
+}
+test('refus V5 : coupure + défilement d’une rangée, zéro nouvelle question ordinaire', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const first=rd(emptyGridRead(),[page(range(0,19))]);
+  const after=rd(interruptGridRead(first),[page(range(5,24))]);
+  assert.equal(liveCount(after),25); assert.equal(actions(after),0);
+  assert.equal(doubleDoubts(after.stacks).size,0); assert.equal(after.repeatPages.length,0);
+  assert.ok(after.stacks.every(s=>s.itemId!==null));
+});
+test('refus V5 : consommation d’une case, les 19 autres gardent leur identité', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const first=rd(emptyGridRead(),[page(range(0,19))]);
+  const after=rd(first,[page([0,1,...range(3,20)])]);
+  assert.equal(liveCount(after),21); assert.equal(actions(after),0);
+  assert.equal(common(after),19); assert.equal(doubleDoubts(after.stacks).size,0);
+});
+test('refus V5 : quantité changée après coupure, identité exacte reconnue mais quantité minimum', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const first=rd(emptyGridRead(),[page(range(0,19))]);
+  const after=rd(interruptGridRead(first),[page(range(0,19),true)]);
+  assert.equal(liveCount(after),20); assert.equal(doubleDoubts(after.stacks).size,0);
+  assert.equal(after.repeatPages.length,0); assert.equal(after.reviewOverlaps.length,0);
+  assert.equal(after.stacks[0].qty,3); assert.equal(after.stacks[0].atLeast,true);
+});
+test('garde-fou seul varie dans son seuil strict, contexte unique ordinaire sans question', () => {
+  const a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots[7].print[733]+=1;
+  const known=memory(...Array.from({length:25},(_,i)=>[i+1,uniquePrint(i)]));
+  const after=twoViews(a,b,known);
+  assert.equal(liveCount(after),25); assert.equal(actions(after),0);
+  assert.equal(after.stacks.find(s=>s.key===after.views[0].keys[7]).itemId,13);
+});
+test('deux noms proches connus dans le garde-fou seul : le contexte ne les invente pas', () => {
+  const a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots[7].print[733]+=1;
+  const known=memory(...Array.from({length:25},(_,i)=>[i+1,uniquePrint(i)]),[999,b.slots[7].print]);
+  const rd=createGridReader(known),first=namedPage(rd(emptyGridRead(),[a]));
+  const after=rd(first,[b]);
+  const uncertain=after.stacks.find(s=>s.key===after.views[0].keys[7]);
+  assert.notEqual(uncertain.key,first.stacks[12].key);
+  assert.equal(uncertain.itemId,null);
+  assert.ok(uncertain.unproven?.includes(first.stacks[12].key));
+});
+test('doute de deux variantes apprises : observations distinctes et réponse individuelle, aucun possibleRepeat bloqué', () => {
+  const a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots.forEach(s=>s.print[411]+=1);
+  const known=memory(...a.slots.map((s,i)=>[i+1,s.print]),...b.slots.map((s,i)=>[i+6,s.print]));
+  const after=twoViews(a,b,known);
+  assert.ok(after.reviewOverlaps.length>0);
+  assert.ok(after.stacks.every(s=>!('possibleRepeat' in s)));
+  const group=after.reviewOverlaps[0], [key,old]=group.pairs[0];
+  assert.ok(canResolveOverlap(after,[[key,old]],true));
+  const one=resolveReviewPair(after,group.id,key,old,true);
+  assert.equal(liveCount(one),liveCount(after)-1);
+  assert.notEqual(one,after);
+  assert.equal(resolveReviewPair(one,group.id,key,old,true),one);
+});
+test('sans miniatures observées, aucune question groupée à l’aveugle', () => {
+  const a=uniqueGrid(), b=uniqueGrid(5);
+  a.slots.forEach(s=>s.icon=''); b.slots.forEach(s=>{s.icon='';s.print[411]+=1});
+  const after=twoViews(a,b);
+  assert.ok(after.reviewOverlaps.length>0);
+  assert.ok(after.reviewOverlaps.every(g=>g.pairs.length===1));
+  assert.equal(hasPreview(''),false); assert.equal(hasPreview(syntheticPreview),true);
+});
+test('proposition contredite par un nom corrigé : aucun bouton même pile valide, pas de fusion silencieuse', () => {
+  const a=uniqueGrid(), b=uniqueGrid(5);
+  b.slots.forEach(s=>s.print[411]+=1);
+  const rd=createGridReader([]),after=rd(namedPage(rd(emptyGridRead(),[a])),[b]);
+  const group=after.reviewOverlaps[0], [key,old]=group.pairs[0];
+  const conflict={...after,stacks:after.stacks.map(s=>s.key===key?{...s,itemId:99}:s)};
+  assert.equal(canResolveOverlap(conflict,[[key,old]],true),false);
+  assert.equal(resolveReviewPair(conflict,group.id,key,old,true),conflict);
+  const before=unprovenPiles(conflict.stacks),dismissed=dismissReviewOverlap(conflict,group.id);
+  assert.equal(unprovenPiles(dismissed.stacks),before);
+  assert.equal(liveCount(dismissed),liveCount(conflict));
+});
+
+test('historique complémentaire après coupures : deux vues soutiennent les rangs centraux sans voter deux clés', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const a=rd(emptyGridRead(),[page(range(0,19))]);
+  const b=rd(interruptGridRead(a),[page(range(10,29))]);
+  const c=rd(interruptGridRead(b),[page(range(5,24))]);
+  assert.equal(liveCount(c),30); assert.equal(actions(c),0);
+  assert.equal(doubleDoubts(c.stacks).size,0);
+  for(let i=0;i<20;i++) assert.equal(c.views[0].keys[i],c.stacks.find(s=>s.itemId===1005+i).key);
+});
+test('deux insertions à des rangs distincts : continuité stable sans question de pile', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const a=rd(emptyGridRead(),[page(range(0,19))]);
+  const ks=[...range(0,3),38,...range(4,11),39,...range(12,17)];
+  const b=rd(interruptGridRead(a),[page(ks)]);
+  assert.equal(liveCount(b),22); assert.equal(actions(b),0);
+  assert.equal(doubleDoubts(b.stacks).size,0);
+  for(let i=0;i<ks.length;i++) if(ks[i]<20) assert.equal(b.views[0].keys[i],a.views[0].keys[ks[i]]);
+});
+test('deux consommations éloignées après coupure : rangs restants attestés', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const a=rd(emptyGridRead(),[page(range(0,19))]);
+  const ks=[...range(0,2),...range(4,10),...range(12,21)];
+  const b=rd(interruptGridRead(a),[page(ks)]);
+  assert.equal(liveCount(b),22); assert.equal(actions(b),0);
+  assert.equal(doubleDoubts(b.stacks).size,0);
+  for(let i=0;i<ks.length;i++) if(ks[i]<20) assert.equal(b.views[0].keys[i],a.views[0].keys[ks[i]]);
+});
+test('les trous multiples n’autorisent pas une permutation de trois ancres stables', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const a=rd(emptyGridRead(),[page(range(0,19))]);
+  const ks=[...range(0,3),38,...range(12,17),39,...range(4,11)];
+  const b=rd(interruptGridRead(a),[page(ks)]);
+  assert.ok(liveCount(b)>22);
+  assert.ok(doubleDoubts(b.stacks).size>0);
+});
+test('deux vues historiques avec une clé concurrente ne fusionnent jamais silencieusement les deux piles', () => {
+  const {known,range,page}=judgeOrdinary(), rd=createGridReader(known);
+  const a=rd(emptyGridRead(),[page(range(0,19))]);
+  const b=rd(interruptGridRead(a),[page(range(10,29))]);
+  // Créer explicitement une autre observation physique, de même image,
+  // sous un autre rôle. Ce passage ne peut pas servir d'ancre entre rôles.
+  const second=page(range(5,24)); second.role='autre';
+  const d=rd(interruptGridRead(b),[second]);
+  const c=rd(interruptGridRead(d),[page(range(5,24))]);
+  assert.equal(liveCount(c),50);
+  assert.equal(new Set(c.views[0].keys).size,20);
+  assert.ok(c.views[0].keys.every(k=>!d.views[0].keys.includes(k)));
+});
+
+
+// Banc de pixels fictifs : la même grille est décalée de 0,5 px vertical
+// uniquement à l'intérieur des cases. Les empreintes viennent du détecteur
+// natif, les quantités sont des valeurs fictives injectées après détection.
+// Aucun jeu, image externe ou OCR de quantité n'est utilisé ici.
+function fractionalNamingFixture(seed=2654435761, actualPreview=false) {
+  const {findGrids,fingerprint}=require('../electron/slots.cjs');
+  const {deflateSync}=require('node:zlib');
+  function crc32(buf){let c=0xffffffff;for(let b of buf){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+function chunk(type,data){let t=Buffer.from(type),len=Buffer.alloc(4),crc=Buffer.alloc(4);len.writeUInt32BE(data.length);crc.writeUInt32BE(crc32(Buffer.concat([t,data])));return Buffer.concat([len,t,data,crc])}
+function thumb(px,cell,s){const h=Buffer.alloc(13);h.writeUInt32BE(16,0);h.writeUInt32BE(16,4);h[8]=8;h[9]=2;let raw=Buffer.alloc(16*49);for(let y=0;y<16;y++)for(let x=0;x<16;x++){let i=y*49+1+x*3,sy=cell.y+Math.floor((y+.5)*s/16),sx=cell.x+Math.floor((x+.5)*s/16),k=(sy*W+sx)*4;raw[i]=px[k+2];raw[i+1]=px[k+1];raw[i+2]=px[k];}return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64')}
+
+const W=360,H=292,side=64,pitch=68,origin=10;
+const id=x=>100000+x;
+function mulberry32(a){return ()=>{let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function shape(k){let rng=mulberry32(seed+k*977),n=(a,b)=>a+Math.floor(rng()*(b-a+1));let rgb=()=>[n(50,235),n(50,235),n(50,235)];return [{x:n(18,23),y:n(19,23),w:n(17,25),h:n(18,25),rgb:rgb()},...Array.from({length:5},()=>({x:n(10,45),y:n(10,43),w:n(4,11),h:n(4,11),rgb:rgb()}))]}
+function fill(p,x,y,w,h,rgb){for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){let i=((y+dy)*W+x+dx)*4;p[i]=rgb[2];p[i+1]=rgb[1];p[i+2]=rgb[0];p[i+3]=255}}
+function blended(p,x,y,w,h,rgb,phase){for(let dy=Math.floor(y+phase);dy<Math.ceil(y+h+phase);dy++)for(let dx=x;dx<x+w;dx++){let coverage=Math.max(0,Math.min(dy+1,y+h+phase)-Math.max(dy,y+phase));let i=(dy*W+dx)*4;for(let c=0;c<3;c++)p[i+c]=Math.round(p[i+c]*(1-coverage)+rgb[2-c]*coverage);}}
+const cache=new Map();
+function frame(ids,phase=0){const key=ids.join(',')+':'+phase;if(cache.has(key))return cache.get(key);
+ let px=Buffer.alloc(W*H*4,24);
+ ids.forEach((k,i)=>{const x=origin+(i%5)*pitch,y=origin+Math.floor(i/5)*pitch;
+  fill(px,x,y,side,side,[112,112,112]);fill(px,x+2,y+2,side-4,side-4,[45,45,45]);
+  for(const a of shape(k))blended(px,x+a.x,y+a.y,a.w,a.h,a.rgb,phase);
+ });
+ const g=findGrids(px,W,H)[0];if(!g||g.columns!==5||g.rows!==4||g.cells.length!==20)throw Error('detector '+JSON.stringify(g&&[g.columns,g.rows,g.cells.length,g.side]));
+ const slots=g.cells.map((cell,i)=>{const print=fingerprint(px,W,cell,g.side);if(!print||print.length!==800)throw Error('fingerprint '+i+' '+print?.length);return{rank:cell.rank,print,icon:actualPreview?thumb(px,cell,g.side):syntheticPreview,qty:ids[i]+2,item:ids[i],physical:ids[i],variant:'exact'}});
+ const v={role:'inventaire',columns:g.columns,rows:g.rows,dim:0,side:g.side,dx:g.cells[0].x,dy:g.cells[0].y,area:{x0:g.cells[0].x,y0:g.cells[0].y,x1:g.cells.at(-1).x+g.side,y1:g.cells.at(-1).y+g.side},slots};
+ cache.set(key,v);return v;
+}
+const range=(start,n=20)=>Array.from({length:n},(_,i)=>start+i);
+
+  const a=frame(range(0)), b=frame(range(5), .5), same=frame(range(0), .5), quarter=frame(range(5), .25);
+  const known=memory(...a.slots.map(s=>[id(s.item),s.print]),...frame(range(20)).slots.filter(s=>s.item<25).map(s=>[id(s.item),s.print]));
+  const grid = p => ({...p,slots:p.slots.map(({item,physical,variant,...s})=>s)});
+  return {a:grid(a),b:grid(b),same:grid(same),quarter:grid(quarter),known,id};
+}
+let fractionalNamingCache;
+const fractional = () => fractionalNamingCache ??= fractionalNamingFixture();
+function fractionalRead({a=fractional().a,b=fractional().b,known=fractional().known,twins=new Set(),cut=false,edit=s=>s}={}) {
+  const first=createGridReader(known,twins)(emptyGridRead(),[a]);
+  const initial=edit({...first,stacks:first.stacks.map((s,i)=>({...s,itemId:fractional().id(i)}))});
+  const read=createGridReader(learnIcons(known,initial.stacks),twins);
+  const next=read(cut?interruptGridRead(initial):initial,[b]);
+  return {initial,next};
+}
+const fractionalPile=(s,rank)=>s.stacks.find(x=>x.key===s.views[0].keys[rank]);
+const fractionalPatch=(grid,rank,patch)=>({...grid,slots:grid.slots.map((s,i)=>i===rank?{...s,...patch}:s)});
+for (const [label,which,offset] of [['défilement','b',5],['même page','same',0]]) {
+  test('dérive fractionnaire '+label+' : trois noms stricts mais aucune pile fusionnée',()=>{
+    const f=fractional(), {initial,next}=fractionalRead({b:f[which]});
+    for(const n of [13,16,19]){
+      const old=fractionalPile(initial,n), now=fractionalPile(next,n-offset);
+      assert.equal(now.itemId,f.id(n));
+      assert.notEqual(now.key,old.key);
+      assert.ok(now.unproven.includes(old.key));
+      assert.equal(now.qty,n+2);
+      const exported=stacksToItems(next.stacks,{items:[[f.id(n),'Fictif',1]]}).find(s=>s.id===f.id(n));
+      assert.equal(exported.qty,n+2);assert.equal(exported.atLeast,true);
+    }
+    assert.equal(next.stacks.length,initial.stacks.length+20);
+  });
+}
+test('dérive fractionnaire : sosie connu, rival appris et collision observée gardent le doute nominatif',()=>{
+  const f=fractional(),j=8,i=13;
+  for(const options of [
+    {twins:new Set([f.id(i)])},
+    {known:[...f.known,[987654,b64(f.b.slots[j].print)]]},
+    {b:fractionalPatch(f.b,0,{print:f.b.slots[j].print})},
+    {a:fractionalPatch(f.a,0,{print:f.a.slots[i].print})},
+  ]) {
+    const {initial,next}=fractionalRead(options);
+    const now=fractionalPile(next,j);
+    assert.equal(now.itemId,null);
+    assert.notEqual(now.key,fractionalPile(initial,i).key);
+  }
+});
+test('dérive fractionnaire : coupure, rôle, quantité contradictoire et retrait ne nomment pas',()=>{
+  const f=fractional(),j=8,i=13;
+  for(const options of [
+    {cut:true},
+    {b:{...f.b,role:'autre'}},
+    {b:fractionalPatch(f.b,j,{qty:999})},
+    {edit:s=>({...s,stacks:s.stacks.map(p=>p.key===s.views[0].keys[i]?{...p,removed:true}:p)})},
+  ]) {
+    const {initial,next}=fractionalRead(options);
+    const now=fractionalPile(next,j);
+    assert.equal(now.itemId,null);
+    assert.notEqual(now.key,fractionalPile(initial,i).key);
+  }
+});
+test('dérive fractionnaire : un nom autonome ne copie jamais la quantité éditée ou illisible',()=>{
+  const f=fractional(),j=8,i=13;
+  const {initial,next}=fractionalRead({
+    b:fractionalPatch(f.b,j,{qty:null}),
+    edit:s=>({...s,stacks:s.stacks.map(p=>p.key===s.views[0].keys[i]?{...p,edited:true,qty:500}:p)}),
+  });
+  const a=fractionalPile(initial,i),b=fractionalPile(next,j);
+  assert.equal(a.qty,500);assert.equal(b.qty,null);
+  assert.equal(b.itemId,f.id(i));assert.notEqual(b.key,a.key);assert.ok(b.unproven.includes(a.key));
+});
+test('dérive fractionnaire : une unique variation locale conserve le doute nominatif',()=>{
+  const f=fractional(),i=13;
+  const p=f.a.slots[i].print.map((x,k)=>k===410?(x===255?254:x+1):x);
+  const {initial,next}=fractionalRead({b:fractionalPatch(f.a,i,{print:p})});
+  const a=fractionalPile(initial,i),b=fractionalPile(next,i);
+  assert.equal(b.itemId,null);assert.notEqual(b.key,a.key);assert.ok(b.unproven.includes(a.key));
+});
+
+// Nouveau mode : proposition humaine uniquement, à partir de pixels
+// entièrement inventés. Le quart de point engendre 15 doutes locaux
+// dans une vue cohérente, dont 13 noms indépendants et deux non nommés.
+let strictDriftFixture;
+const strictDrift = () => strictDriftFixture ??= fractionalNamingFixture(6*2654435761,true);
+function strictQuestion(options={}) {
+  const f=strictDrift();
+  const v=fractionalRead({a:f.a,b:f.quarter,known:f.known,...options});
+  return {...v,group:v.next.reviewOverlaps?.find(g=>g.strict),fixture:f};
+}
+const strictLive=state=>state.stacks.filter(s=>!s.removed);
+const strictTotals=(state,f)=>stacksToItems(state.stacks,{items:Array.from({length:40},(_,i)=>[f.id(i),'Fictif '+i,i+1])});
+function requireStrict() {
+  const q=strictQuestion();assert.ok(q.group);assert.equal(q.group.pairs.length,15);return q;
+}
+test('quart de point : offre groupée stricte sans fusion ni nouvelle nomination automatique',()=>{
+  const {initial,next,group,fixture:f}=requireStrict();
+  assert.equal(strictLive(initial).length,20);assert.equal(strictLive(next).length,40);
+  assert.equal(unprovenPiles(next.stacks),15);
+  assert.equal(group.evidence.length,15);
+  assert.ok(Object.isFrozen(group)&&Object.isFrozen(group.pairs)&&Object.isFrozen(group.evidence));
+  assert.ok(group.pairs.every(Object.isFrozen)&&group.evidence.every(Object.isFrozen));
+  assert.equal(group.pairs.flat().length,new Set(group.pairs.flat()).size);
+  for(const [j,[key,old]] of group.pairs.entries()){
+    const a=next.stacks.find(s=>s.key===key),b=next.stacks.find(s=>s.key===old);
+    assert.deepEqual(a.unproven,[old]);assert.equal(a.qty,b.qty);
+    assert.equal(a.icon,f.quarter.slots[j].icon);assert.equal(b.icon,f.a.slots[j+5].icon);
+    assert.notEqual(a.key,b.key);assert.equal(a.removed,undefined);
+  }
+  assert.equal(group.pairs.filter(([key])=>next.stacks.find(s=>s.key===key).itemId!==null).length,13);
+  assert.ok(canResolveOverlap(next,group.pairs,true,group));
+  assert.equal(canResolveOverlap(next,group.pairs,true),false);
+});
+test('une affirmation humaine du groupe donne 25 piles exactes, pas avant la réponse',()=>{
+  const {next,group,fixture:f}=requireStrict();
+  const resolved=resolveReviewOverlap(next,group.id,true,group);
+  assert.equal(strictLive(next).length,40);
+  assert.equal(strictLive(resolved).length,25);assert.equal(unprovenPiles(resolved.stacks),0);
+  assert.deepEqual(strictTotals(resolved,f).map(x=>[x.id,x.qty,!!x.atLeast]).sort((a,b)=>a[0]-b[0]),Array.from({length:25},(_,i)=>[f.id(i),i+2,false]));
+  assert.equal(resolveReviewOverlap(resolved,group.id,true,group),resolved);
+});
+test('déclaration toutes différentes conserve 40 observations et les deux noms inconnus',()=>{
+  const {next,group}=requireStrict();
+  const resolved=resolveReviewOverlap(next,group.id,false,group);
+  assert.equal(strictLive(resolved).length,40);
+  assert.equal(strictLive(resolved).filter(s=>s.itemId===null).length,2);
+  assert.equal(unprovenPiles(resolved.stacks),2);
+  assert.ok(!resolved.reviewOverlaps.length);
+});
+test('choix mixte : une paire différente, nouvelle offre, anciennes actions rejetées',()=>{
+  const {next,group,fixture:f}=requireStrict();const [key,old]=group.pairs[0];
+  const partial=resolveReviewPair(next,group.id,key,old,false,group);
+  const rest=partial.reviewOverlaps.find(g=>g.id===group.id);
+  assert.notEqual(rest,group);assert.equal(rest.pairs.length,14);
+  assert.equal(resolveReviewOverlap(partial,group.id,true,group),partial);
+  assert.equal(dismissReviewOverlap(partial,group.id,group),partial);
+  assert.equal(resolveReviewPair(partial,group.id,...rest.pairs[0],true,group),partial);
+  const resolved=resolveReviewOverlap(partial,rest.id,true,rest);
+  assert.equal(strictLive(resolved).length,26);assert.equal(unprovenPiles(resolved.stacks),0);
+  const count=strictTotals(resolved,f).find(s=>s.id===f.id(5));assert.equal(count.qty,14);assert.ok(!count.atLeast);
+});
+test('preuve figée : clics périmés par montant, nom, miniature ou lecture contradictoire',()=>{
+  const {next,group,fixture:f}=requireStrict();const pair=group.pairs[0],key=pair[0];
+  for(const change of [
+    s=>pair.includes(s.key)?{...s,qty:77,edited:true}:s,
+    s=>pair.includes(s.key)?{...s,itemId:f.id(39)}:s,
+    s=>s.key===key?{...s,icon:f.a.slots[0].icon}:s,
+    s=>s.key===key?{...s,read:999}:s,
+    s=>s.key===key?{...s,atLeast:true}:s,
+    s=>s.key===key?{...s,print:[...s.print.slice(0,799),(s.print[799]+1)%256]}:s,
+  ]){
+    const changed={...next,stacks:next.stacks.map(change)};
+    assert.equal(canResolveOverlap(changed,group.pairs,true,group),false);
+    assert.equal(canResolveOverlap(changed,group.pairs,false,group),false);
+    assert.equal(resolveReviewOverlap(changed,group.id,true,group),changed);
+    assert.equal(resolveReviewOverlap(changed,group.id,false,group),changed);
+  }
+});
+test('ancienne preuve ne peut ni suivre un alias ni retrouver un identifiant de groupe réutilisé',()=>{
+  const {next,group}=requireStrict(),[key,old]=group.pairs[0];
+  const o=next.stacks.find(s=>s.key===old),third=Math.max(...next.stacks.map(s=>s.key))+1;
+  const extra={...next,stacks:[...next.stacks,{...o,key:third,shots:[999],at:{999:0}}]};
+  const aliased={...extra,stacks:samePile(extra.stacks,old,third)};
+  assert.equal(resolveReviewOverlap(aliased,group.id,true,group),aliased);
+  const fresh=requireStrict();assert.equal(fresh.group.id,group.id);assert.notEqual(fresh.group,group);
+  assert.equal(resolveReviewOverlap(fresh.next,group.id,true,group),fresh.next);
+  assert.equal(resolveReviewPair(fresh.next,group.id,key,old,true,group),fresh.next);
+  assert.equal(dismissReviewOverlap(fresh.next,group.id,group),fresh.next);
+});
+test('nouveau rival observé, aperçu perdu ou retrait invalide la proposition',()=>{
+  const {next,group}=requireStrict(),[key,old]=group.pairs[0];
+  const now=next.stacks.find(s=>s.key===key),third=Math.max(...next.stacks.map(s=>s.key))+1;
+  const states=[
+    {...next,stacks:[...next.stacks,{...now,key:third,shots:[999],at:{999:0}}]},
+    {...next,stacks:next.stacks.map(s=>s.key===old?{...s,icon:''}:s)},
+    {...next,stacks:next.stacks.map(s=>s.key===old?{...s,removed:true}:s)},
+  ];
+  for(const changed of states){
+    assert.equal(canResolveOverlap(changed,group.pairs,true,group),false);
+    assert.equal(resolveReviewOverlap(changed,group.id,true,group),changed);
+  }
+});
+test('interruption retire seulement les offres strictes, laisse les observations et leurs doutes',()=>{
+  const {next,group}=requireStrict(),before=next.stacks;
+  const cut=interruptGridRead(next);
+  assert.equal(cut.stacks,before);assert.equal(unprovenPiles(cut.stacks),15);assert.ok(!cut.reviewOverlaps?.some(g=>g.strict));
+  assert.equal(resolveReviewOverlap(cut,group.id,true,group),cut);
+});
+test('relecture continue identique ne perd pas une offre qui présente toujours les mêmes preuves',()=>{
+  const {initial,next,group,fixture:f}=requireStrict();
+  const again=createGridReader(learnIcons(f.known,initial.stacks))(next,[f.quarter]);
+  assert.ok(again.reviewOverlaps.includes(group));
+  assert.ok(canResolveOverlap(again,group.pairs,true,group));
+  assert.equal(strictLive(again).length,40);
+});
+test('absence de miniature locale : le groupe ne contient que les 14 paires avec deux images observées',()=>{
+  const f=strictDrift(),b=fractionalPatch(f.quarter,0,{icon:''});
+  const {next,group}=strictQuestion({b});
+  assert.equal(unprovenPiles(next.stacks),15);assert.ok(group);assert.equal(group.pairs.length,14);
+  assert.ok(group.pairs.every(([key,old])=>hasPreview(next.stacks.find(s=>s.key===key).icon)&&hasPreview(next.stacks.find(s=>s.key===old).icon)));
+  assert.ok(!group.pairs.some(([key])=>key===next.views[0].keys[0]));
+});
+test('formation stricte exclue avec collision, coupure, rôle étranger ou variation isolée',()=>{
+  const f=strictDrift(),duplicate=fractionalPatch(f.quarter,1,{print:f.quarter.slots[0].print});
+  const changed=fractionalPatch(f.a,7,{print:f.a.slots[7].print.map((x,k)=>k===410?(x===255?254:x+1):x)});
+  for(const options of [{b:duplicate},{cut:true},{b:{...f.quarter,role:'autre'}},{b:changed}]){
+    const {next}=strictQuestion(options);assert.ok(!next.reviewOverlaps?.some(g=>g.strict));
+  }
+});
+test('une réponse individuelle ne rafraîchit pas en cachette une autre preuve éditée',()=>{
+  const {next,group,fixture:f}=requireStrict(),first=group.pairs[0],other=group.pairs[1];
+  const changed={...next,stacks:next.stacks.map(s=>other.includes(s.key)?{...s,itemId:f.id(39)}:s)};
+  const partial=resolveReviewPair(changed,group.id,...first,false,group);
+  const rest=partial.reviewOverlaps.find(g=>g.id===group.id);
+  assert.notEqual(partial,changed);assert.ok(rest);
+  assert.equal(resolveReviewOverlap(partial,rest.id,true,rest),partial);
+  assert.equal(resolveReviewPair(partial,rest.id,...other,true,rest),partial);
+  assert.ok(canResolveOverlap(partial,[group.pairs[2]],true,rest));
+  const dismissed=dismissReviewOverlap(partial,rest.id,rest);
+  assert.equal(dismissed.stacks,partial.stacks);
 });
