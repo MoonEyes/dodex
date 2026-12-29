@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Columns2, Search, X } from 'lucide-react';
 import { ChevronLeft, ChevronRight, PanelRight, ShoppingBag } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, CustomGuide, DofusRoadmap, LiveQuestSummary } from '../types/dofus';
@@ -29,6 +29,14 @@ interface SplitSideDrawerProps {
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
+type CategorySeries = {
+  categoryId: number;
+  attempt: number;
+  request: object;
+  status: 'loading' | 'ready' | 'error';
+  quests: LiveQuestSummary[];
+};
+
 export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   activeTool,
   onChangeTool,
@@ -44,31 +52,62 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   onTravel,
 }) => {
   const [zaapQuery, setZaapQuery] = useState('');
-  const [catQuests, setCatQuests] = useState<LiveQuestSummary[]>([]);
+  const [categorySeries, setCategorySeries] = useState<CategorySeries | null>(null);
+  const [categoryAttempt, setCategoryAttempt] = useState(0);
+  const currentRequest = useRef<object | null>(null);
+  const categoryId = guideFocus.kind === 'category' ? guideFocus.categoryId : null;
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
-  useEffect(() => {
-    if (guideFocus.kind !== 'category') {
-      setCatQuests([]);
+  useLayoutEffect(() => {
+    if (categoryId === null) {
+      currentRequest.current = null;
+      setCategorySeries(null);
       return;
     }
-    let mounted = true;
-    fetchQuestsByCategory(guideFocus.categoryId)
-      .then((list) => {
-        if (mounted) setCatQuests(sortCategoryQuests(list));
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
+    const request = {};
+    currentRequest.current = request;
+    const pending: CategorySeries = {
+      categoryId, attempt: categoryAttempt, request, status: 'loading', quests: [],
     };
-  }, [guideFocus.kind === 'category' ? guideFocus.categoryId : 0]);
+    setCategorySeries(pending);
+    // Le jeton est invalidé au commit, avant qu'un ancien panneau puisse
+    // agir sur la nouvelle catégorie. Une promesse non annulable peut
+    // finir plus tard : seul son propriétaire courant peut publier.
+    void Promise.resolve().then(async () => {
+      if (currentRequest.current !== request) return;
+      try {
+        const list = await fetchQuestsByCategory(categoryId);
+        if (!Array.isArray(list) || list.some(q =>
+          !q || q.categoryId !== categoryId || !Number.isSafeInteger(q.id) || q.id <= 0 || typeof q.name !== 'string')) {
+          throw new Error('Catégorie de quêtes incohérente');
+        }
+        const quests = sortCategoryQuests(list);
+        if (currentRequest.current === request) {
+          setCategorySeries({ ...pending, status: 'ready', quests });
+        }
+      } catch {
+        if (currentRequest.current === request) {
+          setCategorySeries({ ...pending, status: 'error' });
+        }
+      }
+    });
+    return () => {
+      if (currentRequest.current === request) currentRequest.current = null;
+    };
+  }, [categoryId, categoryAttempt]);
+
+  // Le rendu lui-même refuse une réponse d'une autre catégorie ou d'une
+  // tentative précédente : même avant l'effet, aucun ancien bouton.
+  const currentSeries = categorySeries?.categoryId === categoryId && categorySeries.attempt === categoryAttempt
+    ? categorySeries : null;
+  const categoryStatus = currentSeries?.status ?? 'loading';
 
   const seriesMeta = useMemo(() => {
     if (guideFocus.kind === 'category') {
       return {
         name: guideFocus.categoryName,
         iconUrl: getOfficialQuestCategoryIcon(guideFocus.categoryName),
-        quests: catQuests.map((q) => ({
+        quests: (currentSeries?.status === 'ready' ? currentSeries.quests : []).map((q) => ({
           questId: q.id,
           name: q.name,
           curatedQuest: undefined,
@@ -85,7 +124,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         curatedQuest: q.curatedQuest,
       })),
     };
-  }, [guideFocus, activeRoadmap, catQuests]);
+  }, [guideFocus, activeRoadmap, currentSeries]);
 
   const activeIdx = useMemo(() => {
     if (seriesMeta.quests.length === 0) return 0;
@@ -99,8 +138,30 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   }, [seriesMeta.quests, guideFocus, profile.completedQuestIds]);
 
   const activeQuest = seriesMeta.quests[activeIdx];
+  // Protéger également les rappels qu'un enfant asynchrone aurait gardés
+  // avant un changement de catégorie, de quête, d'outil ou de personnage.
+  const focusIdentity = guideFocus.kind === 'roadmap' ? guideFocus.roadmapId
+    : guideFocus.kind === 'custom' ? guideFocus.customGuideId : categoryId;
+  const viewToken = useMemo(() => ({}), [
+    guideFocus.kind, focusIdentity, categoryId, currentSeries?.request, categoryStatus,
+    activeRoadmap.id, activeQuest?.questId, profile.id, activeTool,
+  ]);
+  const committedView = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    committedView.current = viewToken;
+    return () => {
+      if (committedView.current === viewToken) committedView.current = null;
+    };
+  }, [viewToken]);
+  const isCurrentView = () => committedView.current === viewToken;
+  const retryCategory = () => {
+    if (isCurrentView() && categoryId !== null && categoryStatus !== 'loading') {
+      setCategoryAttempt(attempt => attempt + 1);
+    }
+  };
 
   const selectQuestAt = (idx: number) => {
+    if (!isCurrentView()) return;
     const q = seriesMeta.quests[idx];
     if (!q) return;
     if (guideFocus.kind === 'category') {
@@ -154,7 +215,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
             type="button"
             className="dofus-btn-icon"
             style={{ width: 22, height: 22 }}
-            onClick={() => onFollowInHud(guideFocus)}
+            onClick={() => { if (isCurrentView()) onFollowInHud(guideFocus); }}
             title="Détacher en HUD Compact (Alt+H)"
           >
             <PanelRight size={11} />
@@ -247,6 +308,27 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
         {activeTool === 'hunt' && <TreasureHuntView compact onTravel={onTravel} />}
         {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
+        {activeTool === 'quest' && guideFocus.kind === 'category' && !activeQuest && (
+          <section className="dofus-panel-accent" style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <strong>{guideFocus.categoryName}</strong>
+            {categoryStatus === 'loading' && <p role="status">Chargement des quêtes…</p>}
+            {categoryStatus === 'error' && (
+              <>
+                <p role="alert">Impossible de charger les quêtes de cette catégorie.</p>
+                <button type="button" className="dofus-btn" onClick={retryCategory}>Réessayer</button>
+              </>
+            )}
+            {categoryStatus === 'ready' && (
+              <>
+                {/* Le service peut rendre [] aussi après une panne ; ne
+                    pas affirmer que la catégorie ne contient rien. */}
+                <p role="status">Aucune quête reçue dans cette catégorie.</p>
+                <button type="button" className="dofus-btn" onClick={retryCategory}>Réessayer</button>
+              </>
+            )}
+          </section>
+        )}
+
         {activeTool === 'quest' && activeQuest && (
           <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div
@@ -293,10 +375,12 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
               profile={profile}
               curatedQuest={activeQuest.curatedQuest}
               mode="hud"
-              onToggleStep={onToggleStep}
-              onSetStepsCompleted={onSetStepsCompleted}
-              onToggleQuest={onToggleQuest}
-              onTravel={onTravel}
+              onToggleStep={(stepId) => { if (isCurrentView()) onToggleStep(stepId); }}
+              onSetStepsCompleted={(stepIds, completed) => {
+                if (isCurrentView()) onSetStepsCompleted(stepIds, completed);
+              }}
+              onToggleQuest={(questId) => { if (isCurrentView()) onToggleQuest(questId); }}
+              onTravel={(x, y, label) => { if (isCurrentView()) onTravel(x, y, label); }}
               hasNextQuestInSeries={activeIdx < seriesMeta.quests.length - 1}
               onNextQuestInSeries={() => selectQuestAt(activeIdx + 1)}
             />
