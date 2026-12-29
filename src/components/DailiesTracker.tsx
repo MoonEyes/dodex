@@ -1,65 +1,42 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { CalendarCheck2, RotateCcw } from 'lucide-react';
 import { CheckCircle2, Circle, Coins } from './DofusGlyphs';
 import { CoordChip } from './CoordChip';
 
-interface DailyTask {
-  id: string;
-  title: string;
-  zone: string;
-  reward: string;
-  x: number;
-  y: number;
-}
-
-export const DAILY_TASKS: DailyTask[] = [
-  { id: 'almanax', title: 'Offrande Almanax (Dolmanax)', zone: 'Sanctuaire', reward: 'XP + Kamas + Almaton', x: -4, y: -24 },
-  { id: 'chasse', title: 'Chasse au Trésor (Malle)', zone: 'Amakna', reward: 'Roses des Sables', x: -25, y: -36 },
-  { id: 'frigost', title: 'Quêtes Journalières Frigost', zone: 'Bourgade', reward: 'Kamaglaces + XP', x: -78, y: -41 },
-  { id: 'pandala', title: 'Rituels Quotidiens Pandala', zone: 'Pandala', reward: 'Galets + Ressources', x: 20, y: -29 },
-  { id: 'sufokia', title: 'Mission Abysses de Sufokia', zone: 'Sufokia', reward: 'Kamas + XP', x: 13, y: 26 },
-  { id: 'koli', title: 'Victoire Kolizéum du Jour', zone: 'Kolizéum', reward: 'Kolizétons', x: -13, y: -29 },
-];
+import { DAILY_TASKS, useDailies, updateDailies, type DailyId } from '../services/dailies';
+export { DAILY_TASKS } from '../services/dailies';
 
 interface DailiesTrackerProps {
   profileId: string;
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
-export const DailiesTracker: React.FC<DailiesTrackerProps> = ({ profileId, onTravel }) => {
-  const today = new Date().toISOString().slice(0, 10);
-  const storageKey = `dodex_dailies_${profileId}_${today}`;
+export const DailiesTracker: React.FC<DailiesTrackerProps> = (props) =>
+  <DailiesForProfile key={props.profileId} {...props} />;
 
-  const [doneIds, setDoneIds] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) || '[]');
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      setDoneIds(JSON.parse(localStorage.getItem(storageKey) || '[]'));
-    } catch {
-      setDoneIds([]);
-    }
-  }, [storageKey]);
-
-  const toggle = (id: string) => {
-    setDoneIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      return next;
-    });
+function DailiesForProfile({ profileId, onTravel }: DailiesTrackerProps) {
+  const snapshot = useDailies(profileId);
+  const { doneIds, status } = snapshot;
+  // Une ancienne fonction de clic n'agit plus après un changement de vue,
+  // de personnage ou un démontage. Le jour au moment du geste reste la clé.
+  const visible = useRef<typeof snapshot | null>(null);
+  useLayoutEffect(() => {
+    visible.current = snapshot;
+    return () => { if (visible.current === snapshot) visible.current = null; };
+  }, [snapshot]);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const remember = (result: ReturnType<typeof updateDailies>) => {
+    setFailure(result.ok ? null : { key: result.key, message: result.message ?? 'Modification non enregistrée.' });
   };
-
+  const toggle = (id: DailyId) => {
+    if (status !== 'ok' || visible.current !== snapshot) return;
+    remember(updateDailies(profileId, { kind: 'toggle', id, checked: !doneIds.includes(id) }));
+  };
   const resetAll = () => {
-    setDoneIds([]);
-    localStorage.setItem(storageKey, '[]');
+    if (visible.current === snapshot) remember(updateDailies(profileId, { kind: 'reset', observed: snapshot }));
   };
-
   const pct = Math.round((doneIds.length / DAILY_TASKS.length) * 100);
+  const verified = status === 'ok';
 
   return (
     <div className="dofus-panel" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -67,20 +44,23 @@ export const DailiesTracker: React.FC<DailiesTrackerProps> = ({ profileId, onTra
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <CalendarCheck2 size={15} style={{ color: 'var(--kg-accent)' }} />
           <span className="font-dofus" style={{ fontSize: 14, color: '#fff' }}>
-            Routine & Quêtes Journalières ({doneIds.length}/{DAILY_TASKS.length})
+            Routine & Quêtes Journalières ({verified ? doneIds.length : '—'}/{DAILY_TASKS.length})
           </span>
-          <span className="dofus-badge dofus-badge-gold tabular-nums">{pct}%</span>
+          <span className="dofus-badge dofus-badge-gold tabular-nums">{verified ? `${pct}%` : '—'}</span>
         </div>
-        {doneIds.length > 0 && (
+        {((verified && doneIds.length > 0) || status === 'invalid') && (
           <button type="button" className="dofus-btn" style={{ padding: '3px 8px', fontSize: 10 }} onClick={resetAll}>
-            <RotateCcw size={10} /> Réinitialiser
+            <RotateCcw size={10} /> {status === 'invalid' ? 'Réinitialiser le suivi invalide' : 'Réinitialiser'}
           </button>
         )}
       </div>
 
-      <div className="dofus-progress-track" style={{ height: 5 }}>
+      {status === 'invalid' && <p role="alert">Suivi invalide : rien ne sera écrasé sans réinitialisation explicite.</p>}
+      {status === 'unavailable' && <p role="status">Suivi non vérifié : stockage indisponible.</p>}
+      {failure?.key === snapshot.key && <p role="alert">{failure.message}</p>}
+      {verified && <div className="dofus-progress-track" style={{ height: 5 }}>
         <div className="dofus-progress-fill shimmer-bar" style={{ width: `${pct}%` }} />
-      </div>
+      </div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: 7 }}>
         {DAILY_TASKS.map((t) => {
@@ -104,6 +84,8 @@ export const DailiesTracker: React.FC<DailiesTrackerProps> = ({ profileId, onTra
               <button
                 type="button"
                 onClick={() => toggle(t.id)}
+                disabled={!verified}
+                aria-pressed={verified ? done : undefined}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -137,4 +119,4 @@ export const DailiesTracker: React.FC<DailiesTrackerProps> = ({ profileId, onTra
       </div>
     </div>
   );
-};
+}
