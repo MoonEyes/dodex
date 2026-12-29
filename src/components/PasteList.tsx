@@ -7,7 +7,7 @@ interface PasteListProps {
   placeholder: string;
   catalog: readonly (readonly [number, string, ...unknown[]])[];
   /** `replace` : les quantités collées remplacent celles des mêmes lignes, sinon elles s'ajoutent. */
-  onApply: (found: PastedMatch['found'], replace: boolean) => void;
+  onApply: (found: PastedMatch['found'], replace: boolean) => boolean | void;
 }
 
 /** Colle une liste, relis ce qui est reconnu, puis valide. */
@@ -16,7 +16,7 @@ export const PasteList: React.FC<PasteListProps> = ({ label, placeholder, catalo
   const [result, setResult] = useState<PastedMatch | null>(null);
 
   const apply = (replace: boolean) => {
-    if (result) onApply(result.found, replace);
+    if (!result || onApply(result.found, replace) === false) return;
     setResult(null);
     setText('');
   };

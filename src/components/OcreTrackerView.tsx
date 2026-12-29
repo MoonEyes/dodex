@@ -28,7 +28,7 @@ function normalizeFr(s: string): string {
 }
 
 export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTravel }) => {
-  const { counts, setCounts } = useOcreCounts(profile.id);
+  const { counts, status, error, relire, setCounts } = useOcreCounts(profile.id);
   const { monsters, loading } = useOcreMonsters();
 
   const [kindFilter, setKindFilter] = useState<KindFilter>('archimonstre');
@@ -42,8 +42,12 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
   const updateCount = (monsterId: number, delta: number) =>
     setCounts((prev) => setCount(prev, monsterId, (prev[monsterId] || 0) + delta));
 
-  const toggleOwnedQuick = (monsterId: number) =>
-    setCounts((prev) => setCount(prev, monsterId, prev[monsterId] ? 0 : 1));
+  const toggleOwnedQuick = (monsterId: number) => {
+    // Une case cliquée représente l'intention affichée, pas l'inversion d'une
+    // autre quantité que le joueur n'a pas encore vue.
+    const wanted = !counts[monsterId];
+    return setCounts((prev) => wanted && prev[monsterId] ? prev : setCount(prev, monsterId, wanted ? 1 : 0));
+  };
 
   const handleZoneTravel = async (m: OcreMonsterEntry) => {
     if (!m.subareaId) return;
@@ -133,7 +137,14 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
   };
 
   return (
-    <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+    <>
+    {status !== 'ok' && <div className="dofus-panel" role="status" style={{ padding: 14 }}>
+      <strong>Éternelle Moisson — quantités non vérifiées</strong>
+      <p>{status === 'invalid' ? 'Le suivi enregistré est invalide ; il est conservé sans modification.' : 'Le stockage est indisponible.'}</p>
+      <button type="button" className="dofus-btn" onClick={relire}>Relire le suivi</button>
+    </div>}
+    <div className="anim-fade-up" style={{ display: status === 'ok' ? 'flex' : 'none', flexDirection: 'column', gap: 16, paddingBottom: 26 }}>
+      {error && <p role="alert">{error}</p>}
       {/* OPEN EDITORIAL OCRE HEADER */}
       <div className="dodex-page-header" style={{ gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -231,7 +242,7 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
         </div>
       </div>
 
-      {monsters.length > 0 && <OcreTools key={profile.id} profileId={profile.id} monsters={monsters} shown={filtered} counts={counts} setCounts={setCounts} />}
+      {monsters.length > 0 && <OcreTools key={profile.id} profileId={profile.id} monsters={monsters} shown={filtered} counts={counts} setCounts={setCounts} canUseCounts={status === 'ok'} />}
 
       {/* CLEAN BORDERLESS FILTER STRIP */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -550,5 +561,6 @@ export const OcreTrackerView: React.FC<OcreTrackerViewProps> = ({ profile, onTra
         </div>
       )}
     </div>
+    </>
   );
 };
