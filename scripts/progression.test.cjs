@@ -234,23 +234,98 @@ test('deux barres « Annuler » vont dans la même pile, qui les range l’une s
   assert.doesNotMatch(css.slice(css.indexOf('.dodex-undo.dodex-undo {')), /position: fixed/);
 });
 
+// Ce témoin concerne plusieurs gestes successifs. Les hooks factices
+// ci-dessus suffisent à un rendu statique (UndoBar), mais ici chaque clic
+// doit partir du profil affiché PUBLIC après le rendu précédent, comme dans
+// React. Exécuter également les effets de commit : sans eux le callback
+// d'une sélection non commise est, à juste titre, inactif.
+function withRenderedProfileGestures(run) {
+  const Module = require('node:module');
+  const original = Module._load;
+  const previousDocument = global.document, previousWindow = global.window;
+  const slots = [];
+  let index = 0, dirty = true, layouts = [], passives = [], view;
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  const nextSlot = () => slots[index] ?? (slots[index] = {});
+  const take = () => { const s = nextSlot(); index++; return s; };
+  function effect(fn, deps, list) {
+    const s = take();
+    if (!same(s.deps, deps)) {
+      s.deps = deps;
+      list.push(() => { s.cleanup?.(); s.cleanup = fn(); });
+    }
+  }
+  const react = {
+    useState(initial) {
+      const s = take();
+      if (!('value' in s)) s.value = typeof initial === 'function' ? initial() : initial;
+      return [s.value, value => {
+        const next = typeof value === 'function' ? value(s.value) : value;
+        if (!Object.is(s.value, next)) { s.value = next; dirty = true; }
+      }];
+    },
+    useRef(initial) { const s = take(); return s.ref ?? (s.ref = { current: initial }); },
+    useMemo(fn, deps) {
+      const s = take();
+      if (!same(s.deps, deps)) { s.value = fn(); s.deps = deps; }
+      return s.value;
+    },
+    useLayoutEffect(fn, deps) { effect(fn, deps, layouts); },
+    useEffect(fn, deps) { effect(fn, deps, passives); },
+  };
+  react.default = react;
+  global.document = { documentElement: { style: { setProperty() {}, removeProperty() {} } } };
+  global.window = { addEventListener() {}, removeEventListener() {} };
+  Module._load = function (request, ...rest) {
+    return request === 'react' ? react : original.call(this, request, ...rest);
+  };
+  try {
+    const { useAppState } = src('hooks', 'useAppState.ts');
+    function rendre() {
+      for (let n = 0; dirty && n < 20; n++) {
+        dirty = false; index = 0; layouts = []; passives = [];
+        view = useAppState();
+        for (const f of layouts) f();
+        for (const f of passives) f();
+      }
+      assert.equal(dirty, false, 'les effets convergent vers un rendu commis');
+    }
+    rendre();
+    run(id => { view.toggleQuestCompleted(id); rendre(); });
+  } finally {
+    for (const s of slots) s.cleanup?.();
+    Module._load = original;
+    if (previousDocument === undefined) delete global.document; else global.document = previousDocument;
+    if (previousWindow === undefined) delete global.window; else global.window = previousWindow;
+  }
+}
+
 test('une quête décochée puis recochée après « Tout valider » est gardée par « Annuler »', () => {
   store.clear();
   const { STATE_KEYS } = src('services', 'backup.ts');
-  store.set(STATE_KEYS.profiles, JSON.stringify([{ id: 'perso-a', name: 'Fictif', completedQuestIds: [2, 3] }]));
+  store.set(STATE_KEYS.profiles, JSON.stringify([{
+    id: 'perso-a', name: 'Fictif', classId: 8, gender: 'male', server: 'Fictif',
+    level: 200, dofusWindowTitle: '', completedQuestIds: [2, 3],
+    completedStepIds: [], pinnedQuestIds: [], activeRoadmapId: 'dofus-vulbis', notes: '', createdAt: NOW,
+  }]));
   store.set(STATE_KEYS.activeProfile, 'perso-a');
   undo().pushUndo('perso-a', { kind: 'quests', label: '2 quêtes d’avant validées', questIds: [2, 3] });
   undo().pushUndo('perso-a', { kind: 'ocre', label: 'y', changes: [[2, 0, 1]] });
-  const toggle = withFakeReact(() => src('hooks', 'useAppState.ts').useAppState().toggleQuestCompleted);
   const left = () => undo().readUndo('perso-a', 'quests').map((e) => e.questIds);
-  toggle(9);
-  assert.deepEqual(left(), [[2, 3]], 'une autre quête ne change rien');
-  toggle(2);
-  toggle(2);
-  assert.deepEqual(left(), [[3]]);
-  toggle(3);
-  assert.deepEqual(left(), [], 'plus rien à annuler : la barre part');
-  assert.equal(undo().readUndo('perso-a', 'ocre').length, 1);
+  const quests = () => JSON.parse(store.get(STATE_KEYS.profiles))[0].completedQuestIds;
+  withRenderedProfileGestures(toggle => {
+    toggle(9);
+    assert.deepEqual(left(), [[2, 3]], 'une autre quête ne change rien');
+    toggle(2);
+    assert.ok(!quests().includes(2), 'la quête est réellement décochée');
+    toggle(2);
+    assert.ok(quests().includes(2), 'le deuxième geste, après rendu, la recochera réellement');
+    assert.deepEqual(left(), [[3]]);
+    toggle(3);
+    assert.deepEqual(left(), [], 'plus rien à annuler : la barre part');
+    assert.equal(undo().readUndo('perso-a', 'ocre').length, 1);
+    assert.deepEqual(new Set(quests()), new Set([9, 2]), 'la quête recochée et la quête manuelle sont conservées');
+  });
 });
 
 test('« Reproposer » après « J’y vais » ou « Pas maintenant » puis « Trop dur » repropose vraiment', () => {

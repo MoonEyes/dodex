@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { CharacterProfile, PersonalGoal } from '../types/dofus';
+import type { ProfilePatch } from '../hooks/useAppState';
 import { goalProgress } from '../services/goals';
 import { pushUndo, revertGoal } from '../services/undo';
 import { UndoBar } from './UndoBar';
 
 interface GoalsPanelProps {
   profile: CharacterProfile;
-  update: (patch: Partial<CharacterProfile>) => void;
+  update: (patch: ProfilePatch) => boolean;
 }
 
 const CATEGORIES = ['Quêtes', 'Donjons', 'Équipement', 'Métiers', 'Kamas', 'Autre'];
@@ -18,25 +19,42 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ profile, update }) => {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const save = (next: PersonalGoal[]) => update({ goals: next });
-  const edit = (id: string, change: (g: PersonalGoal) => PersonalGoal) => save(goals.map((g) => (g.id === id ? change(g) : g)));
+  const save = (change: (current: PersonalGoal[]) => PersonalGoal[] | null) => update(current => {
+    const next = change(current.goals ?? []);
+    return next === null ? null : { goals: next };
+  });
+  const edit = (id: string, change: (g: PersonalGoal) => PersonalGoal | null) => save(current => {
+    const target = current.find(g => g.id === id);
+    if (!target) return null;
+    const next = change(target);
+    return next === null ? null : current.map(g => g.id === id ? next : g);
+  });
 
   const remove = (goal: PersonalGoal) => {
-    pushUndo(profile.id, { kind: 'goal', label: `Objectif « ${goal.title} » supprimé.`, goal, index: goals.indexOf(goal) });
-    save(goals.filter((x) => x.id !== goal.id));
+    let removed: { goal: PersonalGoal; index: number } | null = null;
+    const saved = save(current => {
+      const index = current.findIndex(g => g.id === goal.id);
+      if (index < 0 || JSON.stringify(current[index]) !== JSON.stringify(goal)) return null;
+      removed = { goal: current[index], index };
+      return current.filter(g => g.id !== goal.id);
+    });
+    if (saved && removed) {
+      const entry: { goal: PersonalGoal; index: number } = removed;
+      pushUndo(profile.id, { kind: 'goal', label: `Objectif « ${entry.goal.title} » supprimé.`, ...entry });
+    }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <UndoBar profileId={profile.id} kind="goal" onUndo={(e) => { if (e.kind === 'goal') save(revertGoal(goals, e.goal, e.index)); }} />
+      <UndoBar profileId={profile.id} kind="goal" onUndo={(e) => { if (e.kind === 'goal') save(current => revertGoal(current, e.goal, e.index)); }} />
       <form
         className="pg-tools"
         style={{ justifyContent: 'flex-start' }}
         onSubmit={(e) => {
           e.preventDefault();
           if (!title.trim()) return;
-          save([...goals, { id: newId(), title: title.trim(), category, steps: [] }]);
-          setTitle('');
+          const goal = { id: newId(), title: title.trim(), category, steps: [] };
+          if (save(current => [...current, goal])) setTitle('');
         }}
       >
         <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Nouvel objectif, par exemple « Stuff niveau 150 »" aria-label="Nouvel objectif" style={{ flex: 1, minWidth: 200 }} />
@@ -68,7 +86,9 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ profile, update }) => {
                 <input
                   type="checkbox"
                   checked={s.done}
-                  onChange={() => edit(g.id, (x) => ({ ...x, steps: x.steps.map((y) => (y.id === s.id ? { ...y, done: !y.done } : y)) }))}
+                  onChange={() => edit(g.id, x => x.steps.some(y => y.id === s.id)
+                    ? { ...x, steps: x.steps.map(y => y.id === s.id ? { ...y, done: !s.done } : y) }
+                    : null)}
                 />
                 <span style={{ textDecoration: s.done ? 'line-through' : 'none' }}>{s.text}</span>
               </label>
@@ -79,8 +99,8 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ profile, update }) => {
                 e.preventDefault();
                 const text = (drafts[g.id] ?? '').trim();
                 if (!text) return;
-                edit(g.id, (x) => ({ ...x, steps: [...x.steps, { id: newId(), text, done: false }] }));
-                setDrafts((d) => ({ ...d, [g.id]: '' }));
+                const step = { id: newId(), text, done: false };
+                if (edit(g.id, x => ({ ...x, steps: [...x.steps, step] }))) setDrafts(d => ({ ...d, [g.id]: '' }));
               }}
             >
               <input className="dofus-input" maxLength={160} aria-label={`Nouvelle étape de ${g.title}`} placeholder="Ajouter une étape" value={drafts[g.id] ?? ''} onChange={(e) => setDrafts((d) => ({ ...d, [g.id]: e.target.value }))} />

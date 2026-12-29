@@ -7,7 +7,7 @@ const ts = require('typescript');
 
 for (const ext of ['.ts', '.tsx']) {
   require.extensions[ext] = (module, file) => module._compile(
-    ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2022', jsx: 'react' } }).outputText, file
+    ts.transpileModule(fs.readFileSync(file, 'utf8'), { fileName: file, compilerOptions: { module: 'CommonJS', target: 'ES2022', jsx: 'react' } }).outputText, file
   );
 }
 const file = (...parts) => path.join(__dirname, '..', 'src', ...parts);
@@ -74,12 +74,79 @@ function bar(kind) {
   return { text: texts.join(' '), tree };
 }
 
-/** Un personnage fictif et ses deux commandes de quêtes. */
-function quests(completedQuestIds) {
+/** Des gestes successifs sur un profil fictif valide, chacun après un rendu commis. */
+function withRenderedQuests(completedQuestIds, run) {
   const { STATE_KEYS } = require(file('services', 'backup.ts'));
-  store.set(STATE_KEYS.profiles, JSON.stringify([{ id: 'perso-a', name: 'Fictif', completedQuestIds }]));
+  store.set(STATE_KEYS.profiles, JSON.stringify([{
+    id: 'perso-a', name: 'Fictif', classId: 8, gender: 'male', server: 'Fictif',
+    level: 200, dofusWindowTitle: '', completedQuestIds, completedStepIds: [],
+    pinnedQuestIds: [], activeRoadmapId: 'dofus-vulbis', notes: '', createdAt: 1,
+  }]));
   store.set(STATE_KEYS.activeProfile, 'perso-a');
-  return require(file('hooks', 'useAppState.ts')).useAppState();
+  const Module = require('node:module');
+  const original = Module._load;
+  const previousDocument = global.document, previousWindow = global.window;
+  const slots = [];
+  let index = 0, dirty = true, layouts = [], passives = [], view;
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  const nextSlot = () => slots[index] ?? (slots[index] = {});
+  const take = () => { const s = nextSlot(); index++; return s; };
+  function effect(fn, deps, list) {
+    const s = take();
+    if (!same(s.deps, deps)) {
+      s.deps = deps;
+      list.push(() => { s.cleanup?.(); s.cleanup = fn(); });
+    }
+  }
+  const react = {
+    useState(initial) {
+      const s = take();
+      if (!('value' in s)) s.value = typeof initial === 'function' ? initial() : initial;
+      return [s.value, value => {
+        const next = typeof value === 'function' ? value(s.value) : value;
+        if (!Object.is(s.value, next)) { s.value = next; dirty = true; }
+      }];
+    },
+    useRef(initial) { const s = take(); return s.ref ?? (s.ref = { current: initial }); },
+    useMemo(fn, deps) {
+      const s = take();
+      if (!same(s.deps, deps)) { s.value = fn(); s.deps = deps; }
+      return s.value;
+    },
+    useLayoutEffect(fn, deps) { effect(fn, deps, layouts); },
+    useEffect(fn, deps) { effect(fn, deps, passives); },
+  };
+  react.default = react;
+  global.document = { ...previousDocument, documentElement: { style: { setProperty() {}, removeProperty() {} } } };
+  global.window = { addEventListener() {}, removeEventListener() {} };
+  Module._load = function (request, ...rest) {
+    return request === 'react' ? react : original.call(this, request, ...rest);
+  };
+  try {
+    const { useAppState } = require(file('hooks', 'useAppState.ts'));
+    // UndoBar garde son propre mock statique ; seul le hook est ordonnancé.
+    Module._load = original;
+    function rendre() {
+      for (let n = 0; dirty && n < 20; n++) {
+        dirty = false; index = 0; layouts = []; passives = [];
+        view = useAppState();
+        for (const f of layouts) f();
+        for (const f of passives) f();
+      }
+      assert.equal(dirty, false, 'les effets convergent vers un rendu commis');
+    }
+    rendre();
+    run({
+      toggleQuestCompleted(id) { view.toggleQuestCompleted(id); rendre(); },
+      setQuestsCompleted(ids, done) { view.setQuestsCompleted(ids, done); rendre(); },
+      diskQuests() { return JSON.parse(store.get(STATE_KEYS.profiles))[0].completedQuestIds; },
+    });
+  } finally {
+    for (const s of slots) s.cleanup?.();
+    Module._load = original;
+    if (previousDocument === undefined) delete global.document; else global.document = previousDocument;
+    if (previousWindow === undefined) delete global.window; else global.window = previousWindow;
+  }
 }
 const questsLeft = (undo) => undo.readUndo('perso-a', 'quests').map((e) => e.questIds);
 
@@ -117,10 +184,13 @@ test('champ retouché : un objet ajouté par le geste puis retouché n’est pas
 test('champ retouché : des quêtes recochées en bloc depuis le geste restent cochées', () => {
   const undo = session();
   undo.pushUndo('perso-a', { kind: 'quests', label: '2 quêtes', questIds: [2, 3] });
-  const { setQuestsCompleted } = quests([2, 3]);
-  setQuestsCompleted([2], false);
-  setQuestsCompleted([2], true);
-  assert.deepEqual(questsLeft(undo), [[3]]);
+  withRenderedQuests([2, 3], ({ setQuestsCompleted, diskQuests }) => {
+    setQuestsCompleted([2], false);
+    assert.deepEqual(diskQuests(), [3], 'le geste a réellement décoché la quête');
+    setQuestsCompleted([2], true);
+    assert.deepEqual(new Set(diskQuests()), new Set([2, 3]), 'le deuxième geste a réellement recoché la quête');
+    assert.deepEqual(questsLeft(undo), [[3]]);
+  });
 });
 
 // --- Trace abîmée ------------------------------------------------------------------------------
@@ -191,31 +261,35 @@ test('stockage refusé à l’oubli d’une quête : « Annuler » n’est plus 
   const undo = session();
   undo.pushUndo('perso-a', { kind: 'quests', label: '2 quêtes', questIds: [2, 3] });
   undo.pushUndo('perso-a', { kind: 'ocre', label: 'y', changes: [[2, 0, 1]] });
-  const { toggleQuestCompleted } = quests([2, 3]);
-  refuse = true;
-  toggleQuestCompleted(2);
-  assert.deepEqual(questsLeft(undo), []);
-  refuse = false;
-  // L'ancienne trace restée sur le disque ne revient pas, même après une autre écriture
-  assert.deepEqual(questsLeft(undo), []);
-  undo.pushUndo('perso-a', { kind: 'quests', label: '1 quête', questIds: [8] });
-  assert.deepEqual(questsLeft(undo), [[8]]);
-  assert.equal(undo.readUndo('perso-a', 'ocre').length, 1, 'les autres gestes restent');
+  withRenderedQuests([2, 3], ({ toggleQuestCompleted, diskQuests }) => {
+    refuse = true;
+    toggleQuestCompleted(2);
+    assert.deepEqual(diskQuests(), [2, 3], 'le profil non enregistré ne prétend pas avoir changé');
+    assert.deepEqual(questsLeft(undo), []);
+    refuse = false;
+    // L'ancienne trace restée sur le disque ne revient pas, même après une autre écriture
+    assert.deepEqual(questsLeft(undo), []);
+    undo.pushUndo('perso-a', { kind: 'quests', label: '1 quête', questIds: [8] });
+    assert.deepEqual(questsLeft(undo), [[8]]);
+    assert.equal(undo.readUndo('perso-a', 'ocre').length, 1, 'les autres gestes restent');
+  });
 });
 
 test('stockage refusé : le joueur le lit, et la barre se rafraîchit', () => {
   const undo = session();
   undo.pushUndo('perso-a', { kind: 'quests', label: '2 quêtes validées', questIds: [2, 3] });
-  const { toggleQuestCompleted } = quests([2, 3]);
-  assert.match(bar('quests').text, /2 quêtes validées/);
-  const snapshot = react.snapshot;
-  const shown = snapshot();
-  refuse = true;
-  toggleQuestCompleted(2);
-  assert.notEqual(snapshot(), shown, 'sans changement de cliché, React garde l’ancienne barre');
-  const { text } = bar('quests');
-  assert.match(text, /n'est plus proposé pour ce geste/);
-  assert.doesNotMatch(text, /2 quêtes validées/);
+  withRenderedQuests([2, 3], ({ toggleQuestCompleted, diskQuests }) => {
+    assert.match(bar('quests').text, /2 quêtes validées/);
+    const snapshot = react.snapshot;
+    const shown = snapshot();
+    refuse = true;
+    toggleQuestCompleted(2);
+    assert.deepEqual(diskQuests(), [2, 3], 'le refus de stockage ne confirme pas le geste');
+    assert.notEqual(snapshot(), shown, 'sans changement de cliché, React garde l’ancienne barre');
+    const { text } = bar('quests');
+    assert.match(text, /n'est plus proposé pour ce geste/);
+    assert.doesNotMatch(text, /2 quêtes validées/);
+  });
 });
 
 test('stockage refusé au moment du geste : le joueur le lit, aucun geste plus ancien ne prend sa place', () => {
