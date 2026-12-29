@@ -55,10 +55,13 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const [categorySeries, setCategorySeries] = useState<CategorySeries | null>(null);
   const [categoryAttempt, setCategoryAttempt] = useState(0);
   const currentRequest = useRef<object | null>(null);
+  const refreshRequest = useRef<{ categoryId: number; attempt: number } | null>(null);
   const categoryId = guideFocus.kind === 'category' ? guideFocus.categoryId : null;
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
   useLayoutEffect(() => {
+    if (refreshRequest.current && (refreshRequest.current.categoryId !== categoryId ||
+      refreshRequest.current.attempt !== categoryAttempt)) refreshRequest.current = null;
     if (categoryId === null) {
       currentRequest.current = null;
       setCategorySeries(null);
@@ -76,7 +79,10 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
     void Promise.resolve().then(async () => {
       if (currentRequest.current !== request) return;
       try {
-        const list = await fetchQuestsByCategory(categoryId);
+        const refresh = refreshRequest.current?.categoryId === categoryId &&
+          refreshRequest.current.attempt === categoryAttempt;
+        if (refresh) refreshRequest.current = null;
+        const list = await fetchQuestsByCategory(categoryId, refresh ? { refresh: true } : undefined);
         if (!Array.isArray(list) || list.some(q =>
           !q || q.categoryId !== categoryId || !Number.isSafeInteger(q.id) || q.id <= 0 || typeof q.name !== 'string')) {
           throw new Error('Catégorie de quêtes incohérente');
@@ -156,7 +162,9 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const isCurrentView = () => committedView.current === viewToken;
   const retryCategory = () => {
     if (isCurrentView() && categoryId !== null && categoryStatus !== 'loading') {
-      setCategoryAttempt(attempt => attempt + 1);
+      const attempt = categoryAttempt + 1;
+      refreshRequest.current = { categoryId, attempt };
+      setCategoryAttempt(attempt);
     }
   };
 

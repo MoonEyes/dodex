@@ -11,6 +11,7 @@ const dungeonCoordCache = new Map<number, { x: number; y: number; name?: string 
 const questDetailCache = new Map<number, LiveQuestDetail>();
 const questSummaryCache = new Map<number, LiveQuestSummary>();
 const categoryQuestsCache = new Map<number, LiveQuestSummary[]>();
+const categoryQuestsRequests = new Map<number, object>();
 let categoriesCache: DofusCategory[] | null = null;
 
 // Réseau d'abord, dernière copie enregistrée si DofusDB ne répond pas.
@@ -340,10 +341,13 @@ export async function fetchQuestsByIds(ids: number[]): Promise<LiveQuestSummary[
     .filter((q): q is LiveQuestSummary => Boolean(q));
 }
 
-export async function fetchQuestsByCategory(categoryId: number): Promise<LiveQuestSummary[]> {
+export async function fetchQuestsByCategory(categoryId: number, options?: { refresh?: boolean }): Promise<LiveQuestSummary[]> {
   if (!categoryId || categoryId <= 0) return [];
-  if (categoryQuestsCache.has(categoryId)) return categoryQuestsCache.get(categoryId)!;
-
+  // Réessayer relit la couche offlineCache, qui conserve ses propres règles
+  // de repli et de temporisation. Une navigation ordinaire garde le cache.
+  if (!options?.refresh && categoryQuestsCache.has(categoryId)) return categoryQuestsCache.get(categoryId)!;
+  const request = {};
+  categoryQuestsRequests.set(categoryId, request);
   try {
     const qs = new URLSearchParams();
     qs.set('categoryId', String(categoryId));
@@ -376,14 +380,22 @@ export async function fetchQuestsByCategory(categoryId: number): Promise<LiveQue
         isDungeonQuest: Boolean(q.isDungeonQuest),
         isPartyQuest: Boolean(q.isPartyQuest),
       };
-      questSummaryCache.set(sum.id, sum);
       return sum;
     });
 
-    categoryQuestsCache.set(categoryId, list);
+    // Ne jamais injecter une catégorie incohérente dans les deux caches.
+    // Elle reste retournée au caller afin qu'il puisse signaler l'erreur.
+    // Seule la dernière lecture lancée peut publier dans les caches partagés.
+    if (categoryQuestsRequests.get(categoryId) === request && list.every(q =>
+      Number.isSafeInteger(q.id) && q.id > 0 && q.categoryId === categoryId && typeof q.name === 'string')) {
+      for (const sum of list) questSummaryCache.set(sum.id, sum);
+      categoryQuestsCache.set(categoryId, list);
+    }
     return list;
   } catch {
     return [];
+  } finally {
+    if (categoryQuestsRequests.get(categoryId) === request) categoryQuestsRequests.delete(categoryId);
   }
 }
 

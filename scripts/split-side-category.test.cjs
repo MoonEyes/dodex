@@ -40,7 +40,7 @@ function text(tree) {
   return typeof tree === 'string' || typeof tree === 'number' ? String(tree) : '';
 }
 
-function harness() {
+function harness(fetchCategory) {
   const slots = [], pendingEffects = [];
   let cursor = 0, dirty = true, tree, preCommit, props, mounted = true;
   const requests = [], actions = [];
@@ -78,7 +78,7 @@ function harness() {
     '../data/uiIcons': { DOFUS_UI_ICONS: {}, getOfficialQuestCategoryIcon: () => '' },
     '../data/zaaps': { DOFUS_ZAAPS: [{ x: 1, y: 2, name: 'Zaap fictif', region: 'Région fictive' }] },
     '../services/dofusdb': {
-      fetchQuestsByCategory(id) { const d = deferred(); requests.push({ ...d, id }); return d.promise; },
+      fetchQuestsByCategory: fetchCategory || function(id, options) { const d = deferred(); requests.push({ ...d, id, options }); return d.promise; },
     },
     '../services/questGuideEngine': {
       buildSeriesQuestsFromRoadmap: () => [{ questId: 900, name: 'Parcours fictif' }],
@@ -172,6 +172,7 @@ test('une panne de B ne laisse jamais les quêtes de A et permet de relire', asy
   assert.match(h.text(), /Impossible de charger/);
   h.retry()(); await h.flush();
   assert.deepEqual(h.requests.map(r => r.id), [1, 2, 2]);
+  assert.deepEqual(h.requests.map(r => r.options), [undefined, undefined, { refresh: true }]);
   assert.match(h.text(), /Chargement/);
   await h.settle(2, [item(201, 2)]);
   assert.equal(h.child()?.questId, 201);
@@ -259,4 +260,74 @@ test('un panneau démonté ne transmet plus les rappels de quête', async () => 
   h.unmount();
   old.onToggleQuest(101); old.onNextQuestInSeries(); old.onTravel(1, 2, 'fictif');
   assert.deepEqual(h.actions, []);
+});
+
+
+// Exerce aussi le VRAI service, avec une couche de transport fictive.
+// Le premier harnais remplaçait ce service et ne voyait pas son cache mémoire.
+function categoryService(cachedJson) {
+  const serviceSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'dofusdb.ts'), 'utf8');
+  const js = ts.transpileModule(serviceSource, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  } }).outputText;
+  const mod = { exports: {} };
+  new Function('require', 'exports', 'module', js)(name => {
+    assert.equal(name, './offlineCache'); return { cachedJson };
+  }, mod.exports, mod);
+  return mod.exports;
+}
+const rawQuest = (id, categoryId, name = 'Quête fiction ' + id) => ({ id, categoryId, name: { fr: name }, levelMin: 1, levelMax: 1 });
+
+test('réessayer relit réellement une catégorie vide ou incohérente, sans polluer le cache des résumés', async () => {
+  for (const first of [
+    { total: 0, data: [] },
+    { total: 1, data: [rawQuest(701, 9)] },
+    { total: 1, data: [rawQuest(0, 1)] },
+  ]) {
+    let calls = 0;
+    const service = categoryService(async () => ++calls === 1 ? first : { total: 1, data: [rawQuest(702, 1)] });
+    const h = harness(service.fetchQuestsByCategory); await h.start();
+    assert.equal(h.child(), undefined); assert.ok(h.retry()); assert.equal(calls, 1);
+    h.retry()(); await h.flush();
+    assert.equal(calls, 2); assert.equal(h.child()?.questId, 702);
+    h.child().onToggleQuest(702); assert.deepEqual(h.actions, [['quest', 702]]);
+    h.unmount();
+  }
+  const calls = [];
+  const service = categoryService(async url => {
+    const u = new URL(url); calls.push(u.search);
+    return u.searchParams.has('categoryId') ? { total: 2, data: [rawQuest(701, 1), rawQuest(702, 9)] } : { data: [rawQuest(702, 1)] };
+  });
+  const invalid = await service.fetchQuestsByCategory(1);
+  assert.equal(invalid[1].categoryId, 9); // Le caller garde son diagnostic explicite.
+  assert.equal((await service.fetchQuestsByIds([702]))[0].categoryId, 1);
+  assert.equal(calls.length, 2);
+});
+
+test('la navigation normale conserve le cache, le rafraîchissement refusé ne l’écrase pas', async () => {
+  let calls = 0;
+  const service = categoryService(async () => {
+    ++calls;
+    if (calls === 2) throw Error('fiction');
+    return { total: 1, data: [rawQuest(701, 1, calls === 1 ? 'Dernier bon' : 'Rafraîchi')] };
+  });
+  assert.equal((await service.fetchQuestsByCategory(1))[0].name, 'Dernier bon');
+  assert.equal((await service.fetchQuestsByCategory(1))[0].name, 'Dernier bon');
+  assert.equal(calls, 1);
+  assert.deepEqual(await service.fetchQuestsByCategory(1, { refresh: true }), []);
+  assert.equal((await service.fetchQuestsByCategory(1))[0].name, 'Dernier bon');
+  assert.equal((await service.fetchQuestsByCategory(1, { refresh: true }))[0].name, 'Rafraîchi');
+  assert.equal((await service.fetchQuestsByCategory(1))[0].name, 'Rafraîchi');
+  assert.equal(calls, 3);
+});
+
+test('une lecture en retard ne remplace pas les caches de la dernière lecture lancée', async () => {
+  const pending = [];
+  const service = categoryService(() => { const d = deferred(); pending.push(d); return d.promise; });
+  const older = service.fetchQuestsByCategory(1), newer = service.fetchQuestsByCategory(1);
+  pending[1].resolve({ total: 1, data: [rawQuest(701, 1, 'Nouvelle')] }); await newer;
+  pending[0].resolve({ total: 1, data: [rawQuest(701, 1, 'Ancienne')] }); await older;
+  assert.equal((await service.fetchQuestsByCategory(1))[0].name, 'Nouvelle');
+  assert.equal((await service.fetchQuestsByIds([701]))[0].name, 'Nouvelle');
+  assert.equal(pending.length, 2);
 });
