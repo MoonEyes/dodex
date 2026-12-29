@@ -1,5 +1,5 @@
 import { SectionNav, ChoicePanel } from './EclipseNav';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, Shield } from 'lucide-react';
 import { AlertTriangle, CheckCircle2, Flame, Sparkles, Swords } from './DofusGlyphs';
 import { CharacterProfile } from '../types/dofus';
@@ -17,32 +17,174 @@ interface DreamsViewProps {
   onTravel: (x: number, y: number, label?: string) => void;
 }
 
-export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => {
+type LectureSonges =
+  | { kind: 'valid'; raw: Record<string, unknown>; floor: number; reflets: number }
+  | { kind: 'invalid' };
+
+// Le format historique des sauvegardes autorise les champs absents et les
+// nombres finis positifs ou nuls. Le zéro d'étage signifie historiquement
+// l'étage de départ ; garder le raw intact tant qu'aucun geste ne le modifie.
+function lireSonges(key: string): LectureSonges {
+  try {
+    const texte = localStorage.getItem(key);
+    const raw: unknown = texte === null ? {} : JSON.parse(texte);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { kind: 'invalid' };
+    const donnees = raw as Record<string, unknown>;
+    const lire = (champ: string, initial: number): number | null => {
+      if (!Object.prototype.hasOwnProperty.call(donnees, champ)) return initial;
+      const valeur = donnees[champ];
+      return typeof valeur === 'number' && Number.isFinite(valeur) && valeur >= 0 ? valeur : null;
+    };
+    const floor = lire('floor', 200), reflets = lire('reflets', 0);
+    if (floor === null || reflets === null) return { kind: 'invalid' };
+    return { kind: 'valid', raw: donnees, floor: floor === 0 ? 200 : floor, reflets };
+  } catch {
+    return { kind: 'invalid' };
+  }
+}
+
+// L'événement storage ne revient pas à la fenêtre qui écrit. Les instances
+// de ce suivi dans la même fenêtre relisent aussi après une écriture réussie.
+const changementsSonges = new Set<(key: string) => void>();
+function signalerSonges(key: string) {
+  for (const listener of [...changementsSonges]) {
+    try { listener(key); } catch { /* Le stockage a déjà été mis à jour. */ }
+  }
+}
+
+function SuiviSonges({ profile }: { profile: CharacterProfile }) {
   const stateKey = `dodex_dreams_run_${profile.id}`;
-  const [floor, setFloor] = useState<number>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
-      return Number(saved.floor) || 200;
-    } catch {
-      return 200;
+  const [lecture, montrerLecture] = useState<LectureSonges>(() => lireSonges(stateKey));
+  const [erreur, montrerErreur] = useState('');
+  const actif = useRef(false);
+
+  useLayoutEffect(() => {
+    actif.current = true;
+    const relire = () => {
+      if (!actif.current) return;
+      montrerLecture(lireSonges(stateKey));
+      montrerErreur('');
+    };
+    const local = (key: string) => { if (key === stateKey) relire(); };
+    const distant = (event: StorageEvent) => {
+      // newValue peut dater d'avant une autre écriture ; le disque fait foi.
+      if (event.key === stateKey || event.key === null) relire();
+    };
+    changementsSonges.add(local);
+    window.addEventListener('storage', distant);
+    relire();
+    return () => {
+      actif.current = false;
+      changementsSonges.delete(local);
+      window.removeEventListener('storage', distant);
+    };
+  }, [stateKey]);
+
+  function modifier(champ: 'floor' | 'reflets', intention: (actuel: number) => number) {
+    // Une ancienne instance (même personnage après A → B → A) n'a plus
+    // le droit d'appliquer un geste. Pas d'écriture dans un updater React.
+    if (!actif.current) return;
+    const actuelle = lireSonges(stateKey);
+    montrerLecture(actuelle);
+    if (actuelle.kind !== 'valid') return;
+    const valeur = intention(actuelle[champ]);
+    if (!Number.isFinite(valeur) || valeur < 0) {
+      montrerErreur('Valeur non enregistrée : nombre invalide.');
+      return;
     }
-  });
-  const [reflets, setReflets] = useState<number>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
-      return Number(saved.reflets) || 0;
-    } catch {
-      return 0;
+    if (valeur === actuelle[champ]) {
+      montrerErreur('');
+      return;
     }
-  });
+    // Modifier uniquement le champ visé à partir du raw actuel. Les valeurs
+    // historiques et les autres champs d'une autre fenêtre restent intacts.
+    // localStorage ne fournit pas de verrou atomique entre fenêtres.
+    try {
+      localStorage.setItem(stateKey, JSON.stringify({ ...actuelle.raw, [champ]: valeur }));
+      montrerLecture(lireSonges(stateKey));
+      montrerErreur('');
+      signalerSonges(stateKey);
+    } catch {
+      montrerLecture(lireSonges(stateKey));
+      montrerErreur('Modification non confirmée : stockage local indisponible.');
+    }
+  }
+
+  const floor = lecture.kind === 'valid' ? lecture.floor : null;
+  const reflets = lecture.kind === 'valid' ? lecture.reflets : null;
+  const echelle = floor === null ? null : Math.round(100 + Math.max(0, floor - 200) * 1.45);
+  const floorScalePct = echelle !== null && Number.isFinite(echelle) ? echelle : null;
+  const message = lecture.kind === 'invalid'
+    ? 'Suivi local illisible : aucune valeur inventée ni écrite.'
+    : erreur;
+
+  return (
+    <>
+      {message && <p role="alert" style={{ fontSize: 12, color: 'var(--kg-text-muted)' }}>{message}</p>}
+      {/* Live Run Tracker Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+              Étage actuel ({profile.name})
+            </div>
+            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              {floor === null ? 'Étage indisponible' : `Étage ${floor}`}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button type="button" className="dofus-btn" style={{ padding: '4px 9px' }} disabled={floor === null} onClick={() => modifier('floor', f => Math.max(200, f - 1))}>
+              -1
+            </button>
+            <button type="button" className="dofus-btn dofus-btn-primary" style={{ padding: '4px 9px' }} disabled={floor === null} onClick={() => modifier('floor', f => Math.max(200, f + 1))}>
+              +1
+            </button>
+          </div>
+        </div>
+
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+            Reflets Oniriques en poche
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <img src={DOFUS_UI_ICONS.refletOnirique} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
+            <input
+              type="number"
+              min={0}
+              step={50}
+              className="dofus-input tabular-nums"
+              style={{ width: 120, padding: '4px 8px', fontSize: 13, fontWeight: 700 }}
+              value={reflets ?? ''}
+              disabled={reflets === null}
+              onChange={(e) => {
+                const valeur = e.target.value === '' ? 0 : Number(e.target.value);
+                modifier('reflets', () => Number.isFinite(valeur) ? Math.max(0, valeur) : NaN);
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
+            Scaling estimé des monstres
+          </div>
+          <div className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: floor === null ? 'var(--kg-text-muted)' : floor >= 325 ? '#fb7185' : floor >= 270 ? '#fbbf24' : '#34d399', marginTop: 2 }}>
+            {floorScalePct === null ? '—' : `~${floorScalePct}%`}
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
+            {floorScalePct === null || floor === null ? 'Estimation indisponible' : floor < 270 ? 'Zone farm fluide (focus DPS)' : floor < 330 ? 'Pense aux bonus Vita + Rés' : 'Très haute difficulté — évite les Cauchemars mortels'}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => {
   const [modSearch, setModSearch] = useState('');
   const [tierFilter, setTierFilter] = useState<'Tous' | DreamModifier['tier']>('Tous');
   const [bossFilter, setBossFilter] = useState<'Tous' | 'Free Loot' | 'Gérable' | 'À éviter 300+'>('Tous');
   const [archetype, setArchetype] = useState<'distance' | 'melee' | 'tank'>('distance');
-
-  useEffect(() => {
-    localStorage.setItem(stateKey, JSON.stringify({ floor, reflets }));
-  }, [stateKey, floor, reflets]);
 
   const filteredModifiers = useMemo(() => {
     const q = modSearch.trim().toLowerCase();
@@ -65,8 +207,6 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
     [bossFilter]
   );
 
-  // Approximate monster HP/damage scaling indicator for current floor
-  const floorScalePct = Math.round(100 + Math.max(0, floor - 200) * 1.45);
   const dangerColor = (d: DreamModifier['danger']) =>
     d === 'Sûr' ? '#34d399' : d === 'Prudence' ? '#fbbf24' : '#fb7185';
 
@@ -108,57 +248,7 @@ export const DreamsView: React.FC<DreamsViewProps> = ({ profile, onTravel }) => 
         <CoordChip x={-2} y={-2} label="Accès Songes (Zaap)" onTravel={onTravel} />
       </div>
 
-      {/* Live Run Tracker Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
-        <div className="dodex-surface-quiet" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
-              Étage actuel ({profile.name})
-            </div>
-            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: '#fff', marginTop: 2 }}>
-              Étage {floor}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            <button type="button" className="dofus-btn" style={{ padding: '4px 9px' }} onClick={() => setFloor((f) => Math.max(200, f - 1))}>
-              -1
-            </button>
-            <button type="button" className="dofus-btn dofus-btn-primary" style={{ padding: '4px 9px' }} onClick={() => setFloor((f) => f + 1)}>
-              +1
-            </button>
-          </div>
-        </div>
-
-        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
-            Reflets Oniriques en poche
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <img src={DOFUS_UI_ICONS.refletOnirique} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} />
-            <input
-              type="number"
-              min={0}
-              step={50}
-              className="dofus-input tabular-nums"
-              style={{ width: 120, padding: '4px 8px', fontSize: 13, fontWeight: 700 }}
-              value={reflets}
-              onChange={(e) => setReflets(Math.max(0, Number(e.target.value) || 0))}
-            />
-          </div>
-        </div>
-
-        <div className="dodex-surface-quiet" style={{ padding: '12px 14px' }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--kg-text-dim)', textTransform: 'uppercase' }}>
-            Scaling estimé des monstres
-          </div>
-          <div className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: floor >= 325 ? '#fb7185' : floor >= 270 ? '#fbbf24' : '#34d399', marginTop: 2 }}>
-            ~{floorScalePct}%
-          </div>
-          <div style={{ fontSize: 10, color: 'var(--kg-text-muted)' }}>
-            {floor < 270 ? 'Zone farm fluide (focus DPS)' : floor < 330 ? 'Pense aux bonus Vita + Rés' : 'Très haute difficulté — évite les Cauchemars mortels'}
-          </div>
-        </div>
-      </div>
+      <SuiviSonges key={profile.id} profile={profile} />
 
       {/* Modifiers Encyclopedia */}
       <div className="dodex-surface-quiet" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
