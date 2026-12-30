@@ -25,13 +25,13 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
  const [pick,choose]=useState(profile.activeRoadmapId);
 
  const [category,setCategory]=useState('Tous');
- const egg=p.eggs.find(r=>r.id===pick)??p.eggs[0];
  const objective=p.badges.find(b=>b.id===profile.goalBadge&&!b.earned)??p.badges.filter(b=>!b.earned).sort((a,b)=>b.count/b.goal-a.count/a.goal)[0];
  const switchTo=(s:Section)=>{change(s);setFilter(0);search('');setCategory('Tous')};
  const accepts=(done:boolean)=>!filter||done===(filter===2);
  const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const list=challenges.filter(a=>accepts(p.wins.has(a.id))&&(category==='Tous'||a.difficulty===category)&&normalize(a.name+' '+a.boss.name+' '+a.boss.dungeonName).includes(normalize(query.trim())));
  const eggs=p.eggs.filter(r=>accepts(r.owned));
+ const egg=eggs.find(r=>r.id===pick)??eggs[0];
  const badges=p.badges.filter(b=>accepts(b.earned));
  const manual=profile.ownedEggs??[];
  return <div className="pg">
@@ -57,7 +57,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
   </div>
   {section==='Collection'&&<div className="pg-shelf">
    <div>
-    <div className="pg-grid">{eggs.map((r,i)=><button className={'pg-egg '+(r.owned?'pg-won':'')} key={r.id} aria-pressed={r.id===egg.id} style={{animationDelay:Math.min(i,8)*28+'ms'}} onClick={()=>choose(r.id)}>
+    <div className="pg-grid">{eggs.map((r,i)=><button className={'pg-egg '+(r.owned?'pg-won':'')} key={r.id} aria-pressed={r.id===egg?.id} style={{animationDelay:Math.min(i,8)*28+'ms'}} onClick={()=>choose(r.id)}>
       <span>{r.owned?<Check size={14}/>:<Lock size={12}/>}</span>
       <div className="pg-orb"><img src={r.iconUrl} alt=""/></div>
       <strong>{r.name}</strong><p>{r.owned?'Obtenu':r.done+' / '+r.list.length+(r.list.length===1?' quête':' quêtes')}</p>
@@ -65,7 +65,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
     </button>)}</div>
     {!eggs.length&&<p className="pg-empty">{filter===2?'Aucun Dofus enregistré. Choisis un Dofus puis « Déjà obtenu » pour compléter ta collection.':'Tous les Dofus sont réunis.'}</p>}
    </div>
-   <aside key={egg.id}>
+   {egg&&<aside key={egg.id}>
     <small>{egg.category} · Niv. {egg.level}</small>
     <div className="pg-orb"><img src={egg.iconUrl} alt={egg.name}/></div>
     <h2>{egg.name}</h2><p>{egg.bonusText}</p>
@@ -74,7 +74,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
     <button className="dofus-btn dofus-btn-primary" onClick={()=>guide(egg.id)}><BookOpen size={14}/> {egg.complete?'Revoir le guide':egg.done?'Continuer le guide':'Ouvrir le guide'}</button>
     {(!egg.complete||egg.manual)&&<button className="dofus-btn" onClick={()=>update({ownedEggs:egg.manual?manual.filter(id=>id!==egg.id):[...manual,egg.id]})}>{egg.manual?'Annuler l’ajout manuel':'Déjà obtenu'}</button>}
     <p>{egg.complete?'Débloqué par le parcours.':'L’ajout manuel ne valide aucune quête.'}</p>
-   </aside>
+   </aside>}
   </div>}
   {section==='Succès'&&<>
     <div className="pg-tools"><input value={query} onChange={e=>search(e.target.value)} placeholder="Rechercher un boss ou un succès…" aria-label="Filtrer les succès"/>
