@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Hammer, Package, X } from 'lucide-react';
 import { Check, CheckCircle2, Circle, Coins, Loader2, ShoppingBag } from './DofusGlyphs';
-import { addItemsToShoppingList } from '../services/shoppingList';
+import { addItemsToShoppingList, loadHdvUnitPrices } from '../services/shoppingList';
 import {
   fetchItemRecipe,
   fetchRecipesBatch,
@@ -33,13 +33,7 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
-  const [unitPrices, setUnitPrices] = useState<Record<number, number>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('dodex_hdv_prices_v1') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [unitPrices, setUnitPrices] = useState<Record<string, number>>(() => loadHdvUnitPrices());
   const [hdvBuyPrice, setHdvBuyPrice] = useState<number>(0);
 
   const updateUnitPrice = (id: number, price: number) => {
