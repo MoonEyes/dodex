@@ -40,7 +40,12 @@ export function notifyShoppingListChanged() {
 
 export function loadHdvUnitPrices(): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(PRICES_KEY) || '{}');
+    const parsed: unknown = JSON.parse(localStorage.getItem(PRICES_KEY) || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const entries = Object.entries(parsed).filter(
+      (pair): pair is [string, number] => typeof pair[1] === 'number' && Number.isFinite(pair[1]) && pair[1] >= 0
+    );
+    return Object.fromEntries(entries);
   } catch {
     return {};
   }
@@ -177,7 +182,7 @@ export function useShoppingList(profileId: string) {
 
   const updateQty = (key: string, qty: number) => {
     if (!items.some(it => it.key === key)) return;
-    const clean = Math.max(1, Math.round(qty || 1));
+    const clean = Number.isFinite(qty) ? Math.max(1, Math.round(qty)) : 1;
     mutate(({ items: latest }) => latest.some(it => it.key === key && it.qty !== clean)
       ? latest.map(it => it.key === key ? { ...it, qty: clean } : it) : null);
   };
