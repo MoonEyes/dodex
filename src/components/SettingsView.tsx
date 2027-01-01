@@ -184,7 +184,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <SectionNav variant="plain" label="Catégories de paramètres">
           {[{name:'Interface',Icon:Palette},{name:'Déplacements',Icon:Navigation},
             {name:'Raccourcis',Icon:Sliders},{name:'Oracle IA',Icon:Bot},{name:'Sauvegardes',Icon:Cloud},{name:'Application',Icon:Monitor}].map(({name,Icon})=>
-            <button type="button" key={name} aria-pressed={section===name} onClick={()=>setSection(name)}>
+            <button type="button" key={name} aria-pressed={section===name} onClick={() => {
+              if (section !== name) setCapturing(null);
+              setSection(name);
+            }}>
               <Icon size={15}/>{name}
             </button>)}
         </SectionNav>
