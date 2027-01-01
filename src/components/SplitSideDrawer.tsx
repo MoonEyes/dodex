@@ -61,6 +61,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const lastBodyFocus = useRef<Element | null>(null);
   const previousTool = useRef(activeTool);
   useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
     const rememberFocus = (target: EventTarget | null) => {
       if (!(target instanceof Element) || target === document.body || target === document.documentElement) return;
       lastBodyFocus.current = toolBodyRef.current?.contains(target) ? target : null;
@@ -74,7 +75,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   useLayoutEffect(() => {
     const changed = previousTool.current !== activeTool;
     previousTool.current = activeTool;
-    if (!changed) return;
+    if (!changed || typeof document === 'undefined') return;
     const former = lastBodyFocus.current;
     const active = document.activeElement;
     const focusLost = !active || active === document.body || active === document.documentElement || !active.isConnected;
