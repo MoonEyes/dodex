@@ -20,6 +20,14 @@ function formatBytes(bytes: number): string {
   return mb >= 100 ? `${mb.toFixed(0)} Mo` : `${mb.toFixed(1)} Mo`;
 }
 
+function formatSpeed(bytesPerSecond: number): string {
+  if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return 'Connexion…';
+  if (bytesPerSecond < 1) return '< 1 o/s';
+  if (bytesPerSecond < 1024) return `${Math.floor(bytesPerSecond)} o/s`;
+  if (bytesPerSecond < 1024 * 1024) return `${formatBytes(bytesPerSecond)}/s`;
+  return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} Mo/s`;
+}
+
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   updateInfo,
   progress,
@@ -170,7 +178,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             <span>
               {formatBytes(progress.transferredBytes)} / {formatBytes(progress.totalBytes || updateInfo.assetSize)}
             </span>
-            <span>{progress.speedBps > 0 ? `${(progress.speedBps / (1024 * 1024)).toFixed(1)} Mo/s` : 'Connexion…'}</span>
+            <span>{formatSpeed(progress.speedBps)}</span>
           </div>
         </div>
       )}
