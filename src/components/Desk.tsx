@@ -13,6 +13,9 @@ import './Desk.css';
 
 export const names={hub:'Accueil',progress:'Progression',atlas:'Carte du monde',dofus:'Guides & Quêtes',dungeons:'Donjons & Boss',stuffs:'Équipements',hunt:'Chasse au trésor',ocre:'Dofus Ocre',wanted:'Avis & Brisage',dreams:'Songes 200',ai:'Oracle IA',profiles:'Personnages',settings:'Paramètres'};
 type Page=keyof typeof names;
+function isPage(value:unknown): value is Page {
+ return typeof value==='string'&&Object.prototype.hasOwnProperty.call(names,value);
+}
 export type Entry={id:string;title:string;subtitle:string;group:string;iconUrl?:string;badge?:string;lines?:string[];time?:number};
 export type Mode='Recherche'|'Favoris'|'Historique';
 const page=(id:string,title:string,subtitle:string):Entry=>({id:'page-'+id,title,subtitle,group:'Navigation'});
@@ -22,8 +25,8 @@ function read<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.ge
 function write(key:string,data:unknown){try{localStorage.setItem(key,JSON.stringify(data))}catch{/* Session only when storage is full. */}}
 type Pane={entry:Entry;mini:boolean;detached?:boolean};
 export function initialPage(profile:string):Page {
- const saved=read<Page>('dodex.desk.1.'+profile+'.current','hub');
- return Object.prototype.hasOwnProperty.call(names,saved)?saved:'hub';
+ const saved=read<unknown>('dodex.desk.1.'+profile+'.current','hub');
+ return isPage(saved)?saved:'hub';
 }
 export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string){
  const key='dodex.desk.1.'+profile;
@@ -31,7 +34,10 @@ export function useDesk(profile:string,current:Page,go:(p:Page)=>void,sub:string
  const scroll=useRef(new Map<string,number>());
  const tabsKey=key+'.tabs';
  const previous=useRef(current);
- const loadTabs=()=>Array.from(new Set<Page>([...read<Page[]>(tabsKey,[]).filter(t=>Object.prototype.hasOwnProperty.call(names,t)),current]));
+ const loadTabs=()=>{
+   const saved=read<unknown>(tabsKey,[]);
+   return Array.from(new Set<Page>([...(Array.isArray(saved)?saved.filter(isPage):[]),current]));
+ };
  const [tabs,tab]=useState<Page[]>(loadTabs);
  const [panes,set]=useState<Pane[]>([]);
  const [mode,show]=useState<Mode>('Recherche');
