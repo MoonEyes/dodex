@@ -63,7 +63,7 @@ export default function ProgressView({profile,update,guide,boss,toggle}:Props){
       <strong>{r.name}</strong><p>{r.owned?'Obtenu':r.done+' / '+r.list.length+(r.list.length===1?' quête':' quêtes')}</p>
       <Meter value={r.owned?1:r.done} total={r.owned?1:r.list.length}/>
     </button>)}</div>
-    {!eggs.length&&<p className="pg-empty">{filter===2?'Aucun Dofus enregistré. Choisis un Dofus puis « Déjà obtenu » pour compléter ta collection.':'Tous les Dofus sont réunis.'}</p>}
+    {!eggs.length&&<p className="pg-empty">{filter===2?'Aucun résultat pour ce filtre. Tu peux consulter les filtres « Tout » ou « À obtenir ».':p.eggs.length===0?'Aucun résultat à afficher.':'Tous les Dofus sont réunis.'}</p>}
    </div>
    {egg&&<aside key={egg.id}>
     <small>{egg.category} · Niv. {egg.level}</small>
