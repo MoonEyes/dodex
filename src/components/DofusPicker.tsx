@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
 import { Check, ChevronDown } from './DofusGlyphs';
@@ -42,6 +42,8 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
   const [computedMaxListH, setComputedMaxListH] = useState<number>(maxMenuHeight);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuWasOpen = useRef(false);
+  const lastMenuFocus = useRef<HTMLElement | null>(null);
 
   const selected = options.find((o) => o.value === value) || options[0];
 
@@ -73,6 +75,12 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
   useEffect(() => {
     if (!open) return;
     computeMenuPosition();
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as Node | null;
+      if (target && target !== document.body && target !== document.documentElement && !menuRef.current?.contains(target)) {
+        lastMenuFocus.current = null;
+      }
+    };
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -85,15 +93,19 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
       }
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        setOpen(false);
+      }
     };
     const onScrollOrResize = () => computeMenuPosition();
 
+    document.addEventListener('focusin', onFocusIn, true);
     window.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onEsc);
     window.addEventListener('resize', onScrollOrResize);
     window.addEventListener('scroll', onScrollOrResize, true);
     return () => {
+      document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('mousedown', onOutside);
       window.removeEventListener('keydown', onEsc);
       window.removeEventListener('resize', onScrollOrResize);
@@ -121,6 +133,38 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
     }
     return [...map.entries()];
   }, [filtered]);
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!open || !menu) {
+      menuWasOpen.current = false;
+      lastMenuFocus.current = null;
+      return;
+    }
+
+    const opening = !menuWasOpen.current;
+    menuWasOpen.current = true;
+    const previous = lastMenuFocus.current;
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || active === document.documentElement || !active.isConnected;
+
+    if (opening) {
+      // Preserve the existing search-on-open behavior, not on subsequent field mounts.
+      menu.querySelector<HTMLInputElement>('input')?.focus();
+    } else if (previous && !menu.contains(previous) && focusLost) {
+      // Restore only focus that belonged to a node removed from the open portal.
+      const fallback = menu.querySelector<HTMLElement>('input, .dofus-picker-option.selected')
+        ?? menu.querySelector<HTMLElement>('.dofus-picker-option') ?? menu;
+      fallback.focus();
+    }
+
+    const current = document.activeElement;
+    if (current && menu.contains(current)) {
+      lastMenuFocus.current = current as HTMLElement;
+    } else if (current && current !== document.body && current !== document.documentElement && current.isConnected) {
+      lastMenuFocus.current = null;
+    }
+  }, [open, filtered, searchable, options.length]);
 
   return (
     <div className="no-drag" style={{ position: 'relative', width }}>
@@ -193,7 +237,9 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
 
       {open &&
         createPortal(
-          <div ref={menuRef} className="dofus-picker-menu no-drag" style={menuStyle}>
+          <div ref={menuRef} tabIndex={-1} className="dofus-picker-menu no-drag" style={menuStyle}
+            onFocusCapture={(e) => { lastMenuFocus.current = e.target as HTMLElement; }}
+          >
             {searchable && options.length > 6 && (
               <div style={{ padding: '7px 7px 5px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
                 <div style={{ position: 'relative' }}>
@@ -214,7 +260,6 @@ export const DofusPicker: React.FC<DofusPickerProps> = ({
                     placeholder="Filtrer..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    autoFocus
                   />
                 </div>
               </div>
