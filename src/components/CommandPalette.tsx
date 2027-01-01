@@ -426,7 +426,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
     const seen=new Set<string>();
     return list.filter(e=>!seen.has(e.id)&&seen.add(e.id));
-  },[open,query,mode,items,liveQuests,desk,onPage,onClose]);
+  },[open,query,mode,items,liveQuests,desk,onPage,onClose,onTravel,onSelectGuide,onSelectBoss,onSelectStuff,onOpenHunt,onOpenOcre,onOpenWanted,onOpenDreams,onOpenBeginner,onOpenCart,onOpenLiveQuest]);
 
   const input=React.useRef<HTMLInputElement>(null);
   const rail=React.useRef<HTMLDivElement>(null);
