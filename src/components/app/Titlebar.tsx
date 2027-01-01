@@ -244,6 +244,8 @@ export function Titlebar({
             <button
               type="button"
               className={`dofus-btn-icon ${focusMode ? 'active' : ''}`}
+              aria-label="Mode Focus"
+              aria-pressed={focusMode}
               onClick={() => setFocusMode((v) => !v)}
             >
               <Expand size={12} />
@@ -294,6 +296,8 @@ export function Titlebar({
             <button
               type="button"
               className={`dofus-btn-icon ${splitOpen ? 'active' : ''}`}
+              aria-label="Panneau latéral"
+              aria-pressed={splitOpen}
               onClick={() => setSplitOpen((v) => !v)}
             >
               <Columns2 size={13} />
@@ -312,6 +316,8 @@ export function Titlebar({
             <button
               type="button"
               className={`dofus-btn-icon ${settings.alwaysOnTop ? 'active' : ''}`}
+              aria-label="Épingler au premier plan"
+              aria-pressed={settings.alwaysOnTop}
               onClick={() => updateSettings({ alwaysOnTop: !settings.alwaysOnTop })}
             >
               {settings.alwaysOnTop ? <Pin size={12} /> : <PinOff size={12} />}
