@@ -37,6 +37,34 @@ type CategorySeries = {
   quests: LiveQuestSummary[];
 };
 
+interface PanelFocusProps {
+  activeTool: SplitToolTab;
+  bodyRef: React.RefObject<HTMLDivElement>;
+  tabsRef: React.RefObject<Partial<Record<SplitToolTab, HTMLButtonElement | null>>>;
+}
+
+// Le focus doit être photographié au commit qui change l'outil, juste avant
+// le retrait des contrôles. Un contrôle perdu dans un commit antérieur ne
+// donne aucun droit de recentrer l'utilisateur.
+class PanelFocusTransition extends React.Component<PanelFocusProps, object, Element | null> {
+  getSnapshotBeforeUpdate(prev: Readonly<PanelFocusProps>): Element | null {
+    if (prev.activeTool === this.props.activeTool || typeof document === 'undefined') return null;
+    const active = document.activeElement;
+    return active && active !== document.body && active !== document.documentElement &&
+      active.isConnected && this.props.bodyRef.current?.contains(active) ? active : null;
+  }
+
+  componentDidUpdate(_prev: Readonly<PanelFocusProps>, _state: Readonly<object>, former?: Element | null) {
+    if (!former || typeof document === 'undefined' || this.props.bodyRef.current?.contains(former)) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement || !active.isConnected) {
+      this.props.tabsRef.current?.[this.props.activeTool]?.focus();
+    }
+  }
+
+  render() { return null; }
+}
+
 export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   activeTool,
   onChangeTool,
@@ -58,36 +86,6 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const refreshRequest = useRef<{ categoryId: number; attempt: number } | null>(null);
   const toolBodyRef = useRef<HTMLDivElement>(null);
   const toolTabsRef = useRef<Partial<Record<SplitToolTab, HTMLButtonElement | null>>>({});
-  const lastBodyFocus = useRef<Element | null>(null);
-  const previousTool = useRef(activeTool);
-  useLayoutEffect(() => {
-    if (typeof document === 'undefined') return;
-    const rememberFocus = (target: EventTarget | null) => {
-      if (!(target instanceof Element) || target === document.body || target === document.documentElement) return;
-      lastBodyFocus.current = toolBodyRef.current?.contains(target) ? target : null;
-    };
-    const onFocusIn = (event: FocusEvent) => rememberFocus(event.target);
-    rememberFocus(document.activeElement);
-    document.addEventListener('focusin', onFocusIn, true);
-    return () => document.removeEventListener('focusin', onFocusIn, true);
-  }, []);
-
-  useLayoutEffect(() => {
-    const changed = previousTool.current !== activeTool;
-    previousTool.current = activeTool;
-    if (!changed || typeof document === 'undefined') return;
-    const former = lastBodyFocus.current;
-    const active = document.activeElement;
-    const focusLost = !active || active === document.body || active === document.documentElement || !active.isConnected;
-    // Un changement piloté de panneau peut démonter le contrôle focalisé.
-    // Ne jamais déplacer un focus encore valide, notamment sur un onglet ou hors du tiroir.
-    if (former && !toolBodyRef.current?.contains(former) && focusLost) {
-      toolTabsRef.current[activeTool]?.focus();
-    }
-    const current = document.activeElement;
-    lastBodyFocus.current = current && toolBodyRef.current?.contains(current) ? current : null;
-  }, [activeTool]);
-
   const categoryId = guideFocus.kind === 'category' ? guideFocus.categoryId : null;
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
@@ -477,6 +475,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           </div>
         )}
       </div>
+      <PanelFocusTransition activeTool={activeTool} bodyRef={toolBodyRef} tabsRef={toolTabsRef} />
     </aside>
   );
 };
