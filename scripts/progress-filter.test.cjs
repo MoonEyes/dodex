@@ -171,5 +171,5 @@ test('ProgressView : filtre « Obtenus » vide sans Dofus obtenu : pas de détai
   assert.deepEqual(h.cardNames(), []);
   assert.equal(h.aside(), undefined, 'aucun détail hors filtre');
   assert.deepEqual(h.asideButtons(), []);
-  assert.match(h.emptyText(), /Aucun Dofus enregistré/);
+  assert.equal(h.emptyText(), 'Aucun résultat pour ce filtre. Tu peux consulter les filtres « Tout » ou « À obtenir ».');
 });
