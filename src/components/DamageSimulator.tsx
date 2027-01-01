@@ -77,6 +77,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
   const [bonusDomFixe, setBonusDomFixe] = useState<number>(95);
   const [vulnPct, setVulnPct] = useState<number>(0);
 
+  const resistanceId = React.useId();
   const cls = getClassById(classId);
 
   useEffect(() => {
@@ -274,13 +275,15 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 12 }}>
           <div style={{ padding: '8px 10px', borderRadius: 9, background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.07)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 6 }}>
-              <span style={{ color: 'var(--kg-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Shield size={11} /> Résistances Poutch
-              </span>
+              <label htmlFor={resistanceId} style={{ color: 'var(--kg-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Shield size={11} aria-hidden="true" /> Résistances Poutch
+              </label>
               <strong className="tabular-nums" style={{ color: '#fff' }}>{poutchRes}%</strong>
             </div>
             <input
+              id={resistanceId}
               type="range"
+              aria-valuetext={`${poutchRes} %`}
               className="dodex-slider"
               min={0}
               max={50}
@@ -378,7 +381,7 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-            {comboResults.map(({ entry, normMin, normMax, critMin, critMax, effCrit, expected, perAp }) => {
+            {comboResults.map(({ entry, normMin, normMax, critMin, critMax, effCrit, expected, perAp }, index) => {
               const primaryEl = entry.normalLines.find((l) => !l.isHeal)?.element || 'Neutre';
               const meta = EL_META[primaryEl];
               return (
@@ -423,12 +426,13 @@ export const DamageSimulator: React.FC<DamageSimulatorProps> = ({
                         )
                       }
                       style={{ width: 38, padding: '3px 5px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', fontSize: 11, textAlign: 'center' }}
+                      aria-label={`Nombre de lancers : ${entry.name} (ligne ${index + 1})`}
                       title="Nombre de lancers"
                     />
                     <strong className="tabular-nums" style={{ fontSize: 12, color: '#fff', minWidth: 58, textAlign: 'right' }}>
                       {(expected * entry.casts).toLocaleString('fr-FR')}
                     </strong>
-                    <button type="button" className="dofus-btn-icon" style={{ width: 24, height: 24, color: '#f87171' }} onClick={() => setCombo((p) => p.filter((x) => x.uid !== entry.uid))}>
+                    <button type="button" aria-label={`Retirer ${entry.name} du combo (ligne ${index + 1})`} className="dofus-btn-icon" style={{ width: 24, height: 24, color: '#f87171' }} onClick={() => setCombo((p) => p.filter((x) => x.uid !== entry.uid))}>
                       <Trash2 size={11} />
                     </button>
                   </div>
