@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { attachLavaGauge, type LavaGauge } from '../lib/lavaGauge';
 
+const TRACK = '.dofus-progress-track';
+const FILL = '.dofus-progress-fill';
+const MARKER = 'data-lava';
 const MAX_GAUGES = 10; // limite de contextes WebGL du navigateur
 
 /**
@@ -12,17 +15,24 @@ export function useLavaGauges() {
   useEffect(() => {
     const root = document.documentElement;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const live = new Map<HTMLElement, LavaGauge>();
+    const owned = new Map<HTMLElement, { gauge: LavaGauge | null; fill: HTMLElement }>();
+    const retryFailed = new Set<HTMLElement>();
     let scheduled = 0;
 
     const enabled = () => !root.classList.contains('ec-lite') && !reduced.matches;
 
+    const fillOf = (el: HTMLElement) => el.matches(TRACK) ? el.querySelector<HTMLElement>(FILL) : null;
+
+    const release = (el: HTMLElement, entry: { gauge: LavaGauge | null; fill: HTMLElement }) => {
+      entry.gauge?.destroy();
+      owned.delete(el);
+      // Ne pas effacer un marqueur remplacé par un autre propriétaire.
+      if (el.getAttribute(MARKER) === '1') el.removeAttribute(MARKER);
+    };
+
     const clear = () => {
-      live.forEach((g, el) => {
-        g.destroy();
-        el.removeAttribute('data-lava');
-      });
-      live.clear();
+      owned.forEach((entry, el) => release(el, entry));
+      retryFailed.clear();
     };
 
     const scan = () => {
@@ -31,17 +41,23 @@ export function useLavaGauges() {
         clear();
         return;
       }
-      live.forEach((g, el) => {
-        if (!el.isConnected) {
-          g.destroy();
-          live.delete(el);
+      // Les poignées live sont réconciliées sur la paire effective finale :
+      // un passage transitoire hors du DOM ne détruit pas une attache encore valide.
+      owned.forEach((entry, el) => {
+        if (!el.isConnected || fillOf(el) !== entry.fill || el.getAttribute(MARKER) !== '1'
+          || (entry.gauge === null && retryFailed.has(el))) {
+          release(el, entry);
         }
       });
-      document.querySelectorAll<HTMLElement>('.dofus-progress-track:not([data-lava])').forEach((el) => {
-        if (live.size >= MAX_GAUGES || !el.querySelector('.dofus-progress-fill')) return;
-        const g = attachLavaGauge(el);
-        el.setAttribute('data-lava', '1');
-        if (g) live.set(el, g);
+      retryFailed.clear();
+      let count = Array.from(owned.values()).filter((entry) => entry.gauge !== null).length;
+      document.querySelectorAll<HTMLElement>(`${TRACK}:not([${MARKER}])`).forEach((el) => {
+        const fill = fillOf(el);
+        if (count >= MAX_GAUGES || !fill) return;
+        const gauge = attachLavaGauge(el);
+        owned.set(el, { gauge, fill });
+        el.setAttribute(MARKER, '1');
+        if (gauge) count += 1;
       });
     };
 
@@ -49,8 +65,40 @@ export function useLavaGauges() {
       if (!scheduled) scheduled = requestAnimationFrame(scan);
     };
 
-    const mo = new MutationObserver(schedule);
-    mo.observe(document.body, { childList: true, subtree: true });
+    const hasClass = (value: string | null, name: string) => value?.split(/\s+/).includes(name) ?? false;
+    const relevant = (record: MutationRecord) => {
+      if (record.type === 'childList') return true;
+      if (!enabled() || !(record.target instanceof Element)) return false;
+      const el = record.target as HTMLElement;
+      if (record.attributeName === MARKER) {
+        // Own writes set the marker to 1 after registering the node. External
+        // removal/replacement is meaningful, as is freeing a foreign marker.
+        return owned.has(el)
+          ? el.getAttribute(MARKER) !== '1'
+          : el.matches(TRACK) && !el.hasAttribute(MARKER) && !!el.querySelector(FILL);
+      }
+      if (record.attributeName !== 'class') return false;
+      const trackChanged = hasClass(record.oldValue, 'dofus-progress-track') !== el.classList.contains('dofus-progress-track');
+      if (trackChanged) return true;
+      const fillChanged = hasClass(record.oldValue, 'dofus-progress-fill') !== el.classList.contains('dofus-progress-fill');
+      return fillChanged && (!!el.closest(TRACK) || Array.from(owned.values()).some((entry) => entry.fill === el));
+    };
+    const mo = new MutationObserver((records) => {
+      // Un échec n'a aucune poignée à préserver : un retrait/réinsert peut
+      // autoriser une nouvelle tentative même si la paire est déjà reconnectée.
+      for (const record of records) {
+        if (record.type !== 'childList') continue;
+        for (const node of record.removedNodes) {
+          owned.forEach((entry, el) => {
+            if (entry.gauge === null && (node.contains(el) || node.contains(entry.fill))) {
+              retryFailed.add(el);
+            }
+          });
+        }
+      }
+      if (records.some(relevant)) schedule();
+    });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', MARKER] });
     const mc = new MutationObserver(schedule);
     mc.observe(root, { attributes: true, attributeFilter: ['class'] });
     reduced.addEventListener('change', schedule);
