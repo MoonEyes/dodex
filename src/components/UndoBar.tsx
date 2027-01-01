@@ -29,7 +29,33 @@ export const UndoBar: React.FC<UndoBarProps> = ({ profileId, kind, onUndo }) => 
 
   // Le bouton du geste disparaît souvent : le clavier retrouve « Annuler »
   useEffect(() => {
-    if (entry && takeFresh(entry.id)) button.current?.focus();
+    if (!entry || !takeFresh(entry.id)) return;
+    // Un geste frais ne doit pas interrompre une saisie ou reprendre le focus d'un dialogue.
+    const active = document.activeElement;
+    if (document.querySelector('dialog[open]')) return;
+    const modalSelector = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
+    if (active instanceof HTMLElement && active.closest(modalSelector)) return;
+    // Un modal ARIA visible a la même priorité qu'un dialogue natif, même si
+    // son gestionnaire n'a pas encore posé le focus. Ignorer les modals masqués.
+    const visibleModal = Array.from(document.querySelectorAll<HTMLElement>(modalSelector)).some((modal) => {
+      for (let el: HTMLElement | null = modal; el; el = el.parentElement) {
+        if (el.hasAttribute('hidden') || el.hasAttribute('inert') || el.getAttribute('aria-hidden') === 'true') return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+      }
+      return true;
+    });
+    if (visibleModal) return;
+    if (active instanceof HTMLElement) {
+      const editable = active.closest('[contenteditable]');
+      const editableMode = editable?.getAttribute('contenteditable')?.toLowerCase();
+      const typingInput = active instanceof HTMLInputElement
+        && !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes(active.type);
+      if (typingInput || active.isContentEditable || editableMode === '' || editableMode === 'true'
+        || editableMode === 'plaintext-only'
+        || active.closest('textarea, select, [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"]')) return;
+    }
+    button.current?.focus();
   }, [entry?.id]);
 
   if (!entry && !lost) return null;
