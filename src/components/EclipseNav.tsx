@@ -105,7 +105,7 @@ export function ChoicePanel<T extends string | number>({
 
   return <>
     <button title={triggerIcon ? label : undefined} ref={trigger} type="button" className={'ec-trigger ec-' + mode + (selected && mode === 'tools' ? ' active' : '')}
-      aria-label={side ? label : label + (selected ? ' · ' + selected.label : '')}
+      aria-label={side ? `Sous-sections : ${label}` : label + (selected ? ' · ' + selected.label : '')}
       aria-haspopup="dialog" aria-controls={open ? id : undefined} aria-expanded={open}
       onClick={() => setOpen(v => !v)}>
       {side ? <ChevronRight size={14}/> : triggerIcon ?? <>
