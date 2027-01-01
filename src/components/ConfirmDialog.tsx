@@ -21,8 +21,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, confirmLabe
     dialog?.showModal();
     cancelRef.current?.focus();
     return () => {
+      // A host may already have moved focus to a new view during this commit.
+      // Only restore our opener when the focus still belongs to this dialog or is lost.
+      const active = document.activeElement;
+      const restoreOpener = !active || active === document.body || active === document.documentElement
+        || !active.isConnected || dialog?.contains(active);
       dialog?.close();
-      opener?.focus();
+      if (restoreOpener && opener?.isConnected) opener.focus();
     };
   }, []);
 
