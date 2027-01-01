@@ -56,6 +56,37 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const [categoryAttempt, setCategoryAttempt] = useState(0);
   const currentRequest = useRef<object | null>(null);
   const refreshRequest = useRef<{ categoryId: number; attempt: number } | null>(null);
+  const toolBodyRef = useRef<HTMLDivElement>(null);
+  const toolTabsRef = useRef<Partial<Record<SplitToolTab, HTMLButtonElement | null>>>({});
+  const lastBodyFocus = useRef<Element | null>(null);
+  const previousTool = useRef(activeTool);
+  useLayoutEffect(() => {
+    const rememberFocus = (target: EventTarget | null) => {
+      if (!(target instanceof Element) || target === document.body || target === document.documentElement) return;
+      lastBodyFocus.current = toolBodyRef.current?.contains(target) ? target : null;
+    };
+    const onFocusIn = (event: FocusEvent) => rememberFocus(event.target);
+    rememberFocus(document.activeElement);
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => document.removeEventListener('focusin', onFocusIn, true);
+  }, []);
+
+  useLayoutEffect(() => {
+    const changed = previousTool.current !== activeTool;
+    previousTool.current = activeTool;
+    if (!changed) return;
+    const former = lastBodyFocus.current;
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || active === document.documentElement || !active.isConnected;
+    // Un changement piloté de panneau peut démonter le contrôle focalisé.
+    // Ne jamais déplacer un focus encore valide, notamment sur un onglet ou hors du tiroir.
+    if (former && !toolBodyRef.current?.contains(former) && focusLost) {
+      toolTabsRef.current[activeTool]?.focus();
+    }
+    const current = document.activeElement;
+    lastBodyFocus.current = current && toolBodyRef.current?.contains(current) ? current : null;
+  }, [activeTool]);
+
   const categoryId = guideFocus.kind === 'category' ? guideFocus.categoryId : null;
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
@@ -263,6 +294,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           return (
             <button
               key={t.id}
+              ref={(el) => { toolTabsRef.current[t.id] = el; }}
               type="button"
               onClick={() => onChangeTool(t.id)}
               style={{
@@ -312,7 +344,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
       </div>
 
       {/* Scrollable Tool Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
+      <div ref={toolBodyRef} style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
         {activeTool === 'hunt' && <TreasureHuntView compact onTravel={onTravel} />}
         {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
