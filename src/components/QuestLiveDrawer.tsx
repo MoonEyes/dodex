@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { CheckCircle2, Circle, PanelRight } from './DofusGlyphs';
 import { ActiveGuideFocus, CharacterProfile, LiveQuestDetail } from '../types/dofus';
@@ -40,21 +40,45 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
   onClose,
   onQuestLoaded,
 }) => {
-  const [detail, setDetail] = useState<LiveQuestDetail | null>(null);
+  type DetailReceipt =
+    | { questId: number; status: 'loading' | 'error' }
+    | { questId: number; status: 'ready'; detail: LiveQuestDetail };
+  const [receipt, setReceipt] = useState<DetailReceipt>({ questId, status: 'loading' });
+  const currentReceipt = receipt.questId === questId ? receipt : null;
+  const detail = currentReceipt?.status === 'ready' ? currentReceipt.detail : null;
   const curatedMatch = findCuratedQuestById(questId);
+  const loadedCallback = useRef(onQuestLoaded);
 
-  useEffect(() => {
-    let mounted = true;
-    fetchQuestById(questId)
-      .then((res) => {
-        if (!mounted) return;
-        setDetail(res);
-        onQuestLoaded?.(res);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
+  useLayoutEffect(() => {
+    loadedCallback.current = onQuestLoaded;
+  }, [onQuestLoaded]);
+
+  useLayoutEffect(() => {
+    // Une navigation interne conserve ce tiroir monté. La lecture précédente
+    // n'est donc jamais un reçu valable pour le nouvel identifiant.
+    let active = true;
+    setReceipt({ questId, status: 'loading' });
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      let res: LiveQuestDetail;
+      try {
+        res = await fetchQuestById(questId);
+      } catch {
+        if (active) setReceipt({ questId, status: 'error' });
+        return;
+      }
+      if (!active) return;
+      if (!res || res.id !== questId) {
+        setReceipt({ questId, status: 'error' });
+        return;
+      }
+      setReceipt({ questId, status: 'ready', detail: res });
+      // Une notification parent défaillante ne rend pas la lecture invalide.
+      try { loadedCallback.current?.(res); } catch { /* notification facultative */ }
+    });
+    // Invalider au commit, avant qu'une réponse d'une ancienne visite puisse
+    // publier son titre ou notifier le parent (y compris A → B → A).
+    return () => { active = false; };
   }, [questId]);
 
   const iconUrl =
@@ -62,29 +86,26 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
       ? DOFUS_UI_ICONS.dungeonKey
       : curatedMatch?.roadmap.iconUrl || getOfficialQuestCategoryIcon(detail?.categoryName);
 
+  const hasLiveCategory = detail !== null && Number.isSafeInteger(detail.categoryId) && detail.categoryId > 0;
+  // Une correspondance locale attestée est utilisable sans attendre le réseau ;
+  // sinon, ne pas inventer de série pendant le chargement ou après un refus.
+  const canFollowInHud = Boolean(curatedMatch || hasLiveCategory);
   const handleLaunchHud = () => {
-    if (!onFollowInHud) return;
+    if (!onFollowInHud || !canFollowInHud) return;
     if (curatedMatch) {
       onFollowInHud({
         kind: 'roadmap',
         roadmapId: curatedMatch.roadmap.id,
         questId,
       });
-    } else if (detail) {
+    } else if (detail && hasLiveCategory) {
       onFollowInHud({
         kind: 'category',
         categoryId: detail.categoryId,
         categoryName: detail.categoryName || `Série #${detail.categoryId}`,
-        questId: detail.id,
-      });
-    } else {
-      onFollowInHud({
-        kind: 'category',
-        categoryId: 4,
-        categoryName: 'Quête active',
         questId,
       });
-    }
+    } else return;
     onClose();
   };
 
@@ -149,7 +170,7 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
                 {detail?.isPartyQuest && <span className="dofus-badge">Groupe</span>}
               </div>
               <h3 className="font-dofus" style={{ fontSize: 15.5, marginTop: 4, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {detail ? detail.name : curatedMatch?.quest.name || 'Chargement de la quête...'}
+                {detail ? detail.name : curatedMatch?.quest.name || (currentReceipt?.status === 'error' ? 'Quête indisponible' : 'Chargement de la quête...')}
               </h3>
             </div>
           </div>
@@ -161,7 +182,8 @@ export const QuestLiveDrawer: React.FC<QuestLiveDrawerProps> = ({
                 className="dofus-btn dofus-btn-primary"
                 style={{ padding: '5px 10px', fontSize: 11 }}
                 onClick={handleLaunchHud}
-                title="Suivre cette quête et sa série en fenêtre HUD Compacte"
+                disabled={!canFollowInHud}
+                title={canFollowInHud ? "Suivre cette quête et sa série en fenêtre HUD Compacte" : "Série de cette quête indisponible"}
               >
                 <PanelRight size={13} /> HUD Compact
               </button>
