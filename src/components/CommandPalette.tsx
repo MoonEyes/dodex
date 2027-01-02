@@ -69,6 +69,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onOpenCart,
   onOpenLiveQuest,
 }) => {
+  const composing = React.useRef(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [liveQuests, setLiveQuests] = useState<LiveQuestSummary[]>([]);
@@ -76,6 +77,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   useEffect(() => {
     if (!open) {
+      composing.current = false;
       setQuery('');
       setActiveIndex(0);
       setLiveQuests([]);
@@ -445,6 +447,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   useEffect(()=>{
     if(!open)return;
     const keys=(event:KeyboardEvent)=>{
+      // Laisser l'IME traiter ses touches, y compris le keydown de validation (229).
+      if(event.isComposing||event.keyCode===229||(event.target===input.current&&composing.current))return;
       if(event.key==='Escape'){event.preventDefault();onClose()}
       if(event.target!==input.current)return;
       if(event.key==='ArrowDown'||event.key==='ArrowUp'){
@@ -462,7 +466,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   return createPortal(<div className="dodex-glass-backdrop ds-back" onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label="Recherche universelle" className="ds-search" onClick={e=>e.stopPropagation()}>
       <header><Search/><input autoFocus ref={input} placeholder={mode==='Recherche'?'Quête, objet, boss, outil, coordonnées…':'Filtrer les résultats…'}
-        value={query} onChange={e=>setQuery(e.target.value)}/>
+        value={query} onChange={e=>setQuery(e.target.value)}
+        onCompositionStart={()=>{composing.current=true}} onCompositionEnd={()=>{composing.current=false}}
+        onBlur={()=>{composing.current=false}}/>
         {searchingLive&&<Loader2 style={{animation:'spin 1s linear infinite'}}/>}
         <button title="Fermer (Échap)" onClick={onClose}><X/></button>
       </header>
