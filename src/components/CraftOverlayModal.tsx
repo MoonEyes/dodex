@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Hammer, Package, X } from 'lucide-react';
 import { Check, CheckCircle2, Circle, Coins, Loader2, ShoppingBag } from './DofusGlyphs';
-import { addItemsToShoppingList } from '../services/shoppingList';
+import { addItemsToShoppingList, loadHdvUnitPrices, notifyShoppingListChanged } from '../services/shoppingList';
 import {
   fetchItemRecipe,
   fetchRecipesBatch,
@@ -19,7 +19,65 @@ interface CraftOverlayModalProps {
   onClose: () => void;
 }
 
-export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
+// Un prix connu, même nul, est distinct d'une absence ou d'une valeur invalide.
+// Aucun coût partiel ou hors des nombres finis ne peut justifier une rentabilité.
+function prixUnitaireConnu(unitPrices: Record<string, number>, id: number): number | undefined {
+  if (!Object.prototype.hasOwnProperty.call(unitPrices, id)) return undefined;
+  const prix = unitPrices[id];
+  return Number.isFinite(prix) && prix >= 0 ? prix : undefined;
+}
+
+function quantiteValide(quantite: number): boolean {
+  return Number.isFinite(quantite) && quantite >= 0;
+}
+
+function quantitesTransferables(ingredients: RecipeIngredient[]): boolean {
+  return ingredients.every(ing => quantiteValide(ing.quantity));
+}
+
+function coutIngredient(quantite: number, prixUnitaire: number | undefined): number | null {
+  if (!quantiteValide(quantite) || prixUnitaire === undefined || !Number.isFinite(prixUnitaire) || prixUnitaire < 0) return null;
+  const cout = quantite * prixUnitaire;
+  return Number.isFinite(cout) ? cout : null;
+}
+
+function coutTotalCraft(ingredients: RecipeIngredient[], unitPrices: Record<string, number>): number | null {
+  return ingredients.reduce<number | null>((sum, ing) => {
+    const cout = coutIngredient(ing.quantity, prixUnitaireConnu(unitPrices, ing.id));
+    if (sum === null || cout === null) return null;
+    const total = sum + cout;
+    return Number.isFinite(total) ? total : null;
+  }, 0);
+}
+
+// Un champ vide signifie « inconnu », un zéro saisi est un prix connu.
+// Une saisie invalide ne doit pas effacer le dernier prix valable.
+function prixSaisi(input: HTMLInputElement): number | null | undefined {
+  if (input.validity?.badInput) return null;
+  if (input.value === '') return undefined;
+  const prix = Number(input.value);
+  return !Number.isFinite(prix) || prix < 0 ? null : prix;
+}
+
+function economieCraft(prixHdv: number, cout: number | null): number | null {
+  if (!Number.isFinite(prixHdv) || prixHdv <= 0 || cout === null || !Number.isFinite(cout) || cout <= 0) return null;
+  const economie = prixHdv - cout;
+  return Number.isFinite(economie) ? economie : null;
+}
+
+// Chaque identité de recette possède une session de chargement et d'actions propre.
+// A → B → A remonte A : aucun ancien reçu ni callback de B n'est réutilisé.
+export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = (props) => {
+  const sessionProps = props.mode === 'single'
+    ? { ...props, buildItemIds: undefined }
+    : { ...props, itemId: undefined };
+  const key = props.mode === 'single'
+    ? `single:${props.itemId ?? ''}`
+    : `full-build:${(props.buildItemIds ?? []).join(',')}`;
+  return <CraftOverlayModalSession key={key} {...sessionProps} />;
+};
+
+const CraftOverlayModalSession: React.FC<CraftOverlayModalProps> = ({
   mode,
   itemId,
   itemName,
@@ -32,22 +90,76 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
   const [buildRecipes, setBuildRecipes] = useState<LiveRecipe[]>([]);
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
-  const [addedToCart, setAddedToCart] = useState(false);
-  const [unitPrices, setUnitPrices] = useState<Record<number, number>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('dodex_hdv_prices_v1') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [cartFeedback, setCartFeedback] = useState<'idle' | 'added' | 'empty'>('idle');
+  const active = useRef(false);
+  const cartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cleanup synchrone lors du remplacement de la session : même un callback
+  // déjà capturé ne doit pas exporter les anciennes ressources après démontage.
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      if (cartTimer.current !== null) clearTimeout(cartTimer.current);
+      if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+    };
+  }, []);
+  const [unitPrices, setUnitPrices] = useState<Record<string, number>>(() => loadHdvUnitPrices());
   const [hdvBuyPrice, setHdvBuyPrice] = useState<number>(0);
 
-  const updateUnitPrice = (id: number, price: number) => {
-    setUnitPrices((prev) => {
-      const next = { ...prev, [id]: Math.max(0, price) };
+  useEffect(() => {
+    const refreshPrices = () => {
+      if (active.current) setUnitPrices(loadHdvUnitPrices());
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'dodex_hdv_prices_v1' || e.key === null) refreshPrices();
+    };
+    window.addEventListener('dodex:shopping-list-updated', refreshPrices);
+    window.addEventListener('storage', onStorage);
+    // Fermer l'intervalle entre l'initialisation et l'abonnement.
+    refreshPrices();
+    return () => {
+      window.removeEventListener('dodex:shopping-list-updated', refreshPrices);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const updateUnitPrice = (id: number, price: number | undefined) => {
+    // Une ancienne session démontée ne doit ni lire ni sauvegarder les prix.
+    if (!active.current) return;
+    // Un autre éditeur a pu écrire depuis le dernier rendu, même sans notification.
+    // Ne jamais réécrire l'instantané React : fusionner le seul prix édité.
+    let latest: Record<string, unknown>;
+    try {
+      const raw = localStorage.getItem('dodex_hdv_prices_v1');
+      const parsed: unknown = raw === null ? {} : JSON.parse(raw);
+      // Un stockage illisible n'autorise pas son écrasement par une saisie.
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      latest = parsed as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    const present = Object.prototype.hasOwnProperty.call(latest, id);
+    if (price === undefined ? !present : present && latest[id] === price) {
+      setUnitPrices(loadHdvUnitPrices());
+      return;
+    }
+    // Garder aussi les anciennes entrées non affichées : seule celle éditée
+    // est modifiée, le lecteur commun filtre les prix pour les deux surfaces.
+    const next = { ...latest };
+    if (price === undefined) delete next[id];
+    else next[id] = price;
+    try {
+      // Conserver les fractions et la suppression, distincte du prix nul.
       localStorage.setItem('dodex_hdv_prices_v1', JSON.stringify(next));
-      return next;
-    });
+    } catch {
+      // Un refus de stockage ne constitue pas un prix enregistré.
+      setUnitPrices(loadHdvUnitPrices());
+      return;
+    }
+    setUnitPrices(loadHdvUnitPrices());
+    notifyShoppingListChanged();
   };
 
   useEffect(() => {
@@ -60,6 +172,9 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
         .then((r) => {
           if (mounted) setSingleRecipe(r);
         })
+        .catch(() => {
+          if (mounted) setSingleRecipe(null);
+        })
         .finally(() => {
           if (mounted) setLoading(false);
         });
@@ -68,6 +183,9 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
         .then((list) => {
           if (mounted) setBuildRecipes(list);
         })
+        .catch(() => {
+          if (mounted) setBuildRecipes([]);
+        })
         .finally(() => {
           if (mounted) setLoading(false);
         });
@@ -75,15 +193,16 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
       setLoading(false);
     }
 
+    return () => { mounted = false; };
+  }, [mode, itemId, buildItemIds.join(',')]);
+
+  useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onEsc);
-    return () => {
-      mounted = false;
-      window.removeEventListener('keydown', onEsc);
-    };
-  }, [mode, itemId, buildItemIds.join(',')]);
+    return () => { window.removeEventListener('keydown', onEsc); };
+  }, [onClose]);
 
   // Aggregate ingredients across full build or single item
   const ingredients: RecipeIngredient[] = useMemo(() => {
@@ -95,7 +214,9 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
       for (const ing of rec.ingredients) {
         const existing = agg.get(ing.id);
         if (existing) {
-          existing.quantity += ing.quantity;
+          // Une quantité invalide ne doit pas devenir valide en s'ajoutant à une autre.
+          existing.quantity = quantiteValide(existing.quantity) && quantiteValide(ing.quantity)
+            ? existing.quantity + ing.quantity : NaN;
         } else {
           agg.set(ing.id, { ...ing });
         }
@@ -108,24 +229,35 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
     setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  // Les deux actions exportent des lignes entières, indépendamment de leurs prix.
+  const remaining = ingredients.filter((i) => !checkedIds.includes(i.id));
+  const cartQuantitiesValid = quantitesTransferables(remaining);
+  const copyQuantitiesValid = quantitesTransferables(ingredients);
+
+  const recipeReady = !loading && ingredients.length > 0;
+
   const sendToGlobalCart = () => {
+    if (!active.current || !recipeReady || !remaining.length || !cartQuantitiesValid) return;
     const profileId = localStorage.getItem('krosmoguide_active_profile_v1') || 'profile-main-1';
-    const remaining = ingredients.filter((i) => !checkedIds.includes(i.id));
-    if (!remaining.length) return;
     const source =
       mode === 'single'
         ? singleRecipe?.resultName || itemName || 'Craft'
         : buildName || 'Build complet';
-    addItemsToShoppingList(
+    const added = addItemsToShoppingList(
       profileId,
       remaining.map((i) => ({ itemId: i.id, name: i.name, qty: i.quantity, iconUrl: i.iconUrl })),
       source
     );
-    setAddedToCart(true);
-    setTimeout(() => setAddedToCart(false), 2200);
+    setCartFeedback(added > 0 ? 'added' : 'empty');
+    if (cartTimer.current !== null) clearTimeout(cartTimer.current);
+    cartTimer.current = setTimeout(() => {
+      cartTimer.current = null;
+      if (active.current) setCartFeedback('idle');
+    }, 2200);
   };
 
   const copyShoppingList = () => {
+    if (!active.current || !recipeReady || !copyQuantitiesValid) return;
     const title =
       mode === 'single'
         ? `Recette ${singleRecipe?.resultName || itemName} (${singleRecipe?.jobName || 'Craft'} Niv. ${singleRecipe?.resultLevel || '?'})`
@@ -138,12 +270,16 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
       navigator.clipboard?.writeText(text);
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => {
+      copyTimer.current = null;
+      if (active.current) setCopied(false);
+    }, 2000);
   };
 
   const pct = ingredients.length ? Math.round((checkedIds.length / ingredients.length) * 100) : 0;
-  const totalCraftCost = ingredients.reduce((sum, ing) => sum + (unitPrices[ing.id] || 0) * ing.quantity, 0);
-  const craftSavings = hdvBuyPrice > 0 && totalCraftCost > 0 ? hdvBuyPrice - totalCraftCost : null;
+  const totalCraftCost = coutTotalCraft(ingredients, unitPrices);
+  const craftSavings = economieCraft(hdvBuyPrice, totalCraftCost);
 
   return createPortal(
     <div
@@ -278,7 +414,7 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
                     <Coins size={11} style={{ color: 'var(--kg-accent)' }} /> Coût Total Craft estimé
                   </div>
                   <div className="tabular-nums" style={{ fontSize: 15.5, fontWeight: 800, color: '#fff' }}>
-                    {totalCraftCost.toLocaleString('fr-FR')} <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>kamas</span>
+                    {totalCraftCost === null ? 'Estimation indisponible' : totalCraftCost.toLocaleString('fr-FR')} {totalCraftCost !== null && <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>kamas</span>}
                   </div>
                 </div>
 
@@ -292,7 +428,10 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
                       className="dofus-input"
                       style={{ width: 96, padding: '3px 7px', fontSize: 11 }}
                       value={hdvBuyPrice || ''}
-                      onChange={(e) => setHdvBuyPrice(Math.max(0, Number(e.target.value) || 0))}
+                      onChange={(e) => {
+                        const prix = prixSaisi(e.target);
+                        if (prix !== null) setHdvBuyPrice(prix ?? 0);
+                      }}
                     />
                   </label>
                   {craftSavings !== null && (
@@ -316,7 +455,8 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 7 }}>
                 {ingredients.map((ing) => {
                   const done = checkedIds.includes(ing.id);
-                  const up = unitPrices[ing.id] || 0;
+                  const up = prixUnitaireConnu(unitPrices, ing.id);
+                  const cout = coutIngredient(ing.quantity, up);
                   return (
                     <div
                       key={ing.id}
@@ -384,7 +524,7 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
                             {ing.name}
                           </div>
                           <div className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--kg-accent)' }}>
-                            ×{ing.quantity}{up > 0 ? ` = ${(up * ing.quantity).toLocaleString('fr-FR')} k` : ''}
+                            ×{quantiteValide(ing.quantity) ? ing.quantity : '—'}{cout === null ? ' · Coût indisponible' : ` = ${cout.toLocaleString('fr-FR')} k`}
                           </div>
                         </div>
                       </button>
@@ -393,9 +533,13 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
                         <input
                           type="number"
                           min={0}
-                          placeholder="0"
-                          value={up || ''}
-                          onChange={(e) => updateUnitPrice(ing.id, Number(e.target.value) || 0)}
+                          placeholder="Non saisi"
+                          value={up ?? ''}
+                          aria-label={`Prix / unité (k) : ${ing.name}`}
+                          onChange={(e) => {
+                            const prix = prixSaisi(e.target);
+                            if (prix !== null) updateUnitPrice(ing.id, prix);
+                          }}
                           style={{
                             width: 82,
                             padding: '2px 6px',
@@ -418,7 +562,7 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        {ingredients.length > 0 && (
+        {recipeReady && (
           <div
             style={{
               padding: '10px 15px',
@@ -431,18 +575,23 @@ export const CraftOverlayModal: React.FC<CraftOverlayModalProps> = ({
             }}
           >
             <span style={{ fontSize: 11, color: 'var(--kg-text-muted)' }}>
-              Coche tes ressources ou envoie-les au Panier HDV global (`Alt+S`).
+              {!copyQuantitiesValid
+                ? cartQuantitiesValid
+                  ? 'Quantités invalides : copie impossible. Le panier exclut les ressources déjà cochées.'
+                  : 'Quantités invalides : vérifie les ressources avant copie ou envoi au panier.'
+                : 'Coche tes ressources ou envoie-les au Panier HDV global (`Alt+S`).'}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
               <button
                 type="button"
-                className={`dofus-btn ${addedToCart ? 'dofus-btn-emerald' : ''}`}
+                className={`dofus-btn ${cartFeedback === 'added' ? 'dofus-btn-emerald' : ''}`}
                 onClick={sendToGlobalCart}
+                disabled={!cartQuantitiesValid}
               >
-                {addedToCart ? <Check size={13} /> : <ShoppingBag size={13} />}
-                {addedToCart ? 'Ajouté au Panier !' : '+ Panier HDV'}
+                {cartFeedback === 'added' ? <Check size={13} /> : <ShoppingBag size={13} />}
+                <span aria-live="polite">{cartFeedback === 'added' ? 'Ajouté au Panier !' : cartFeedback === 'empty' ? 'Aucun article ajouté' : '+ Panier HDV'}</span>
               </button>
-              <button type="button" className="dofus-btn dofus-btn-primary" onClick={copyShoppingList}>
+              <button type="button" className="dofus-btn dofus-btn-primary" onClick={copyShoppingList} disabled={!copyQuantitiesValid}>
                 {copied ? <Check size={13} /> : <Copy size={13} />}
                 {copied ? 'Copié !' : 'Copier'}
               </button>
