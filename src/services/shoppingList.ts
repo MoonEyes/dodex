@@ -63,18 +63,31 @@ export function addItemsToShoppingList(
   incoming: { itemId?: number; name: string; qty: number; iconUrl?: string }[],
   sourceLabel: string
 ): number {
-  if (!incoming.length) return 0;
-  const current = loadShoppingList(profileId);
-  const byKey = new Map<string, ShoppingItem>(current.map((it) => [it.key, { ...it, sources: [...it.sources] }]));
+  if (!Array.isArray(incoming) || !incoming.length) return 0;
+  // Même contrat que le panier affiché : un stockage illisible ne constitue
+  // pas une liste vide à écraser. Préparer toute la fusion en mémoire.
+  const snapshot = shoppingStore(profileId).read();
+  if (!snapshot.readable) return 0;
+  const byKey = new Map<string, ShoppingItem>(snapshot.items.map((it) => [it.key, { ...it, sources: [...it.sources] }]));
   let addedCount = 0;
 
   for (const inc of incoming) {
-    const cleanName = (inc.name || '').trim();
-    if (!cleanName || !inc.qty || inc.qty <= 0) continue;
+    if (!inc || typeof inc !== 'object' || Array.isArray(inc)) return 0;
+    const name = inc.name || '';
+    if (typeof name !== 'string') return 0;
+    const cleanName = name.trim();
+    if (!cleanName) continue;
+    if (!Number.isFinite(inc.qty)) return 0;
+    if (inc.qty <= 0) continue;
+    // Le contrat de lecture exige un identifiant numérique fini lorsqu'il est présent.
+    // Refuser avant toute écriture : JSON convertirait NaN/Infinity en null.
+    if (inc.itemId !== undefined && !Number.isFinite(inc.itemId)) return 0;
     const key = inc.itemId ? `id:${inc.itemId}` : `name:${cleanName.toLowerCase()}`;
     const existing = byKey.get(key);
     if (existing) {
-      existing.qty += inc.qty;
+      const total = existing.qty + inc.qty;
+      if (!Number.isFinite(total)) return 0;
+      existing.qty = total;
       existing.checked = false;
       if (inc.iconUrl && !existing.iconUrl) existing.iconUrl = inc.iconUrl;
       if (sourceLabel && !existing.sources.includes(sourceLabel)) {
@@ -94,7 +107,14 @@ export function addItemsToShoppingList(
     addedCount++;
   }
 
-  saveShoppingList(profileId, [...byKey.values()]);
+  // Une quantité non finie ou un dépassement refuse toute la recette, y compris
+  // les lignes préparées avant elle. Zéro entrée effective = aucune écriture.
+  if (addedCount === 0) return 0;
+  const next = [...byKey.values()];
+  // Recipe payloads can contain runtime values that TypeScript cannot check.
+  // Validate exactly what would be persisted, not fields that were ignored.
+  if (!shoppingItemsReadable(next)) return 0;
+  saveShoppingList(profileId, next);
   return addedCount;
 }
 
@@ -102,6 +122,18 @@ export function addItemsToShoppingList(
 // This also distinguishes a missing (empty) list from an unreadable one; the
 // latter must never be treated as permission to overwrite the storage.
 type ShoppingSnapshot = { raw: string | null | undefined; items: ShoppingItem[]; readable: boolean };
+
+// Read and commit share the same invariant. Unknown legacy fields do not
+// change this contract. Duplicate keys would make targeted edits ambiguous.
+function shoppingItemsReadable(value: unknown): value is ShoppingItem[] {
+  return Array.isArray(value) && value.every(it => it &&
+    typeof it.key === 'string' && typeof it.name === 'string' &&
+    typeof it.checked === 'boolean' && Number.isFinite(it.qty) && it.qty > 0 &&
+    Array.isArray(it.sources) && it.sources.every((source: unknown) => typeof source === 'string') &&
+    (it.itemId === undefined || Number.isFinite(it.itemId)) &&
+    (it.iconUrl === undefined || typeof it.iconUrl === 'string')) &&
+    new Set(value.map(it => it.key)).size === value.length;
+}
 
 function shoppingStore(profileId: string) {
   const key = storageKey(profileId);
@@ -112,15 +144,7 @@ function shoppingStore(profileId: string) {
     if (cached && raw === cached.raw) return cached;
     try {
       const parsed = raw === null ? [] : raw === undefined ? null : JSON.parse(raw);
-      // Same field contract as the saved shopping items. Duplicate keys are
-      // ambiguous for a targeted action: preserve the raw value, do not edit.
-      if (!Array.isArray(parsed) || !parsed.every(it => it &&
-        typeof it.key === 'string' && typeof it.name === 'string' &&
-        typeof it.checked === 'boolean' && Number.isFinite(it.qty) && it.qty > 0 &&
-        Array.isArray(it.sources) && it.sources.every((source: unknown) => typeof source === 'string') &&
-        (it.itemId === undefined || Number.isFinite(it.itemId)) &&
-        (it.iconUrl === undefined || typeof it.iconUrl === 'string')) ||
-        new Set(parsed.map(it => it.key)).size !== parsed.length) throw new Error('Liste illisible');
+      if (!shoppingItemsReadable(parsed)) throw new Error('Liste illisible');
       return cached = { raw, items: parsed, readable: true };
     } catch {
       return cached = { raw, items: [], readable: false };
