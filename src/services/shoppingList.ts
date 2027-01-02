@@ -208,8 +208,11 @@ export function useShoppingList(profileId: string) {
   };
 
   const getPrice = (it: ShoppingItem): number => {
-    if (it.itemId && unitPrices[String(it.itemId)]) return unitPrices[String(it.itemId)];
-    return unitPrices[it.key] || 0;
+    // Un prix canonique enregistré à zéro est une valeur, pas une absence.
+    // Ne consulter l'ancienne clé qu'en l'absence d'une entrée canonique valide.
+    const canonical = String(it.itemId);
+    if (it.itemId != null && Object.prototype.hasOwnProperty.call(unitPrices, canonical)) return unitPrices[canonical];
+    return Object.prototype.hasOwnProperty.call(unitPrices, it.key) ? unitPrices[it.key] : 0;
   };
 
   const setPrice = (it: ShoppingItem, price: number) => {
