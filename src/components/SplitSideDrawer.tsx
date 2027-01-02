@@ -37,6 +37,34 @@ type CategorySeries = {
   quests: LiveQuestSummary[];
 };
 
+interface PanelFocusProps {
+  activeTool: SplitToolTab;
+  bodyRef: React.RefObject<HTMLDivElement>;
+  tabsRef: React.RefObject<Partial<Record<SplitToolTab, HTMLButtonElement | null>>>;
+}
+
+// Le focus doit être photographié au commit qui change l'outil, juste avant
+// le retrait des contrôles. Un contrôle perdu dans un commit antérieur ne
+// donne aucun droit de recentrer l'utilisateur.
+class PanelFocusTransition extends React.Component<PanelFocusProps, object, Element | null> {
+  getSnapshotBeforeUpdate(prev: Readonly<PanelFocusProps>): Element | null {
+    if (prev.activeTool === this.props.activeTool || typeof document === 'undefined') return null;
+    const active = document.activeElement;
+    return active && active !== document.body && active !== document.documentElement &&
+      active.isConnected && this.props.bodyRef.current?.contains(active) ? active : null;
+  }
+
+  componentDidUpdate(_prev: Readonly<PanelFocusProps>, _state: Readonly<object>, former?: Element | null) {
+    if (!former || typeof document === 'undefined' || this.props.bodyRef.current?.contains(former)) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement || !active.isConnected) {
+      this.props.tabsRef.current?.[this.props.activeTool]?.focus();
+    }
+  }
+
+  render() { return null; }
+}
+
 export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   activeTool,
   onChangeTool,
@@ -56,6 +84,8 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
   const [categoryAttempt, setCategoryAttempt] = useState(0);
   const currentRequest = useRef<object | null>(null);
   const refreshRequest = useRef<{ categoryId: number; attempt: number } | null>(null);
+  const toolBodyRef = useRef<HTMLDivElement>(null);
+  const toolTabsRef = useRef<Partial<Record<SplitToolTab, HTMLButtonElement | null>>>({});
   const categoryId = guideFocus.kind === 'category' ? guideFocus.categoryId : null;
   const { pendingCount: cartCount } = useShoppingList(profile.id);
 
@@ -263,6 +293,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           return (
             <button
               key={t.id}
+              ref={(el) => { toolTabsRef.current[t.id] = el; }}
               type="button"
               onClick={() => onChangeTool(t.id)}
               style={{
@@ -312,7 +343,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
       </div>
 
       {/* Scrollable Tool Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
+      <div ref={toolBodyRef} style={{ flex: 1, overflowY: 'auto', padding: 10 }}>
         {activeTool === 'hunt' && <TreasureHuntView compact onTravel={onTravel} />}
         {activeTool === 'cart' && <ShoppingListPanel profileId={profile.id} compact onTravel={onTravel} />}
 
@@ -444,6 +475,7 @@ export const SplitSideDrawer: React.FC<SplitSideDrawerProps> = ({
           </div>
         )}
       </div>
+      <PanelFocusTransition activeTool={activeTool} bodyRef={toolBodyRef} tabsRef={toolTabsRef} />
     </aside>
   );
 };
