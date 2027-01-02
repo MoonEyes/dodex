@@ -34,7 +34,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
 
   const handleAddManual = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualName.trim()) return;
+    if (!manualName.trim() || !Number.isFinite(manualQty)) return;
     addItemsToShoppingList(profileId, [{ name: manualName.trim(), qty: Math.max(1, manualQty) }], 'Ajout manuel');
     setManualName('');
     setManualQty(1);
@@ -51,6 +51,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
   };
 
   const checkedCount = items.length - pendingCount;
+  const totalUnavailable = !Number.isFinite(totalRemainingKamas);
 
   return (
     <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
@@ -63,8 +64,9 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
               Panier HDV ({pendingCount})
             </span>
           </div>
-          {totalRemainingKamas > 0 && (
+          {(totalUnavailable || totalRemainingKamas > 0) && (
             <span
+              role={totalUnavailable ? 'status' : undefined}
               className="tabular-nums"
               style={{
                 display: 'inline-flex',
@@ -76,7 +78,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
               }}
             >
               <Coins size={11} />
-              {totalRemainingKamas.toLocaleString('fr-FR')} k
+              {totalUnavailable ? 'Total HDV indisponible' : `${totalRemainingKamas.toLocaleString('fr-FR')} k`}
             </span>
           )}
         </div>
@@ -105,7 +107,11 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
           className="dofus-input tabular-nums"
           style={{ width: 52, padding: '5px 6px', fontSize: 11, textAlign: 'center' }}
           aria-label="Quantité" value={manualQty}
-          onChange={(e) => setManualQty(Math.max(1, Number(e.target.value) || 1))}
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const qty = Number(input.value);
+            if (!input.validity.badInput && Number.isFinite(qty)) setManualQty(Math.max(1, qty || 1));
+          }}
         />
         <button type="submit" className="dofus-btn dofus-btn-primary" style={{ padding: '5px 8px', fontSize: 11 }} title="Ajouter">
           <Plus size={12} />
@@ -239,7 +245,13 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
                   className="dofus-input tabular-nums"
                   style={{ width: 70, padding: '3px 6px', fontSize: 10, textAlign: 'right' }}
                   value={unitPrice || ''}
-                  onChange={(e) => setPrice(it, Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const input = e.currentTarget;
+                    const price = Number(input.value);
+                    // Une saisie incomplète ou hors domaine ne vaut pas zéro.
+                    // Vider volontairement le prix conserve le comportement actuel.
+                    if (!input.validity.badInput && Number.isFinite(price) && price >= 0) setPrice(it, price);
+                  }}
                 />
 
                 <button
