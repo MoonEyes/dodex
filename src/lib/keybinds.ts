@@ -45,7 +45,8 @@ const KEY_NAMES: Record<string, string> = {
 /** Transforme une touche pressée en accélérateur. Renvoie null tant qu'il n'y a qu'un modificateur, ou si la combinaison est refusée. */
 export function eventToAccelerator(e: KeyboardEvent): string | null {
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return null;
-  const key = KEY_NAMES[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : /^F\d{1,2}$/.test(e.key) ? e.key : null);
+  const key = (e.key === '+' ? ((e.code === 'NumpadAdd' || ((!e.code || e.code === 'Unidentified') && e.location === 3)) ? 'numadd' : 'Plus') : undefined)
+    ?? KEY_NAMES[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : /^F\d{1,2}$/.test(e.key) ? e.key : null);
   if (!key) return null;
   const parts: string[] = [];
   if (e.ctrlKey) parts.push('Ctrl');
