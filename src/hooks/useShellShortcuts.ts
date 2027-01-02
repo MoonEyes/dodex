@@ -28,6 +28,7 @@ export function useShellShortcuts({
 }: ShellShortcutsArgs) {
   useEffect(()=>{
     function cycle(e:KeyboardEvent){
+      if(e.defaultPrevented || e.isComposing || e.keyCode===229)return;
       if(!e.ctrlKey || e.key!=='Tab' || paletteOpen || document.querySelector('dialog[open]'))return;
       e.preventDefault();
       const docked=desk.tabs.filter(t=>!desk.panes.some(w=>w.entry.id==='page-'+t));
@@ -53,6 +54,7 @@ export function useShellShortcuts({
       '8': 'ai',
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         desk.show('Recherche'); setPaletteOpen((v) => !v);

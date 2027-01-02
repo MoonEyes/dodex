@@ -16,20 +16,28 @@ const button: React.CSSProperties = {
 };
 
 /** Écran de secours : une erreur d'affichage ne doit ni vider la fenêtre ni faire perdre les données. */
-export class ErrorBoundary extends React.Component<Props, { error: Error | null; saved: boolean }> {
-  state = { error: null as Error | null, saved: false };
+export class ErrorBoundary extends React.Component<Props, { errorMessage: string | null; saved: boolean }> {
+  state = { errorMessage: null as string | null, saved: false };
 
-  static getDerivedStateFromError(error: Error) {
-    return { error };
+  static getDerivedStateFromError(error: unknown) {
+    // React may catch any thrown value. Keep the sentinel distinct from that value.
+    let errorMessage = 'Erreur inconnue';
+    try {
+      if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
+        const message = (error as { message?: unknown }).message;
+        if (typeof message === 'string') errorMessage = message.slice(0, 300);
+      }
+    } catch { /* a throwing property must not crash the fallback */ }
+    return { errorMessage };
   }
 
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
     console.error('Écran de secours :', error, info.componentStack);
   }
 
   render() {
-    const { error, saved } = this.state;
-    if (!error) return this.props.children;
+    const { errorMessage, saved } = this.state;
+    if (errorMessage === null) return this.props.children;
     const { fullScreen, onLeave, leaveLabel } = this.props;
     return (
       <div role="alert" style={{
@@ -44,7 +52,7 @@ export class ErrorBoundary extends React.Component<Props, { error: Error | null;
           Tes données sont toujours enregistrées. Recharge ; si l’erreur revient, fais une sauvegarde avant tout.
         </p>
         <code style={{ ...noDrag, fontSize: 11, maxWidth: 520, opacity: 0.6, userSelect: 'text', overflowWrap: 'anywhere' }}>
-          {error.message.slice(0, 300)}
+          {errorMessage}
         </code>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
           <button type="button" style={{ ...button, background: '#4f6bed' }} onClick={() => window.location.reload()}>
